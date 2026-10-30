@@ -1,0 +1,25 @@
+# Hồ sơ VNF cho kịch bản A: tường lửa (Shorewall/Snort) chạy trên 1 máy ảo AWS t2.micro.
+# Mỗi con số ghi rõ "kind": measured = đo trong bài báo, assumed = giả định của mình (sẽ quét độ nhạy).
+name: fw_t2micro
+vnf: firewall
+load_unit: pps            # gói tin mỗi giây, khớp với n_packets/600 của CESNET-TimeSeries24
+capacity:
+  value: 13000            # mu: số gói/giây một máy xử lý được
+  kind: measured
+  source: "Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787, bảng thông lượng t2.micro"
+base_latency_ms:
+  value: 0.05
+  kind: assumed
+price_usd_per_hour:
+  value: 0.012
+  kind: measured
+  source: "Bảng giá AWS EC2 on-demand t2.micro (us-east-1)"
+startup_s:
+  value: 120              # thời gian bật máy mới; sẽ quét 0/60/120/300/600 giây
+  kind: assumed
+sla:
+  latency_p95_ms: 1.5     # D trong công thức CT ở bản kế hoạch
+explore:
+  rho_target: 0.8         # tải mục tiêu mỗi máy khi ước lượng số máy cần lúc cao điểm
+  min_instances: 3
+  max_instances: 40

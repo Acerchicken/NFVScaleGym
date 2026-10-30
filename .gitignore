@@ -1,0 +1,19 @@
+# Dữ liệu tải về và dữ liệu đã xử lý (rất lớn, không đưa lên git)
+/Data/
+/data/
+# Kết quả chạy
+/results/
+/runs/
+# Môi trường Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+# Linh tinh
+.ipynb_checkpoints/
+.vscode/
+.idea/

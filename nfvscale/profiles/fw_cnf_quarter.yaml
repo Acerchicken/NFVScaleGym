@@ -1,0 +1,26 @@
+# Hồ sơ VNF cho kịch bản A (bản chính sau khi xem dữ liệu thật 30/10/2026):
+# tường lửa chạy dạng container (CNF) được cấp 1/4 vCPU.
+# Lý do: tải từng cơ quan CESNET quá nhỏ so với 1 máy t2.micro (chỉ 7/283 cơ quan cần 3-40 máy).
+name: fw_cnf_quarter
+vnf: firewall
+load_unit: pps
+capacity:
+  value: 3250             # mu = 13.000 gói/giây mỗi vCPU x 0,25 vCPU
+  kind: derived
+  source: "Suy ra từ Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787 (13.000 pps trên 1 vCPU t2.micro), giả định thông lượng tỉ lệ với phần CPU"
+base_latency_ms:
+  value: 0.05
+  kind: assumed
+price_usd_per_hour:
+  value: 0.003            # 1/4 giá t2.micro
+  kind: derived
+  source: "0,012 USD/giờ x 0,25"
+startup_s:
+  value: 30               # container khởi động nhanh hơn máy ảo; sẽ quét 5/15/30/60/120 giây
+  kind: assumed
+sla:
+  latency_p95_ms: 1.5
+explore:
+  rho_target: 0.8
+  min_instances: 3
+  max_instances: 40
