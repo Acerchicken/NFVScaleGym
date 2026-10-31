@@ -1,0 +1,33 @@
+# Thí nghiệm kiểm tra phụ, anh Dương chốt ngày 30/10/2026.
+# Cùng dữ liệu và cách chia thời gian như A_fw_cesnet, nhưng dùng máy ảo t2.micro (13.000 gói/giây, số đo thật)
+# trên 7 cơ quan lớn đủ tải cho 3-40 máy. Mục đích: xem kết luận của kịch bản chính còn đúng khi
+# năng lực lấy thẳng từ số đo, không qua giả định chia 1/4 vCPU.
+name: A_t2micro_check
+dataset: cesnet_ts24
+vnf: fw_t2micro
+step_s: 600
+split:
+  train: ["2023-10-09", "2024-04-22"]
+  val:   ["2024-04-22", "2024-05-20"]
+  test:  ["2024-05-20", "2024-07-15"]
+series:
+  train:
+    - inst_0003   # 3 máy lúc cao điểm
+    - inst_0061   # 3
+    - inst_0048   # 4
+    - inst_0000   # 5
+    - inst_0002   # 7
+    - inst_0049   # 7
+    - inst_0001   # 4 (là cơ quan "unseen" của kịch bản chính, ở đây dùng bình thường)
+  unseen: []
+
+# Dao động trong 10 phút lấy từ dữ liệu 1 phút của cả mạng CESNET2 (CT8). Chưa prepare cesnet_agg23 thì tự bỏ (g = 1).
+# amplify > 1 phóng đại dao động (TN6 dùng 1,5 và 2).
+intrastep:
+  source: cesnet_agg23
+  amplify: 1.0
+
+# Giới hạn số instance của mỗi cơ quan: c_min = 1, c_max = 1,5 x số instance cần ở đỉnh (P99) tập train.
+instances:
+  c_min: 1
+  c_max_factor: 1.5

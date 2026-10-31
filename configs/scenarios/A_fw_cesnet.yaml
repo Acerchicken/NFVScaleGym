@@ -1,0 +1,64 @@
+# Kịch bản A (chính), anh Dương chốt ngày 30/10/2026.
+# Tường lửa dạng container 1/4 vCPU (3.250 gói/giây) trên lưu lượng thật của các cơ quan CESNET.
+name: A_fw_cesnet
+dataset: cesnet_ts24
+vnf: fw_cnf_quarter
+step_s: 600
+
+# Dao động trong 10 phút lấy từ dữ liệu 1 phút của cả mạng CESNET2 (CT8). Chưa prepare cesnet_agg23 thì tự bỏ (g = 1).
+# amplify > 1 phóng đại dao động (TN6 dùng 1,5 và 2).
+intrastep:
+  source: cesnet_agg23
+  amplify: 1.0
+
+# Giới hạn số instance của mỗi cơ quan: c_min = 1, c_max = 1,5 x số instance cần ở đỉnh (P99) tập train.
+instances:
+  c_min: 1
+  c_max_factor: 1.5
+
+# Chia theo thời gian. Tuần 1 bắt đầu thứ Hai 09/10/2023. Mốc cuối không tính vào khoảng.
+split:
+  train: ["2023-10-09", "2024-04-22"]   # tuần 1-28
+  val:   ["2024-04-22", "2024-05-20"]   # tuần 29-32
+  test:  ["2024-05-20", "2024-07-15"]   # tuần 33-40
+
+# 26 cơ quan đạt khi chạy explore với fw_cnf_quarter (cần 3-40 instance lúc cao điểm, thiếu <= 5 %).
+# Số trong ngoặc: số instance cần lúc cao điểm (c_peak) / độ giống nhau giữa các ngày (daily_acf).
+series:
+  # dùng để train RL
+  train:
+    - inst_0022   # 3 / 0,24
+    - inst_0026   # 3 / 0,88
+    - inst_0009   # 3 / 0,20
+    - inst_0052   # 3 / 0,41
+    - inst_0055   # 3 / 0,41
+    - inst_0090   # 3 / 0,35
+    - inst_0067   # 3 / 0,31
+    - inst_0075   # 3 / 0,13
+    - inst_0236   # 3 / 0,01  (gần như 0, thỉnh thoảng bùng lên gấp 39 lần trung bình)
+    - inst_0137   # 3 / 0,21
+    - inst_0059   # 4 / 0,47
+    - inst_0056   # 5 / 0,46
+    - inst_0023   # 5 / 0,65
+    - inst_0050   # 6 / 0,59
+    - inst_0053   # 7 / 0,70
+    - inst_0003   # 9 / 0,62
+    - inst_0061   # 11 / 0,13
+    - inst_0048   # 15 / 0,55
+    - inst_0000   # 18 / 0,79
+    - inst_0049   # 25 / 0,19
+    - inst_0002   # 25 / 0,18
+  # KHÔNG dùng khi train RL; chỉ để thử chính sách trên cơ quan chưa từng thấy (RQ4).
+  # Chọn rải đều theo quy mô: 2 cơ quan nhỏ, 2 vừa, 1 lớn.
+  unseen:
+    - inst_0080   # 3 / 0,57
+    - inst_0119   # 3 / 0,17
+    - inst_0068   # 5 / 0,51
+    - inst_0057   # 7 / 0,50
+    - inst_0001   # 16 / 0,45
+
+# Bộ dự báo (TFT, LSTM) train trên mọi cơ quan có dữ liệu tốt, không chỉ 26 cơ quan trên,
+# nhưng vẫn bỏ các cơ quan "unseen" để không rò rỉ.
+forecast:
+  train_series: all_with_missing_below_5pct
+  exclude: unseen

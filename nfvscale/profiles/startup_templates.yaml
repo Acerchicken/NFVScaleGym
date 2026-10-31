@@ -1,0 +1,19 @@
+# Mẫu thời gian khởi động một instance mới, dùng chung cho các hồ sơ VNF (khóa startup.template).
+# Thời gian khởi động được bốc ngẫu nhiên theo phân phối log-chuẩn (lognormal): phần lớn quanh trung vị,
+# thỉnh thoảng có lần chậm hẳn (đuôi dài bên phải), giống thực tế khi kéo image hoặc boot máy ảo.
+#   median_s: trung vị, 50 % số lần nhanh hơn mức này
+#   p90_s:    90 % số lần nhanh hơn mức này
+# Ví dụ máy ảo: trung vị 120 s, p90 240 s -> khoảng 1/10 số lần khởi động mất hơn 4 phút.
+# Cả hai mẫu đều là GIẢ ĐỊNH và sẽ được quét ở TN3.
+vm:
+  median_s: 120
+  p90_s: 240
+  dist: lognormal
+  kind: assumed
+  source: "Rahman và cs. (2018) dẫn khoảng 100 s để bật một máy ảo; làm tròn 120 s. p90 gấp đôi trung vị là giả định"
+container:
+  median_s: 15
+  p90_s: 30
+  dist: lognormal
+  kind: assumed
+  source: "Sheoran và cs. (2016): MME chạy Docker khởi động 4,8 s; cộng thời gian kéo image và chờ readiness, lấy 15 s. p90 gấp đôi là giả định"

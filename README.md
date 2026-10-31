@@ -14,7 +14,17 @@ NFVScaleGym/
 ├─ nfvscale/
 │  ├─ cli.py              dòng lệnh: python -m nfvscale <lệnh>
 │  ├─ paths.py            đường dẫn (dữ liệu mặc định ở .\Data, đổi bằng biến NFV_DATA)
-│  ├─ profiles/           hồ sơ VNF (năng lực, giá, thời gian khởi động); fw_t2micro.yaml
+│  ├─ scenario.py         đọc configs/scenarios/*.yaml, lấy chuỗi tải của một cơ quan theo train/val/test
+│  ├─ provenance.py       bảng nguồn gốc tham số
+│  ├─ profiles/           hồ sơ VNF (năng lực, giá, khởi động, SLA), mỗi số có nguồn và loại
+│  │                      startup_templates.yaml: mẫu khởi động container và máy ảo
+│  ├─ sim/
+│  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, mức bận, trễ p95, rho_SLA, mất gói)
+│  │  ├─ startup.py       bốc thời gian khởi động (CT7)
+│  │  ├─ intrastep.py     dao động trong 10 phút lấy từ CESNET-AGG23 (CT8)
+│  │  ├─ engine.py        Simulator: chạy từng bước, tính V, mất gói, instance-giờ (CT9)
+│  │  ├─ packet.py        mô phỏng từng gói tin để kiểm chứng
+│  │  └─ check.py         lệnh check-sim
 │  └─ data/
 │     ├─ base.py          bảng chuẩn chung cho mọi bộ dữ liệu
 │     ├─ tszoo.py         lớp mỏng bọc thư viện cesnet-tszoo
@@ -23,6 +33,8 @@ NFVScaleGym/
 │     ├─ vigo_kpi.py      Vigo Network Operator KPIs (kịch bản B, 5G UPF)
 │     ├─ validate.py      kiểm tra chất lượng dữ liệu
 │     └─ explore.py       mỗi chuỗi cần bao nhiêu máy
+├─ configs/scenarios/     kịch bản: chuỗi nào, hồ sơ VNF nào, chia ngày thế nào
+├─ docs/emails/           thư xin dữ liệu 5G3E và 5GC-Bench (bản nháp)
 ├─ tests/                 test chạy trên file HDF5 giả cùng định dạng, không cần mạng
 ├─ Data/                  (git bỏ qua) dữ liệu tải về + bảng chuẩn
 └─ results/               (git bỏ qua) kết quả, báo cáo
@@ -40,7 +52,7 @@ pytest -q
 python -m nfvscale info
 ```
 
-**Đạt khi:** `pytest -q` báo `22 passed`; `python -m nfvscale info` in ra đường dẫn dữ liệu
+**Đạt khi:** `pytest -q` báo `55 passed` (con số này tăng dần qua các bước); `python -m nfvscale info` in ra đường dẫn dữ liệu
 `D:\Git_repo\NFVScaleGym\Data` và không có dòng nào ghi `CHƯA CÀI`.
 
 Nếu PowerShell chặn `Activate.ps1`: chạy `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` một lần.
@@ -129,8 +141,89 @@ python -m nfvscale import-file cesnet_ts24 D:\Downloads\CESNET-TimeSeries24-inst
 | `daily_acf` | độ giống nhau giữa hôm nay và hôm qua (từ -1 đến 1). Gần 1 là dễ dự báo |
 | `eligible` | True nếu 3 ≤ c_peak ≤ 40, thiếu ≤ 5 %, không ERROR. Danh sách nằm ở `eligible_series.txt` |
 
-Gửi lại cho Claude: phần in ra màn hình của `validate cesnet_ts24` và `explore cesnet_ts24`
-(hoặc file `summary.csv`) để chốt danh sách chuỗi cho bước 2.
+Danh sách chuỗi đã chốt (30/10/2026) nằm trong `configs/scenarios/`:
+
+- `A_fw_cesnet.yaml`: kịch bản chính, hồ sơ `fw_cnf_quarter`, 26 cơ quan (21 để train, 5 giữ riêng làm cơ quan "chưa thấy").
+- `A_t2micro_check.yaml`: kiểm tra phụ với `fw_t2micro` trên 7 cơ quan lớn.
+
+## Bước 2: hồ sơ VNF và bảng nguồn gốc
+
+```powershell
+python -m nfvscale profiles
+python -m nfvscale provenance --scenario A_fw_cesnet
+```
+
+`profiles` in một bảng các hồ sơ VNF. Cột cuối cho biết từng số là loại gì:
+Đ = đo thật trong bài báo, S = suy ra từ số đo bằng một phép tính, T = dẫn tài liệu (bảng giá), G = giả định.
+
+| hồ sơ | dùng cho | μ (năng lực một instance) |
+|---|---|---|
+| `fw_cnf_quarter` | kịch bản A, chính | 3.250 gói/s (13.000 × 1/4 vCPU) |
+| `fw_t2micro` | kiểm tra phụ trên 7 cơ quan lớn | 13.000 gói/s |
+| `ids_snort_t2micro`, `nat_t2micro`, `nat_t2xlarge` | dự phòng, mở rộng | 13.000 / 9.000 / 26.000 gói/s |
+| `upf_oai_1core` | kịch bản B (5G UPF) | 665 phiên (1 lõi bận 100 %); 500 phiên ở mức bận 75 % |
+
+`provenance` in bảng "tham số, giá trị, lấy từ đâu, loại" của kịch bản và ghi bản Markdown vào
+`results\provenance\A_fw_cesnet.md` để dán vào chương phương pháp. Hàng `c_min, c_max` chỉ có khoảng
+giá trị thật khi đã `prepare cesnet_ts24`.
+
+**Đạt khi:** bảng có đủ các hàng tải, năng lực, dao động trong bước, ngưỡng SLA, trễ cơ bản, khởi động, giá,
+c_min/c_max; hàng nào cũng có nguồn và loại.
+
+Một số đáng chú ý trong bảng: `ρ_SLA` là mức bận tối đa mỗi instance mà vẫn giữ SLA (CT5):
+
+    ρ_SLA = 1 − ln(20) ÷ (μ × (D − trễ cơ bản))
+
+- μ: năng lực một instance (gói/giây); D: ngưỡng trễ p95 (giây); trễ cơ bản: phần trễ cố định (giây); ln(20) ≈ 3,0.
+- Ví dụ `fw_cnf_quarter`: μ = 3.250, D = 6 ms, trễ cơ bản 0,05 ms → 1 − 3,0 ÷ (3.250 × 0,00595) = 1 − 3,0 ÷ 19,3 = 0,845.
+  Nghĩa là mỗi instance được bận tối đa 84,5 %.
+- Vì sao D = 6 ms mà không phải 1,5 ms: instance chỉ có 1/4 vCPU nên xử lý mỗi gói chậm gấp 4. Giữ D = 1,5 ms thì
+  ρ_SLA chỉ còn 0,38 (phải chạy instance gần như rảnh). Giữ tích μ × D = 19,5 như bản t2.micro thì hai hồ sơ có
+  cùng độ "khó" về SLA. D là giả định và sẽ được quét.
+
+Thư xin dữ liệu: `docs\emails\5g3e_request.md` và `docs\emails\5gc_bench_request.md` (điền tên trường,
+người hướng dẫn rồi gửi nếu muốn; không gửi cũng không ảnh hưởng các bước sau).
+
+## Bước 3: simulator và kiểm chứng
+
+```powershell
+python -m nfvscale prepare cesnet_agg23     # nếu chưa làm: cần cho dao động trong 10 phút (CT8)
+pytest -q
+python -m nfvscale check-sim --scenario A_fw_cesnet
+python -m nfvscale check-sim --scenario A_t2micro_check
+```
+
+`check-sim` chạy bốn phần (mất khoảng 10-30 giây) và ghi chi tiết vào `results\check_sim\<kịch bản>\`:
+
+1. **Ví dụ số trong kế hoạch**: code phải ra đúng các con số ở mục 5 (9 instance, mức bận 0,769, p95 1,0 ms,
+   ρ_SLA 0,846, mất gói 13,3 %, c hiệu dụng 8,8, 216 instance-giờ). Mỗi dòng phải là `OK`.
+2. **Mô phỏng từng gói, mức bận cố định**: cho gói đến ngẫu nhiên vào một instance và đo trễ của từng gói,
+   rồi so p95 đo được với công thức CT4. Cột "lệch" phải dưới 10 %. Cột cuối là p95 nếu mỗi gói tốn đúng chừng ấy
+   thời gian xử lý (M/D/1): thấp hơn khoảng một nửa, tức công thức M/M/1 ta dùng là cách tính thận trọng (trễ thật
+   có lẽ còn thấp hơn).
+3. **Bước 10 phút thật**: lấy 20 bước ngẫu nhiên của các cơ quan trong kịch bản, đặt số instance theo CT2 với ρ_SLA,
+   cho tải lên xuống từng phút theo CESNET-AGG23, mô phỏng từng gói rồi so p95 từng phút với công thức.
+   Cần ít nhất 95 % số phút lệch dưới 10 %.
+4. **Simulator**: tải đến = tải phục vụ + tải bỏ; cùng seed thì cùng kết quả; trễ tăng khi tải tăng; số instance
+   luôn trong [c_min, c_max]. Mỗi dòng phải là `OK`.
+
+**Đạt khi:** `pytest -q` qua hết và `check-sim` in `KẾT LUẬN: ĐẠT`. Nếu chưa `prepare cesnet_agg23`, check-sim
+in dòng `CHÚ Ý` và chạy không có dao động trong bước (vẫn đạt, nhưng phần 3 dễ hơn thực tế).
+
+Simulator dùng trong code (bước 4 sẽ bọc nó thành môi trường Gym):
+
+```python
+from nfvscale.scenario import load_scenario, series_load, instance_bounds
+from nfvscale.sim import Simulator, summarize
+
+scn = load_scenario("A_fw_cesnet")
+tr = series_load(scn, "inst_0000", "train")          # cột load (pps) và filled (ô thiếu đã điền)
+c_min, c_max = instance_bounds(scn, tr["load"])
+sim = Simulator(scn.profile, scn.step_s, scn.make_intrastep(), c_min, c_max, seed=0)
+sim.reset(5, seed=0)
+r = sim.step(tr["load"].iloc[0], target=6)          # hoặc delta=+1
+print(r.V, r.drop, r.p95_ms, r.inst_hours)
+```
 
 ## Thêm một bộ dữ liệu mới
 

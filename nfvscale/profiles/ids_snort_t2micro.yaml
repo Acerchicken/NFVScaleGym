@@ -1,0 +1,34 @@
+# Hồ sơ dự phòng: IDS Snort trên 1 máy ảo t2.micro (dùng được cho kịch bản A thay firewall).
+name: ids_snort_t2micro
+vnf: ids
+form: vm
+load_unit: pps
+capacity:
+  value: 13000
+  kind: measured
+  source: "Ghrada và cs. (2018), arXiv:1804.08787, hình 5: đỉnh của IDS Snort trên t2.micro. Chú ý: hình 3(a) cùng bài ghi bắt đầu mất gói khi vượt 18.000 pps, hai số không khớp; dùng số nhỏ hơn cho an toàn"
+base_latency_ms:
+  value: 0.1
+  kind: assumed
+  source: "IDS soi nội dung gói nên chậm hơn firewall; tự chọn"
+price_usd_per_hour:
+  value: 0.012
+  kind: cited
+  source: "Ghrada và cs. (2018), bảng I"
+startup:
+  template: vm
+drain_s:
+  value: 30
+  kind: assumed
+sla:
+  kind: latency
+  latency_p95_ms:
+    value: 1.5
+    kind: assumed
+  max_drop:
+    value: 0.001
+    kind: assumed
+explore:
+  rho_target: 0.8
+  min_instances: 3
+  max_instances: 40

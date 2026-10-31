@@ -1,0 +1,33 @@
+# Hồ sơ dự phòng: NAT trên máy ảo lớn t2.xlarge (4 vCPU). Dùng nếu sau này thêm scale dọc (t2.micro <-> t2.xlarge).
+name: nat_t2xlarge
+vnf: nat
+form: vm
+load_unit: pps
+capacity:
+  value: 26000
+  kind: measured
+  source: "Ghrada và cs. (2018), arXiv:1804.08787, hình 5: t2.xlarge xử lý 26.000 pps khi làm NAT (chỉ gấp 2,9 lần t2.micro dù đắt gấp 15,7 lần)"
+base_latency_ms:
+  value: 0.05
+  kind: assumed
+price_usd_per_hour:
+  value: 0.188
+  kind: cited
+  source: "Ghrada và cs. (2018), bảng I (bảng II cùng bài ghi 0,1856)"
+startup:
+  template: vm
+drain_s:
+  value: 30
+  kind: assumed
+sla:
+  kind: latency
+  latency_p95_ms:
+    value: 1.5
+    kind: assumed
+  max_drop:
+    value: 0.001
+    kind: assumed
+explore:
+  rho_target: 0.8
+  min_instances: 3
+  max_instances: 40

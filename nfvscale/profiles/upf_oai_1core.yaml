@@ -1,0 +1,37 @@
+# Hồ sơ VNF cho kịch bản B: UPF của OAI 5G Core chạy dạng container, mỗi instance 1 lõi CPU.
+# Tải tính bằng số phiên đang hoạt động (sessions), không phải gói/giây.
+name: upf_oai_1core
+vnf: upf
+form: container
+load_unit: sessions
+capacity:
+  value: 665              # số phiên làm 1 lõi bận 100 %: 500 phiên / 0,752 lõi
+  kind: derived
+  source: "Panitsas và cs. (2025), 5GC-Bench, arXiv:2509.18443, bảng I: 500 phiên lưu lượng mixed tốn 752 millicore. Giả định CPU tăng tuyến tính theo số phiên nên 1 lõi = 500 / 0,752 = 665 phiên. Với rho 0,75 mỗi instance gánh khoảng 500 phiên (CT10)"
+base_latency_ms:
+  value: 0.0
+  kind: assumed
+  source: "Không dùng: SLA của UPF tính theo mức CPU"
+price_usd_per_hour:
+  value: 0.012
+  kind: assumed
+  source: "Lấy giá 1 vCPU kiểu t2.micro (Ghrada và cs. 2018) để chi phí cùng thang với kịch bản A"
+startup:
+  template: container     # trung vị 15 s, p90 30 s
+drain_s:
+  value: 30
+  kind: assumed
+sla:
+  kind: utilization       # 5GC-Bench không đo trễ UPF nên SLA tính theo mức CPU
+  util_max:
+    value: 0.9
+    kind: assumed
+    source: "Một phút có CPU mỗi UPF trên 90 % thì tính vi phạm; trên 100 % thì phần phiên vượt bị từ chối"
+  max_drop:
+    value: 0.001
+    kind: assumed
+    source: "Từ chối quá 0,1 % phiên trong một phút thì tính vi phạm"
+explore:
+  rho_target: 0.75
+  min_instances: 3
+  max_instances: 40

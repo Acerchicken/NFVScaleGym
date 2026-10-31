@@ -1,25 +1,40 @@
-# Hồ sơ VNF cho kịch bản A (bản chính sau khi xem dữ liệu thật 30/10/2026):
-# tường lửa chạy dạng container (CNF) được cấp 1/4 vCPU.
+# Hồ sơ VNF chính của kịch bản A (chốt 30/10/2026): tường lửa chạy dạng container (CNF) được cấp 1/4 vCPU.
 # Lý do: tải từng cơ quan CESNET quá nhỏ so với 1 máy t2.micro (chỉ 7/283 cơ quan cần 3-40 máy).
 name: fw_cnf_quarter
 vnf: firewall
+form: container
 load_unit: pps
 capacity:
   value: 3250             # mu = 13.000 gói/giây mỗi vCPU x 0,25 vCPU
   kind: derived
-  source: "Suy ra từ Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787 (13.000 pps trên 1 vCPU t2.micro), giả định thông lượng tỉ lệ với phần CPU"
+  source: "Suy ra từ Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787, hình 5 (13.000 pps trên 1 vCPU t2.micro), giả định thông lượng tỉ lệ với phần CPU được cấp"
 base_latency_ms:
   value: 0.05
   kind: assumed
+  source: "Như fw_t2micro"
 price_usd_per_hour:
   value: 0.003            # 1/4 giá t2.micro
   kind: derived
-  source: "0,012 USD/giờ x 0,25"
-startup_s:
-  value: 30               # container khởi động nhanh hơn máy ảo; sẽ quét 5/15/30/60/120 giây
+  source: "0,012 USD/giờ (giá t2.micro, Ghrada và cs. 2018 bảng I) x 0,25"
+startup:
+  template: container
+  median_s: 30            # firewall cần nạp luật nên chậm hơn mẫu container 15 s
+  p90_s: 60
+  source: "Mẫu container (Sheoran 2016: 4,8 s) cộng thời gian nạp bộ luật firewall; lấy trung vị 30 s, p90 60 s. Quét 5/15/30/60/120 s"
+drain_s:
+  value: 30
   kind: assumed
+  source: "Như fw_t2micro"
 sla:
-  latency_p95_ms: 1.5
+  kind: latency
+  latency_p95_ms:
+    value: 6.0
+    kind: assumed
+    source: "Instance chậm bằng 1/4 thì trễ xử lý mỗi gói gấp 4. Giữ mu x D = 19,5 như bản t2.micro (13.000 x 1,5 ms) để rho_SLA vẫn khoảng 0,84; nếu giữ 1,5 ms thì rho_SLA chỉ còn 0,38"
+  max_drop:
+    value: 0.001
+    kind: assumed
+    source: "Như fw_t2micro"
 explore:
   rho_target: 0.8
   min_instances: 3

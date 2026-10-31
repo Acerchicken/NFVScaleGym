@@ -1,24 +1,37 @@
-# Hồ sơ VNF cho kịch bản A: tường lửa (Shorewall/Snort) chạy trên 1 máy ảo AWS t2.micro.
-# Mỗi con số ghi rõ "kind": measured = đo trong bài báo, assumed = giả định của mình (sẽ quét độ nhạy).
+# Hồ sơ VNF phụ của kịch bản A (kiểm tra trên 7 cơ quan lớn): tường lửa Shorewall chạy trên 1 máy ảo AWS t2.micro.
+# Mỗi con số ghi rõ kind (measured / derived / cited / assumed) và source. Xem giải thích trong nfvscale/profiles/__init__.py.
 name: fw_t2micro
 vnf: firewall
+form: vm
 load_unit: pps            # gói tin mỗi giây, khớp với n_packets/600 của CESNET-TimeSeries24
 capacity:
   value: 13000            # mu: số gói/giây một máy xử lý được
   kind: measured
-  source: "Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787, bảng thông lượng t2.micro"
+  source: "Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787, hình 5: đỉnh của firewall trên t2.micro (đỉnh = lúc CPU 90 % hoặc mất 10 % gói). Hình 2(a) cùng bài cho thấy bắt đầu mất gói từ khoảng 11.000 pps (thấp hơn 15 %), nên TN độ nhạy nhân mu với 0,85"
 base_latency_ms:
   value: 0.05
   kind: assumed
+  source: "Thời gian xử lý cố định ngoài hàng đợi; tự chọn, nhỏ so với D"
 price_usd_per_hour:
   value: 0.012
-  kind: measured
-  source: "Bảng giá AWS EC2 on-demand t2.micro (us-east-1)"
-startup_s:
-  value: 120              # thời gian bật máy mới; sẽ quét 0/60/120/300/600 giây
+  kind: cited
+  source: "Ghrada và cs. (2018), bảng I: giá t2.micro tháng 11/2017"
+startup:
+  template: vm            # trung vị 120 s, p90 240 s
+drain_s:
+  value: 30
   kind: assumed
+  source: "Instance bị bớt vẫn tính tiền thêm 30 s để xử lý nốt luồng cũ"
 sla:
-  latency_p95_ms: 1.5     # D trong công thức CT ở bản kế hoạch
+  kind: latency
+  latency_p95_ms:         # D trong CT5
+    value: 1.5
+    kind: assumed
+    source: "Tự chọn; mu x D = 19,5 cho rho_SLA khoảng 0,84"
+  max_drop:
+    value: 0.001
+    kind: assumed
+    source: "Mất quá 0,1 % gói trong một phút thì tính phút đó vi phạm"
 explore:
   rho_target: 0.8         # tải mục tiêu mỗi máy khi ước lượng số máy cần lúc cao điểm
   min_instances: 3

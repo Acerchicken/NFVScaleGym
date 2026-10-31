@@ -1,0 +1,33 @@
+# Hồ sơ dự phòng: NAT (Ubuntu) trên 1 máy ảo t2.micro.
+name: nat_t2micro
+vnf: nat
+form: vm
+load_unit: pps
+capacity:
+  value: 9000
+  kind: measured
+  source: "Ghrada và cs. (2018), arXiv:1804.08787, hình 4(a) và hình 5: NAT trên t2.micro xấu đi từ khoảng 9.000 pps"
+base_latency_ms:
+  value: 0.05
+  kind: assumed
+price_usd_per_hour:
+  value: 0.012
+  kind: cited
+  source: "Ghrada và cs. (2018), bảng I"
+startup:
+  template: vm
+drain_s:
+  value: 30
+  kind: assumed
+sla:
+  kind: latency
+  latency_p95_ms:
+    value: 1.5
+    kind: assumed
+  max_drop:
+    value: 0.001
+    kind: assumed
+explore:
+  rho_target: 0.8
+  min_instances: 3
+  max_instances: 40
