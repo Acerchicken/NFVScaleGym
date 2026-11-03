@@ -80,7 +80,9 @@ class Simulator:
         return self.ready + len(self.pending)
 
     # ------------------------------------------------------------------ một bước
-    def step(self, lam: float, target: int | None = None, delta: int | None = None) -> StepResult:
+    def step(self, lam: float, target: int | None = None, delta: int | None = None,
+             g: np.ndarray | None = None) -> StepResult:
+        """g: hệ số dao động từng phút đã bốc sẵn (để mọi chính sách gặp cùng một chuỗi); None thì tự bốc."""
         if (target is None) == (delta is None):
             raise ValueError("Truyền đúng một trong hai: target (tổng số instance) hoặc delta (thêm/bớt)")
         want = int(target if target is not None else self.c_total + delta)
@@ -100,7 +102,7 @@ class Simulator:
         c_ready0, c_start0 = self.ready, len(self.pending)
         lam = float(lam) if np.isfinite(lam) else 0.0
         dt = self.step_s / self.k
-        g = self.intrastep.sample(self._rng_intra)
+        g = self.intrastep.sample(self._rng_intra) if g is None else np.asarray(g, dtype=float)
         lam_k = max(lam, 0.0) * g
 
         edges = np.arange(self.k + 1) * dt

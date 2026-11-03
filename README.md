@@ -18,6 +18,12 @@ NFVScaleGym/
 │  ├─ provenance.py       bảng nguồn gốc tham số
 │  ├─ profiles/           hồ sơ VNF (năng lực, giá, khởi động, SLA), mỗi số có nguồn và loại
 │  │                      startup_templates.yaml: mẫu khởi động container và máy ảo
+│  ├─ env/
+│  │  ├─ episode.py       dữ liệu theo ngày + một lượt chạy một ngày (dùng chung cho Gym và evaluate)
+│  │  └─ gym_env.py       môi trường Gymnasium NFVScaleEnv
+│  ├─ policies/           baseline static, threshold, hpa, oracle và fcast:<mô hình>
+│  ├─ forecast/           bộ dự báo: features (bảng + biến lịch), simple, neural (TFT, LSTM), bench, explain
+│  ├─ eval/               evaluate, compare (Welch, Pareto), plot-day
 │  ├─ sim/
 │  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, mức bận, trễ p95, rho_SLA, mất gói)
 │  │  ├─ startup.py       bốc thời gian khởi động (CT7)
@@ -52,7 +58,7 @@ pytest -q
 python -m nfvscale info
 ```
 
-**Đạt khi:** `pytest -q` báo `55 passed` (con số này tăng dần qua các bước); `python -m nfvscale info` in ra đường dẫn dữ liệu
+**Đạt khi:** `pytest -q` báo `64 passed` (con số này tăng dần qua các bước); `python -m nfvscale info` in ra đường dẫn dữ liệu
 `D:\Git_repo\NFVScaleGym\Data` và không có dòng nào ghi `CHƯA CÀI`.
 
 Nếu PowerShell chặn `Activate.ps1`: chạy `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` một lần.
@@ -224,6 +230,157 @@ sim.reset(5, seed=0)
 r = sim.step(tr["load"].iloc[0], target=6)          # hoặc delta=+1
 print(r.V, r.drop, r.p95_ms, r.inst_hours)
 ```
+
+## Bước 4: môi trường Gym, baseline và bộ đánh giá
+
+Bước này thêm hai thư viện (gymnasium, scipy), nên cài lại gói một lần:
+
+```powershell
+pip install -e ".[dev]"
+pytest -q
+python -m nfvscale evaluate --scenario A_fw_cesnet --policies static threshold hpa oracle --split val
+python -m nfvscale compare results\A_fw_cesnet\val
+python -m nfvscale plot-day --run results\A_fw_cesnet\val --day 2024-05-02
+```
+
+`evaluate` chạy 4 chính sách trên 21 cơ quan × 28 ngày của tập val (bỏ ngày có hơn 20 % ô thiếu), với 5 seed,
+tức khoảng 11.700 lượt chạy một ngày, mất khoảng 3-5 phút. Muốn thử nhanh: thêm `--seeds 1 --max-days 3`.
+Cùng một (seed, cơ quan, ngày), mọi chính sách gặp đúng cùng tải, cùng dao động trong 10 phút và cùng thời gian
+khởi động, nên khác biệt chỉ do cách quyết định.
+
+Bốn chính sách:
+
+| tên | quyết định thế nào |
+|---|---|
+| `static` | luôn giữ số instance cần ở mức tải P99 của tập train |
+| `threshold` | mức bận > 0,8 hai bước liền thì +1; < 0,4 hai bước liền thì −1; nghỉ 2 bước sau mỗi lần đổi |
+| `hpa` | Kubernetes HPA (CT11): c mới = trần(c × ρ ÷ 0,6), giữ nguyên nếu lệch mục tiêu dưới 10 % |
+| `oracle` | biết trước tải thật (cả từng phút) của bước này và bước sau, cấp vừa đủ với ρ_SLA. Là trần có thể đạt |
+
+Đổi tham số bằng dấu hai chấm, ví dụ `hpa:0.7` hoặc `threshold:0.85,0.3`.
+
+`compare` in bảng (trung bình ± độ lệch chuẩn qua các seed), kiểm định Welch so với `hpa`, hình
+`pareto.png`, và tự kiểm tra thứ tự. Cách đọc các cột:
+
+| cột | nghĩa |
+|---|---|
+| vi phạm V̄ | % thời gian vi phạm SLA (CT14). 1 % ≈ 14 phút mỗi ngày |
+| mất gói | % gói bị bỏ vì quá tải |
+| instance-giờ/ngày | chi phí trung bình một cơ quan một ngày (CT9). Nhân với 0,003 USD ra tiền |
+| lần scale/ngày | số bước có thêm hoặc bớt instance. Nhiều quá là "giật" |
+| cấp thừa O, cấp thiếu U | so với số instance thật sự cần ở mỗi bước (CT15) |
+| đắt hơn oracle | (chi phí − chi phí oracle) ÷ chi phí oracle |
+
+**Đạt khi** `compare` in `KẾT LUẬN: ĐẠT`, tức: oracle vi phạm dưới 1 % và không chính sách nào vừa rẻ hơn vừa
+ít vi phạm hơn nó; static vi phạm dưới 1 % và đắt nhất; hpa, threshold rẻ hơn static nhưng vi phạm nhiều hơn oracle.
+Một chính sách được phép rẻ hơn oracle nếu nó cấp thiếu (ví dụ threshold rẻ hơn 4 % nhưng vi phạm gấp 30 lần):
+đó là đánh đổi, không phải lỗi.
+
+Phần "So từng ngày với hpa" so hai chính sách trên cùng cơ quan, cùng ngày: "tốt hơn ở 90 % số ngày" nghĩa là
+trong 100 ngày thì 90 ngày chính sách đó vi phạm ít hơn (hoặc rẻ hơn) hpa. Không dùng kiểm định Welch qua seed ở
+đây vì với baseline các seed gần như trùng nhau; Welch dành cho PPO ở bước 6.
+
+`plot-day` vẽ một ngày (mặc định cơ quan tải lớn nhất ngày đó, đổi bằng `--series inst_0002`) vào
+`results\A_fw_cesnet\val\plots\`: vùng xám là tải quy ra instance, đường đứt đen là số instance thật sự cần,
+mỗi màu là số instance một chính sách cấp; ô dưới là % vi phạm của từng bước.
+
+Môi trường Gym dùng trong code (bước 6 sẽ train PPO trên nó):
+
+```python
+from nfvscale.env import NFVScaleEnv
+env = NFVScaleEnv("A_fw_cesnet", split="train", forecast=None)   # forecast="tft_q" (bước 5) hoặc "perfect"
+obs, info = env.reset(seed=0)
+obs, reward, done, truncated, info = env.step(3)   # hành động 0..4 = thêm -2, -1, 0, +1, +2 instance
+```
+
+Khi `mode="train"` (mặc định) mỗi episode bốc ngẫu nhiên một cơ quan, một ngày, nhân μ với một số trong 0,85-1,15
+và nhân thời gian khởi động với một số trong 0,25-4 (domain randomization). `mode="eval"` tắt phần nhiễu này.
+
+## Bước 5: bộ dự báo (TFT, LSTM phân vị và bốn bộ đơn giản)
+
+Bước này cần thêm thư viện pytorch-forecasting (kéo theo torch và lightning, khoảng 1 GB). Cài một lần:
+
+```powershell
+pip install -e ".[dev,forecast]"
+pytest -q
+```
+
+Các bước chạy, theo thứ tự:
+
+```powershell
+# 1. Train thử thật nhanh để biết máy chạy được (vài chục giây mỗi mô hình)
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model tft_q --quick
+# 2. Train bản đầy đủ (mỗi mô hình khoảng 30-60 phút trên CPU, ghi đè bản thử)
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model tft_q
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model lstm_q
+# 3. Dự báo trên tập val, lưu bộ đệm dự báo, chấm điểm 6 mô hình
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models naive season_day season_week holt_winters lstm_q tft_q
+# 4. TFT dựa vào biến nào, nhìn lại bao xa
+python -m nfvscale forecast-explain --scenario A_fw_cesnet --model tft_q
+# 5. Dùng dự báo để co giãn, so với hpa và oracle trên tập val
+python -m nfvscale evaluate --scenario A_fw_cesnet --policies hpa fcast:season_week fcast:tft_q oracle --split val --out results\A_fw_cesnet\val_fcast
+python -m nfvscale compare results\A_fw_cesnet\val_fcast
+# 6. (cho bước 6) bộ đệm dự báo của tập train và test, để PPO đọc
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q season_week --split train
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q season_week --split test
+```
+
+Từng lệnh làm gì và ghi ra đâu:
+
+| lệnh | làm gì | ghi ra |
+|---|---|---|
+| `pip install -e ".[dev,forecast]"` | cài thêm pytorch-forecasting, torch, lightning | thư viện trong môi trường Python đang dùng |
+| `forecast-train --model tft_q --quick` | train thử trên 20 cơ quan, 2 vòng × 20 lô, chỉ để biết mọi thứ chạy | `runs\forecast\A_fw_cesnet\tft_q\` (bị bản đầy đủ ghi đè) |
+| `forecast-train --model tft_q` | đọc 224 cơ quan đủ dữ liệu (bỏ 5 cơ quan unseen), train TFT tối đa 30 vòng × 300 lô × 128 cửa sổ; tự dừng khi sai số trên val không giảm 4 vòng liền | `runs\forecast\A_fw_cesnet\tft_q\best.ckpt` (mô hình tốt nhất), `train_info.json` (thời gian, số vòng, val_loss), `scales.json` (trung vị dùng để chuẩn hóa), `log\` (sai số từng vòng) |
+| `forecast-train --model lstm_q` | như trên cho LSTM phân vị | `runs\forecast\A_fw_cesnet\lstm_q\` |
+| `forecast-bench` | dự báo P10, P50, P90 cho 6 bước tới tại mọi bước 10 phút của tập val, cho cả 26 cơ quan; so với tải thật rồi tính điểm | màn hình: bảng điểm và điều kiện đạt; `results\forecast\A_fw_cesnet\bench_val.csv`; bộ đệm `results\forecast\A_fw_cesnet\<mô hình>\pred_val.parquet` |
+| `forecast-explain` | lấy 4.000 cửa sổ val ngẫu nhiên, đọc trọng số chọn biến và attention bên trong TFT | `results\forecast\A_fw_cesnet\tft_q\explain.png`, `explain.json`, `explain_variables.csv` |
+| `evaluate --policies ... fcast:tft_q ...` | như bước 4, thêm chính sách co giãn theo P90 của bộ dự báo (đọc bộ đệm của lệnh bench) | `results\A_fw_cesnet\val_fcast\` |
+| `compare results\A_fw_cesnet\val_fcast` | bảng so sánh, so từng ngày với hpa, hình Pareto | màn hình và `results\A_fw_cesnet\val_fcast\` |
+| `forecast-bench --split train` / `--split test` | tạo bộ đệm dự báo cho tập train (PPO học) và test (đánh giá cuối) | `results\forecast\A_fw_cesnet\<mô hình>\pred_train.parquet`, `pred_test.parquet` |
+
+Sáu mô hình:
+
+| tên | dự báo thế nào |
+|---|---|
+| `naive` | mọi bước tới = tải bước vừa rồi |
+| `season_day` | tải cùng giờ hôm qua |
+| `season_week` | tải cùng giờ tuần trước |
+| `holt_winters` | làm trơn hàm mũ có chu kỳ ngày: giữ một "mức" và một "dáng ngày", cập nhật dần sau mỗi bước |
+| `lstm_q` | mạng LSTM đọc 144 bước quá khứ (1 ngày) cùng biến lịch, ra P10, P50, P90 cho 6 bước tới |
+| `tft_q` | Temporal Fusion Transformer, cùng đầu vào và cùng đầu ra với lstm_q |
+
+Hai mô hình mạng nơ-ron cùng đọc: tải quá khứ (chia trung vị tải train của cơ quan, rồi lấy log(1 + x) để vài đỉnh
+gấp 40 lần không lấn át), số luồng, giờ trong ngày, thứ trong tuần (theo giờ Praha), cờ ngày lễ Séc, cờ kỳ nghỉ
+đại học (ước lượng: 23/12-1/1 và tháng 7-8), mã cơ quan và cỡ cơ quan (nhỏ, vừa, lớn). Bốn bộ đơn giản lấy P10, P90
+từ sai số của chính nó trên 4 tuần cuối tập train.
+
+Cách đọc bảng của `forecast-bench` (MAE, pinball90, width tính theo số instance: sai 2.746 pps là sai 1 instance):
+
+| cột | nghĩa | tốt khi |
+|---|---|---|
+| MAE | trung bình \|P50 − tải thật\|. MAE_h1, MAE_h6: chỉ dự báo 10 phút tới, 60 phút tới | nhỏ |
+| MAE_rel | sai số so với tải điển hình của cơ quan (0,40 = sai 40 %), trung vị qua các cơ quan | nhỏ |
+| pinball90 | điểm của P90 (CT12): đoán thấp bị phạt gấp 9 lần đoán cao | nhỏ |
+| cov90 | % số lần tải thật ≤ P90 | gần 90 % |
+| cov10 | % số lần tải thật < P10 | gần 10 % |
+| width | P90 − P10 trung bình | hẹp, miễn cov90 và cov10 vẫn đúng |
+
+Dòng `series = unseen` là 5 cơ quan mô hình chưa từng thấy lúc train: cho biết mô hình có dùng được cho cơ quan mới.
+
+**Đạt khi** `forecast-bench` in `KẾT LUẬN: ĐẠT`, tức MAE của tft_q thấp hơn season_week và tải thật ≤ P90 ở
+85-95 % số lần; và `forecast-explain` in `OK biến lịch có trọng số khác 0`. TFT thắng hay thua LSTM đều được ghi
+lại (dòng "Ghi nhận"), không phải điều kiện đạt.
+
+Chính sách `fcast:<mô hình>` đặt c = trần(max P90 của bước này và các bước đến khi instance mới kịp khởi động
+× b ÷ (μ × ρ_SLA)), với b là đỉnh phút điển hình so với trung bình 10 phút (lấy từ AGG23, khoảng 1,1-1,2).
+Ví dụ P90 = 20.000 pps, b = 1,15: 20.000 × 1,15 ÷ 2.746 = 8,4, cấp 9 instance. Nó giống oracle nhưng thay tải thật
+bằng dự báo, nên khoảng cách tới oracle chính là cái giá của sai số dự báo. `fcast:tft_q:p50` dùng P50 thay P90.
+
+Môi trường Gym đọc cùng bộ đệm: `NFVScaleEnv("A_fw_cesnet", forecast="tft_q", horizon=6)` thêm P50, P90 của 6 bước
+tới vào quan sát. Cần đã chạy `forecast-bench` cho tập tương ứng; thiếu thì báo lỗi kèm lệnh cần chạy.
+
+Máy cần khoảng 4-6 GB RAM trống khi train bản đầy đủ (224 cơ quan × 40 tuần). Nếu thiếu, thêm `--max-series 80`.
 
 ## Thêm một bộ dữ liệu mới
 
