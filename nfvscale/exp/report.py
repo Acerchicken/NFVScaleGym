@@ -60,16 +60,25 @@ def load_summary(run_dir: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
     return m, s
 
 
-def step_dir(exp_dir: Path, kind: str, step_id: str | None = None) -> Path:
+def step_record(exp_dir: Path, kind: str, step_id: str | None = None) -> dict:
+    """Dòng của một bước trong manifest.json (thư mục kết quả, các biến thể đã chạy theo đúng thứ tự cấu hình)."""
     man = json.loads((exp_dir / "manifest.json").read_text(encoding="utf-8"))
     for st in man["steps"]:
         if st["kind"] == kind and (step_id is None or st["id"] == step_id):
-            return Path(st["dir"])
+            return st
     raise FileNotFoundError(f"{exp_dir.name}: chưa có bước {kind}{f' id={step_id}' if step_id else ''}")
 
 
+def step_dir(exp_dir: Path, kind: str, step_id: str | None = None) -> Path:
+    return Path(step_record(exp_dir, kind, step_id)["dir"])
+
+
 def variant_runs(d: Path) -> list[tuple[str, Path]]:
-    return sorted((p.name, p) for p in d.iterdir() if (p / "summary_mean.csv").exists())
+    """Các biến thể của một bước evaluate, theo thứ tự trong file cấu hình."""
+    man = json.loads((d.parent / "manifest.json").read_text(encoding="utf-8"))
+    runs = next((st.get("runs", {}) for st in man["steps"] if st["dir"] == str(d)), {})
+    out = [(label, Path(p)) for label, p in runs.items() if (Path(p) / "summary_mean.csv").exists()]
+    return out or sorted((p.name, p) for p in d.iterdir() if (p / "summary_mean.csv").exists())
 
 
 def family(policy: str) -> str:
@@ -90,6 +99,7 @@ def _fig(n: int = 1, w: float = 6.4, h: float = 4.2):
     fig, axes = plt.subplots(1, n, figsize=(w * n, h), dpi=130, squeeze=False)
     for ax in axes[0]:
         ax.grid(color=GRID, lw=0.8)
+        ax.set_axisbelow(True)
         ax.tick_params(labelsize=8, colors=MUTED)
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
@@ -236,7 +246,7 @@ def report_sweep(exp_dir: Path, out: Path, name: str) -> Section:
     sec.files.append(_save(fig, out / f"{name}.png"))
     piv_v = df.pivot(index="x", columns="policy", values="violation_rate")
     piv_c = df.pivot(index="x", columns="policy", values="inst_hours")
-    show = pd.DataFrame({xlabel: piv_v.index})
+    show = pd.DataFrame({xlabel: [f"{x:g}" for x in piv_v.index]})
     for p in piv_v.columns:
         show[f"{p} V̄"] = [pct(v) for v in piv_v[p]]
         show[f"{p} inst-h"] = [num(v) for v in piv_c[p]]
@@ -244,7 +254,7 @@ def report_sweep(exp_dir: Path, out: Path, name: str) -> Section:
     fc = [p for p in piv_v.columns if p.startswith("fcast:")]
     if "hpa" in piv_v.columns and fc:
         f = fc[0]
-        gain = pd.DataFrame({xlabel: piv_v.index,
+        gain = pd.DataFrame({xlabel: [f"{x:g}" for x in piv_v.index],
                              f"V̄ hpa - V̄ {f} (điểm %)": [f"{100 * v:+.2f}" for v in piv_v["hpa"] - piv_v[f]],
                              f"inst-h hpa - {f}": [f"{v:+.2f}" for v in piv_c["hpa"] - piv_c[f]]})
         sec.add(f"**Lợi ích của dự báo ({f}) so với hpa (dương = dự báo tốt hơn)**", "", md_table(gain), "")
@@ -303,8 +313,7 @@ def report_sensitivity(exp_dir: Path, out: Path, name: str) -> Section:
     sec = Section()
     df = _variant_frame(step_dir(exp_dir, "evaluate"))
     df.to_csv(out / f"{name}.csv", index=False)
-    labels = list(dict.fromkeys(["base"] + list(df["variant"])))
-    labels = [v for v in labels if v in set(df["variant"])]
+    labels = list(dict.fromkeys(df["variant"]))
     pols = list(dict.fromkeys(df["policy"]))
     V = df.pivot(index="policy", columns="variant", values="violation_rate").loc[pols, labels]
     show = V.map(lambda v: pct(v)).reset_index()
