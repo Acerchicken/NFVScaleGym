@@ -28,6 +28,8 @@ dev = ["pytest>=7"]
 forecast = ["pytorch-forecasting>=1.1"]
 # so sánh với TimesFM 2.5 của Google (mô hình nền tảng, không cần train)
 foundation = ["timesfm[torch]>=3.0"]
+# bước 6: PPO, DQN, A2C và TensorBoard
+rl = ["stable-baselines3>=2.3", "tensorboard>=2.14"]
 
 [project.scripts]
 nfvscale = "nfvscale.cli:main"

@@ -7,6 +7,8 @@ Tên dùng trong lệnh evaluate, có thể kèm tham số sau dấu hai chấm:
   oracle                 biết trước tải thật của tương lai (trần có thể đạt)
   fcast:<model>[:p50]  co giãn theo P90 (hoặc P50) của forecaster, ví dụ fcast:tft_q, fcast:season_week
                          (cần chạy forecast-bench trước để có cache dự báo của tập đang đánh giá)
+  ppo:base, ppo:fcast:tft_q, dqn, a2c, ppo_lag[:...][@tag]
+                         policy RL đã train bằng lệnh train (xem nfvscale/rl/spec.py)
 """
 from __future__ import annotations
 
@@ -16,18 +18,21 @@ REGISTRY = {"static": Static, "threshold": Threshold, "hpa": HPA, "oracle": Orac
 
 
 def make_policy(spec: str) -> Policy:
+    from nfvscale.rl.spec import is_rl
+    if is_rl(spec):
+        from nfvscale.rl.policy import RLPolicy
+        return RLPolicy(spec)
     name, _, arg = spec.partition(":")
     if name == "fcast":
         model, _, q = arg.partition(":")
         if not model:
             raise ValueError("Cần tên model dự báo, ví dụ fcast:tft_q")
         pol = ForecastPolicy(model, q or "p90")
-        pol.name = spec
-        return pol
-    if name not in REGISTRY:
-        raise KeyError(f"Không có policy '{name}'. Có: {', '.join(REGISTRY)}, fcast:<model>")
-    args = [float(x) for x in arg.split(",") if x] if arg else []
-    pol = REGISTRY[name](*args)
+    elif name in REGISTRY:
+        pol = REGISTRY[name](*([float(x) for x in arg.split(",") if x] if arg else []))
+    else:
+        raise KeyError(f"Không có policy '{name}'. Có: {', '.join(REGISTRY)}, fcast:<model>, "
+                       f"ppo|ppo_lag|dqn|a2c[:base|:fcast:<model>][@tag]")
     pol.name = spec
     return pol
 

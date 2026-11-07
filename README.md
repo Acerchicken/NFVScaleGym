@@ -5,7 +5,8 @@ Môi trường reinforcement learning (Gymnasium) cho bài toán **tự động 
 
 Kế hoạch đầy đủ (8 bước, công thức, thí nghiệm): https://claude.ai/artifact/MUbXd2jkzDdEm3CJiHw5ZJ
 
-Hiện xong **bước 0** (khung repo) và **bước 1** (lớp dữ liệu). Mô phỏng, môi trường gym, policy và đánh giá là các bước sau.
+Đã có bước 0-6: dữ liệu, VNF profile, simulator, môi trường Gym và baseline, forecaster, RL (PPO, DQN, A2C,
+PPO-Lagrangian). Bước 7 (thí nghiệm TN1-TN6) là bước tiếp theo.
 
 ## Cấu trúc
 
@@ -13,16 +14,19 @@ Hiện xong **bước 0** (khung repo) và **bước 1** (lớp dữ liệu). M�
 NFVScaleGym/
 ├─ nfvscale/
 │  ├─ cli.py              dòng lệnh: python -m nfvscale <lệnh>
-│  ├─ paths.py            đường dẫn (dữ liệu mặc định ở .\Data, đổi bằng biến NFV_DATA)
+│  ├─ paths.py            đường dẫn (dữ liệu .\Data, kết quả .\results, model .\runs; đổi bằng NFV_DATA, NFV_RESULTS, NFV_RUNS)
+│  ├─ stamp.py            commit git, phiên bản thư viện, thời điểm: ghi kèm mọi kết quả
 │  ├─ scenario.py         đọc configs/scenarios/*.yaml, lấy chuỗi tải của một institution theo train/val/test
 │  ├─ provenance.py       bảng provenance tham số
 │  ├─ profiles/           VNF profile (năng lực, giá, khởi động, SLA), mỗi số có nguồn và loại
 │  │                      startup_templates.yaml: mẫu khởi động container và máy ảo
 │  ├─ env/
 │  │  ├─ episode.py       dữ liệu theo ngày + một episode (dùng chung cho Gym và evaluate)
+│  │  ├─ observation.py   vector quan sát và reward (dùng chung cho Gym và policy RL lúc evaluate)
 │  │  └─ gym_env.py       môi trường Gymnasium NFVScaleEnv
 │  ├─ policies/           baseline static, threshold, hpa, oracle và fcast:<model>
 │  ├─ forecast/           forecaster: features (bảng + calendar feature), simple, neural (TFT, LSTM), foundation (TimesFM), bench, explain
+│  ├─ rl/                 bước 6: spec (tên cấu hình RL), train (PPO, DQN, A2C, ppo_lag), policy (RLPolicy cho evaluate)
 │  ├─ eval/               evaluate, compare (Welch, Pareto), plot-day
 │  ├─ sim/
 │  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, utilization, trễ p95, rho_SLA, packet loss)
@@ -43,7 +47,8 @@ NFVScaleGym/
 ├─ docs/emails/           thư xin dữ liệu 5G3E và 5GC-Bench (bản nháp)
 ├─ tests/                 test chạy trên file HDF5 giả cùng định dạng, không cần mạng
 ├─ Data/                  (git bỏ qua) dữ liệu tải về + bảng chuẩn
-└─ results/               (git bỏ qua) kết quả, báo cáo
+├─ results/               (git bỏ qua) kết quả
+└─ runs/                  (git bỏ qua) model đã train (forecaster, RL)
 ```
 
 ## Thuật ngữ
@@ -67,6 +72,11 @@ NFVScaleGym/
 | utilization (ρ) | mức bận của instance = tải ÷ (số instance × μ) |
 | instance-hours | số instance × số giờ chạy, là chi phí |
 | over- / under-provisioning | cấp thừa / cấp thiếu instance so với số thật sự cần |
+| agent, reward | agent: policy RL đang học; reward: điểm thưởng (âm) sau mỗi bước, agent học cách làm nó lớn nhất |
+| seed | số khởi tạo ngẫu nhiên; 5 seed = 5 lần train độc lập, để biết kết quả có ổn định không |
+| checkpoint | bản lưu model tại một thời điểm lúc train; model_best là checkpoint có điểm val tốt nhất |
+| rollout | một lượt PPO chạy môi trường để gom kinh nghiệm (2.304 bước) trước khi cập nhật mạng |
+| Pareto | tập các lựa chọn mà không thể rẻ hơn nếu không chịu vi phạm nhiều hơn |
 
 ## Bước 0: cài đặt (PowerShell, làm một lần)
 
@@ -429,6 +439,83 @@ Thời gian: trên máy 4 CPU, TimesFM dự báo khoảng 27 lần mỗi giây, 
 Nếu `--use-cache` báo chưa có dự báo của tft_q, lệnh tự dự báo lại (thêm khoảng 1 phút). Nếu mạng chặn Hugging Face:
 tải thư mục `google/timesfm-2.5-200m-pytorch` bằng trình duyệt rồi đặt `$env:NFV_TIMESFM = "D:\duong\dan\thu_muc"`.
 
+## Bước 6: học tăng cường (PPO, DQN, A2C, PPO-Lagrangian)
+
+Cài thêm Stable-Baselines3 (thư viện có sẵn PPO, DQN, A2C) và TensorBoard (xem đồ thị lúc train), một lần:
+
+```powershell
+pip install -e ".[dev,forecast,rl]"
+pytest -q
+```
+
+Các bước chạy, theo thứ tự:
+
+```powershell
+# 1. Cache dự báo tft_q cho train set (PPO đọc khi học) và test (đánh giá cuối); val đã có từ bước 5
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q --split train
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q --split test
+# 2. Thử nhanh một seed (vài phút) để biết máy chạy được
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs base --quick
+# 3. Train bản đầy đủ: 5 seed x 2 cấu hình (không có / có dự báo TFT), mỗi lần 2 seed song song
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs base --seeds 0 1 2 3 4 --jobs 2
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs fcast:tft_q --seeds 0 1 2 3 4 --jobs 2
+# 4. Xem đồ thị lúc train (mở http://localhost:6006 trong trình duyệt, Ctrl+C để tắt)
+tensorboard --logdir runs\rl\A_fw_cesnet
+# 5. So PPO với các baseline trên val set
+python -m nfvscale evaluate --scenario A_fw_cesnet --split val --policies threshold hpa oracle fcast:tft_q ppo:base ppo:fcast:tft_q --out results\A_fw_cesnet\val_rl
+python -m nfvscale compare results\A_fw_cesnet\val_rl
+```
+
+Từng lệnh làm gì và ghi ra đâu:
+
+| lệnh | làm gì | ghi ra |
+|---|---|---|
+| `pip install -e ".[dev,forecast,rl]"` | cài thêm stable-baselines3, tensorboard | thư viện trong môi trường Python |
+| `forecast-bench --models tft_q --split train` | dự báo P10, P50, P90 của TFT tại mọi bước của train set cho 26 institution (khoảng 730.000 window, mất 20-40 phút trên CPU) | `results\forecast\A_fw_cesnet\tft_q\pred_train.parquet` |
+| `forecast-bench ... --split test` | như trên cho test set (khoảng 6-10 phút) | `pred_test.parquet` cùng thư mục |
+| `train ... --quick` | train PPO 20.000 bước (khoảng 140 ngày mô phỏng), chấm val 4 lần trên 21 ngày; chỉ để thử | `runs\rl\A_fw_cesnet\ppo-base\seed0\` (bị bản đầy đủ ghi đè) |
+| `train --algo ppo --obs base --seeds 0 1 2 3 4 --jobs 2` | train 5 lần độc lập (5 seed), mỗi lần 500.000 bước (khoảng 3.500 ngày mô phỏng). Cứ 25.000 bước, đem policy chạy trên 63 ngày val cố định (3 ngày mỗi institution) và giữ checkpoint tốt nhất. Cuối cùng in bảng từng seed và điều kiện đạt | `runs\rl\A_fw_cesnet\ppo-base\seed0..4\`: `model_best.zip` (checkpoint chọn theo val), `model_last.zip`, `val_curve.csv`, `train_curve.csv`, `train_info.json`, `tb\` (TensorBoard); `reference.json` (điểm của threshold, hpa trên cùng 63 ngày val) |
+| `train --obs fcast:tft_q ...` | như trên, quan sát có thêm P50, P90 của tft_q cho 3 bước tới | `runs\rl\A_fw_cesnet\ppo-fcast-tft_q\` |
+| `tensorboard --logdir runs\rl\A_fw_cesnet` | mở trang đồ thị: `rollout/ep_rew_mean` (reward trung bình mỗi episode lúc train), `val/violation`, `val/inst_hours`, `val/reward` | không ghi gì, chỉ hiển thị |
+| `evaluate --policies ... ppo:base ppo:fcast:tft_q` | như bước 4. Policy RL ở seed k dùng model train với seed k, nên 5 seed evaluate là 5 lần train khác nhau | `results\A_fw_cesnet\val_rl\` |
+| `compare results\A_fw_cesnet\val_rl` | bảng, so từng ngày với hpa, Welch qua seed (có ý nghĩa với PPO vì mỗi seed là một lần train), Pareto | màn hình và cùng thư mục |
+| `train ... --report` | không train, chỉ in lại bảng tổng kết các seed đã train | màn hình |
+
+Tên policy RL: `<thuật toán>:<quan sát>[@nhãn]`.
+
+| phần | giá trị | nghĩa |
+|---|---|---|
+| thuật toán | `ppo`, `dqn`, `a2c`, `ppo_lag` | PPO là chính. DQN, A2C để so. `ppo_lag` là PPO-Lagrangian: tự chỉnh weight của V |
+| quan sát | `base` | 6 bước tải gần nhất, số instance đang chạy và đang khởi động, utilization, V, packet loss bước trước, giờ và thứ (sin/cos) |
+| | `fcast:tft_q`, `fcast:lstm_q`, `fcast:perfect` | như base, thêm P50 và P90 dự báo cho 3 bước tới. `perfect` là tải thật của tương lai, để biết dự báo hoàn hảo giúp được tối đa bao nhiêu |
+| nhãn | ví dụ `@wv20` | phân biệt các lần train khác tham số, ví dụ `--w-v 20 --tag wv20` |
+
+Ví dụ: `ppo:base`, `ppo:fcast:tft_q`, `dqn:fcast:tft_q`, `ppo_lag:fcast:tft_q`. Thư mục model thay `:` bằng `-`
+(Windows không cho `:` trong tên thư mục): `runs\rl\A_fw_cesnet\ppo-fcast-tft_q\`.
+
+Reward mỗi bước (CT13): r = −[w_v × V + w_c × c ÷ c_max + w_s × |a|], mặc định w_v = 10, w_c = 1, w_s = 0,05.
+V là tỉ lệ phút vi phạm SLA trong bước, c là số instance bị tính tiền, |a| là số instance thêm hoặc bớt.
+Ví dụ V = 0,2 (2 trong 10 phút vi phạm), c = 10, c_max = 40, thêm 1 instance:
+r = −(10 × 0,2 + 10 ÷ 40 + 0,05 × 1) = −(2 + 0,25 + 0,05) = −2,30.
+
+`ppo_lag` thay w_v cố định bằng β tự chỉnh sau mỗi rollout (mỗi 2.304 bước): β mới = max(0, β + η × (V̄ − V_max)),
+η = 50, V_max = 1 %. Ví dụ β = 10, rollout vừa rồi vi phạm V̄ = 3 %: β mới = 10 + 50 × (0,03 − 0,01) = 11, tức
+phạt vi phạm nặng hơn một chút; nếu V̄ = 0,5 % thì β giảm còn 9,75. Checkpoint của `ppo_lag` được chọn là cái rẻ nhất
+trong các checkpoint có V̄ ≤ 1 % trên val.
+
+Tham số đổi được của lệnh `train`: `--timesteps` (mặc định 500.000), `--eval-every` (25.000), `--val-days` (3),
+`--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`. Tham số của từng thuật toán
+nằm trong `HYPER` ở `nfvscale\rl\train.py`.
+
+**Đạt khi** lệnh `train` in `KẾT LUẬN: ĐẠT`, tức ít nhất 4 trong 5 seed hội tụ, và reward trung bình trên val của
+các seed không kém threshold. "Hội tụ" nghĩa là reward episode lúc train tăng (20 % episode cuối cao hơn 20 % đầu)
+rồi đi ngang (10 % cuối lệch 10 % ngay trước đó không quá 5 %). Trên TensorBoard: `rollout/ep_rew_mean` đi lên rồi
+phẳng, `val/violation` đi xuống.
+
+Thời gian (máy 4 CPU): khoảng 1.300-1.900 bước mỗi giây cho một seed, tức 5-7 phút cho 500.000 bước; `--jobs 2`
+chạy 2 seed cùng lúc. torch được đặt dùng 1 luồng vì mạng nhỏ (2 lớp 64): để torch tự dùng nhiều luồng thì chậm hơn
+hơn 10 lần do các luồng tranh nhau.
+
 ## Thêm một bộ dữ liệu mới
 
 Viết một lớp con của `DatasetAdapter` (xem `nfvscale/data/cesnet_agg23.py`, khoảng 50 dòng), trả về bảng có
@@ -442,6 +529,7 @@ Các lệnh `prepare`, `validate`, `explore` tự dùng được ngay.
 | μ | mu | năng lực một instance, đơn vị pps |
 | ρ, ρ_SLA | rho | utilization; ρ_SLA là utilization lớn nhất mà vẫn giữ SLA (0,845 với fw_cnf_quarter) |
 | 5GC | 5G Core | mạng lõi 5G |
+| A2C | Advantage Actor-Critic | thuật toán RL đơn giản hơn PPO, dùng để so |
 | AGG23 | CESNET-AGG23 | bộ dữ liệu tải 1 phút, dùng cho intra-step fluctuation |
 | AWS | Amazon Web Services | dịch vụ đám mây của Amazon; giá t2.micro, t2.xlarge lấy từ đây |
 | CESNET | Czech Education and Scientific NETwork | mạng nghiên cứu quốc gia Séc, nguồn dữ liệu tải |
@@ -449,6 +537,8 @@ Các lệnh `prepare`, `validate`, `explore` tự dùng được ngay.
 | CPU | Central Processing Unit | bộ xử lý |
 | CSV, YAML | Comma-Separated Values, YAML Ain't Markup Language | định dạng file bảng và file cấu hình |
 | CT | công thức | công thức đánh số CT1, CT2... trong mục công thức |
+| D | delay | ngưỡng p95 latency của SLA (6 ms với fw_cnf_quarter) |
+| DQN | Deep Q-Network | thuật toán RL học giá trị của từng action, dùng để so |
 | DRL | Deep Reinforcement Learning | RL dùng mạng nơ-ron sâu |
 | FaaS | Function as a Service | điện toán dạng hàm (serverless); dữ liệu Huawei FaaS đã bị loại vì không phải NFV |
 | Gym | Gymnasium | chuẩn giao diện môi trường cho RL (reset, step); NFVScaleGym tuân theo chuẩn này |
@@ -464,13 +554,16 @@ Các lệnh `prepare`, `validate`, `explore` tự dùng được ngay.
 | OSM | Open Source MANO | bản MANO mã nguồn mở của ETSI; luật ngưỡng của policy threshold lấy theo nó |
 | P10, P50, P90 | 10th / 50th / 90th percentile | quantile 10%, 50% (trung vị), 90% của dự báo |
 | p95, p99 | 95th / 99th percentile | phân vị 95%, 99%; p95 latency là mức latency mà 95% gói tin không vượt quá |
-| PPO | Proximal Policy Optimization | thuật toán RL dùng ở bước 6 |
+| PPO | Proximal Policy Optimization | thuật toán RL chính ở bước 6 |
+| PPO-Lagrangian (ppo_lag) | PPO với nhân tử Lagrange | PPO tự chỉnh weight của V để giữ V̄ ≤ 1 % (CT13) |
 | pps | packets per second | số gói tin mỗi giây; đơn vị tải của tường lửa. 2.747 pps là lượng một instance fw_cnf_quarter xử lý được mà vẫn giữ SLA |
 | RAM | Random Access Memory | bộ nhớ trong |
 | RL | Reinforcement Learning | học tăng cường: agent học cách ra quyết định qua thưởng/phạt |
 | RQ | Research Question | câu hỏi nghiên cứu (mục 2) |
+| SB3 | Stable-Baselines3 | thư viện Python có sẵn PPO, DQN, A2C |
 | SLA | Service Level Agreement | cam kết chất lượng; ở đây là p95 latency ≤ 6 ms và packet loss ≤ 0,1% |
 | SNDZoo | SNDZoo dataset | bộ dữ liệu của gym cũ (VNF Gym), đã bỏ vì tải giống tổng hợp |
+| TB | TensorBoard | trang web xem đồ thị lúc train (reward, V theo số bước) |
 | TFT | Temporal Fusion Transformer | model dự báo chuỗi thời gian có attention và chọn biến (Lim et al. 2021); forecaster chính |
 | TN | thí nghiệm | thí nghiệm trả lời từng RQ (mục 8) |
 | TS24 | CESNET-TimeSeries24 | bộ dữ liệu chuỗi tải theo institution (scenario A) |

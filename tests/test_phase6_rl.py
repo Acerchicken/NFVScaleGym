@@ -1,0 +1,101 @@
+"""Bước 6: tên cấu hình RL, quan sát/reward dùng chung, train (bản tí hon), RLPolicy trong evaluate."""
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from nfvscale.cli import main
+from nfvscale.env import EpisodeRun, ObsConfig, RewardWeights, ScenarioData, observe
+from nfvscale.env.observation import episode_reward
+from nfvscale.policies import make_policy
+from nfvscale.rl.spec import RLSpec, is_rl
+from nfvscale.scenario import load_scenario
+from test_phase4_env import fake_scn  # noqa: F401
+
+pytest.importorskip("stable_baselines3")
+
+
+@pytest.fixture
+def rl_dirs(env_dirs, monkeypatch):
+    monkeypatch.setenv("NFV_RUNS", str(env_dirs / "runs"))
+    return env_dirs / "runs" / "rl"
+
+
+def test_spec_names():
+    s = RLSpec.parse("ppo:fcast:tft_q@wv20")
+    assert (s.algo, s.obs, s.tag, s.forecast) == ("ppo", "fcast:tft_q", "wv20", "tft_q")
+    assert s.dirname == "ppo-fcast-tft_q@wv20" and str(s) == "ppo:fcast:tft_q@wv20"
+    d = RLSpec.parse("dqn")
+    assert d.obs == "base" and d.forecast is None and RLSpec.parse("ppo_lag").sb3_algo == "ppo"
+    assert is_rl("a2c:base") and not is_rl("hpa:0.6") and not is_rl("fcast:tft_q")
+    with pytest.raises(KeyError):
+        RLSpec.parse("sac")
+    with pytest.raises(ValueError):
+        RLSpec.parse("ppo:tft_q")
+
+
+def test_env_and_evaluate_share_obs_and_reward(fake_scn):
+    """Môi trường Gym và evaluate dùng cùng hàm quan sát và reward: tổng reward của env bằng episode_reward."""
+    from nfvscale.env import NFVScaleEnv
+    env = NFVScaleEnv(fake_scn, split="val", mode="eval", forecast="perfect", horizon=2)
+    obs, _ = env.reset(options={"series": "inst_0000", "day": "2023-10-19", "seed": 3})
+    assert np.array_equal(obs, observe(env.run, ObsConfig(True, "perfect", 2), env.forecaster))
+    rng = np.random.default_rng(0)
+    total, done = 0.0, False
+    while not done:
+        obs, r, done, _, _ = env.step(int(rng.integers(5)))
+        total += r
+    assert total == pytest.approx(episode_reward(env.run, RewardWeights()))
+    env.set_violation_weight(25)
+    assert env.w.w_v == 25
+
+
+def test_train_tiny_then_evaluate(fake_scn, rl_dirs, capsys):
+    from nfvscale.rl.train import TrainConfig, summarize, train
+    scn = load_scenario(fake_scn)
+    cfg = TrainConfig(timesteps=1200, n_envs=2, eval_every=600, val_days=1, horizon=2)
+    rep = train(scn, "ppo:fcast:perfect", [0, 1], cfg)
+    d = rl_dirs / "fake_A" / "ppo-fcast-perfect"
+    for k in (0, 1):
+        for f in ("model_best.zip", "model_last.zip", "val_curve.csv", "train_curve.csv", "train_info.json"):
+            assert (d / f"seed{k}" / f).exists(), f
+        assert any((d / f"seed{k}" / "tb").rglob("events.out.tfevents.*"))
+    info = json.loads((d / "seed0" / "train_info.json").read_text(encoding="utf-8"))
+    assert info["obs"] == {"calendar": True, "forecast": "perfect", "horizon": 2} and "git" in info
+    val = pd.read_csv(d / "seed0" / "val_curve.csv")
+    assert list(val["timesteps"])[:2] == [0, 600] and val["best"].any()
+    assert len(rep["rows"]) == 2 and len(rep["checks"]) == 2
+    assert set(json.loads((d / "reference.json").read_text())) >= {"threshold", "hpa"}
+    assert len(summarize(scn, "ppo:fcast:perfect")["rows"]) == 2
+
+    # evaluate dùng model đã train: seed 0 -> seed0, seed 1 -> seed1, seed 2 (chưa train) -> seed0
+    pol = make_policy("ppo:fcast:perfect")
+    data = ScenarioData(scn, "train")
+    dd = data.days("val")[0]
+    for s, want in ((0, 0), (1, 1), (2, 0)):
+        pol.reset(EpisodeRun(scn, dd, scn.make_intrastep(), seed=s))
+        assert pol._current is pol._loaded[want]
+    assert main(["evaluate", "--scenario", fake_scn, "--policies", "threshold", "ppo:fcast:perfect",
+                 "--seeds", "2", "--max-days", "1"]) == 0
+    out = capsys.readouterr().out
+    ep = pd.read_csv(Path(out.strip().splitlines()[-1].split("compare ")[-1].strip()) / "episodes.csv")
+    assert set(ep["policy"]) == {"threshold", "ppo:fcast:perfect"}
+    with pytest.raises(FileNotFoundError, match="train"):
+        make_policy("a2c").reset(EpisodeRun(scn, dd, scn.make_intrastep(), seed=0))
+
+
+def test_train_cli_other_algos(fake_scn, rl_dirs, capsys):
+    for spec in ("dqn", "a2c", "ppo_lag"):
+        main(["train", "--scenario", fake_scn, "--spec", spec, "--timesteps", "800", "--eval-every", "400",
+              "--val-days", "1"])
+        out = capsys.readouterr().out
+        assert "Điều kiện đạt của bước 6" in out and "KẾT LUẬN" in out
+        assert (rl_dirs / "fake_A" / f"{spec}-base" / "seed0" / "model_best.zip").exists()
+    info = json.loads((rl_dirs / "fake_A" / "ppo_lag-base" / "seed0" / "train_info.json").read_text(encoding="utf-8"))
+    assert info["final_beta"] is not None and info["final_beta"] != 10.0   # beta đã được cập nhật
+    assert main(["train", "--scenario", fake_scn, "--spec", "dqn", "--report"]) in (0, 1)
+    with pytest.raises(FileNotFoundError, match="forecast-bench"):
+        main(["train", "--scenario", fake_scn, "--algo", "ppo", "--obs", "fcast:holt_winters", "--timesteps", "100"])
+

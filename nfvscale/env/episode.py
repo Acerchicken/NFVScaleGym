@@ -133,6 +133,7 @@ class EpisodeRun:
                              mu_scale=self.mu_scale, startup_scale=self.startup_scale)
         c0 = self.c0 if self.c0 is not None else int(Q.c_need(self.data.lam[0], p.capacity, p.rho_sla))
         self.sim.reset(c0, seed=int(s_sim.generate_state(1)[0]))
+        self.c_initial = self.sim.c_total
         self.t = 0
 
     @property

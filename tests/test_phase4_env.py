@@ -82,7 +82,7 @@ def test_threshold_needs_two_steps_and_cooldown():
 def test_policy_names():
     assert make_policy("hpa:0.7").target == 0.7 and make_policy("threshold:0.85,0.3").lo == 0.3
     with pytest.raises(KeyError):
-        make_policy("ppo")
+        make_policy("khong_co")
 
 
 def test_evaluate_compare_plot(fake_scn, capsys):

@@ -24,7 +24,7 @@ import numpy as np
 import pandas as pd
 
 from nfvscale.forecast.features import KNOWN, build_frame, forecast_series, load_scales, save_scales
-from nfvscale.paths import REPO_ROOT
+from nfvscale.paths import runs_root
 from nfvscale.scenario import Scenario
 
 ENC = 144
@@ -47,9 +47,7 @@ def _quiet() -> None:
 
 
 def runs_dir(scn: Scenario, model: str) -> Path:
-    import os
-    root = Path(os.environ["NFV_RUNS"]) if os.environ.get("NFV_RUNS") else REPO_ROOT / "runs"
-    return root / "forecast" / scn.name / model
+    return runs_root() / "forecast" / scn.name / model
 
 
 def _idx(df: pd.DataFrame, ts: pd.Timestamp) -> int:

@@ -6,7 +6,6 @@ import platform
 import sys
 from importlib import metadata
 
-import numpy as np
 import pandas as pd
 
 from nfvscale import __version__
@@ -29,7 +28,7 @@ def cmd_info(args) -> int:
     print(f"Dữ liệu:   {data_root()}  ({'đã có' if data_root().exists() else 'chưa có, sẽ tự tạo'})")
     print(f"Kết quả:   {results_root()}")
     for pkg in ["numpy", "pandas", "pyarrow", "tables", "cesnet-tszoo", "matplotlib", "pyyaml", "gymnasium", "scipy",
-                "torch", "lightning", "pytorch-forecasting", "timesfm"]:
+                "torch", "lightning", "pytorch-forecasting", "timesfm", "stable-baselines3", "tensorboard"]:
         print(f"  {pkg:<13} {_ver(pkg)}")
     print(f"Bộ dữ liệu: {', '.join(dataset_keys())}")
     print(f"VNF profile:  {', '.join(available_profiles())}")
@@ -372,6 +371,51 @@ def cmd_forecast_explain(args) -> int:
     return 0 if rep["passed"] else 1
 
 
+def cmd_train(args) -> int:
+    from nfvscale.env.observation import RewardWeights
+    from nfvscale.rl.spec import RLSpec
+    from nfvscale.rl.train import TrainConfig, summarize, train
+    from nfvscale.scenario import load_scenario
+
+    scn = load_scenario(args.scenario)
+    spec = RLSpec.parse(args.spec or f"{args.algo}:{args.obs}" + (f"@{args.tag}" if args.tag else ""))
+    if not args.report:
+        w = RewardWeights(**{k: v for k, v in (("w_v", args.w_v), ("w_c", args.w_c)) if v is not None})
+        cfg = TrainConfig.make(args.quick, timesteps=args.timesteps, eval_every=args.eval_every,
+                               val_days=args.val_days, horizon=args.horizon, calendar=not args.no_calendar,
+                               weights=w)
+        print(f"Train {spec} trên {scn.name}, seed {args.seeds}, {cfg.timesteps:,} bước mỗi seed, "
+              f"{args.jobs} tiến trình song song")
+        rep = train(scn, spec, args.seeds, cfg, jobs=args.jobs)
+    else:
+        rep = summarize(scn, spec)
+    print_train_summary(rep)
+    bad = [c for c in rep["checks"] if not c[0]]
+    return 0 if not bad else 1
+
+
+def print_train_summary(rep: dict) -> None:
+    rows = rep["rows"].copy()
+    rows["violation"] = rows["violation"].map(lambda v: f"{v:.2%}")
+    rows[["inst_hours", "reward"]] = rows[["inst_hours", "reward"]].round(2)
+    rows["converged"] = rows["converged"].map({True: "có", False: "chưa"})
+    print(f"\n{rep['spec']}: checkpoint tốt nhất của từng seed trên val")
+    with pd.option_context("display.width", 200):
+        print(rows.to_string(index=False))
+    ref = rep["reference"]
+    if ref:
+        for name in ("threshold", "hpa"):
+            r = ref[name]
+            print(f"  {name:<9} trên cùng {ref['val_days']} ngày val: V {r['violation']:.2%}, "
+                  f"{r['inst_hours']:.2f} instance-hours, reward {r['reward']:.2f}")
+    print("\nĐiều kiện đạt của bước 6:")
+    for ok, msg in rep["checks"]:
+        print(f"  {'OK ' if ok else 'SAI'} {msg}")
+    print(f"Model: {rep['dir']}/seed<k>/model_best.zip")
+    print(f"Đồ thị: tensorboard --logdir {rep['dir']}")
+    print("KẾT LUẬN:", "ĐẠT" if all(c[0] for c in rep["checks"]) else "CHƯA ĐẠT (xem dòng SAI)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     from nfvscale.data import dataset_keys
 
@@ -434,7 +478,8 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("evaluate", help="chạy các policy trên mọi ngày của một tập, nhiều seed")
     ev.add_argument("--scenario", required=True)
     ev.add_argument("--policies", nargs="+", default=["static", "threshold", "hpa", "oracle"],
-                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<model>[:p50]")
+                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<model>[:p50], "
+                         "ppo:base, ppo:fcast:tft_q, dqn, a2c, ppo_lag (policy RL cần train trước)")
     ev.add_argument("--split", default="val", choices=["train", "val", "test"])
     ev.add_argument("--seeds", type=int, default=5, help="số seed (0, 1, ..., N-1)")
     ev.add_argument("--series", default="train", choices=["train", "unseen", "all"],
@@ -484,6 +529,26 @@ def build_parser() -> argparse.ArgumentParser:
     fx.add_argument("--model", default="tft_q")
     fx.add_argument("--windows", type=int, default=4000, help="số window val lấy ngẫu nhiên để tính trung bình")
     fx.set_defaults(func=cmd_forecast_explain)
+
+    tr = sub.add_parser("train", help="train policy RL (PPO, DQN, A2C, PPO-Lagrangian), chọn checkpoint theo val")
+    tr.add_argument("--scenario", required=True)
+    tr.add_argument("--algo", default="ppo", choices=["ppo", "ppo_lag", "dqn", "a2c"])
+    tr.add_argument("--obs", default="base", help="base (không có dự báo) hoặc fcast:<model>, ví dụ fcast:tft_q")
+    tr.add_argument("--tag", help="nhãn phân biệt các lần train khác tham số, ví dụ wv20")
+    tr.add_argument("--spec", help="viết gọn thay cho --algo/--obs/--tag, ví dụ ppo:fcast:tft_q@wv20")
+    tr.add_argument("--seeds", "--seed", type=int, nargs="+", default=[0], help="các seed, ví dụ --seeds 0 1 2 3 4")
+    tr.add_argument("--jobs", type=int, default=1, help="số seed train song song (mỗi seed một tiến trình)")
+    tr.add_argument("--quick", action="store_true", help="thử nhanh: 20.000 bước, vài phút mỗi seed")
+    tr.add_argument("--timesteps", type=int, help="số bước train mỗi seed (mặc định 500.000)")
+    tr.add_argument("--eval-every", type=int, help="cứ bao nhiêu bước thì chấm val (mặc định 25.000)")
+    tr.add_argument("--val-days", type=int, help="số ngày val mỗi institution để chọn checkpoint (mặc định 3)")
+    tr.add_argument("--horizon", type=int, help="số bước dự báo đưa vào quan sát (mặc định 3)")
+    tr.add_argument("--no-calendar", action="store_true", help="bỏ sin/cos giờ và thứ khỏi quan sát")
+    tr.add_argument("--w-v", type=float, help="weight của V trong reward (mặc định 10)")
+    tr.add_argument("--w-c", type=float, help="weight của chi phí trong reward (mặc định 1)")
+    tr.add_argument("--report", action="store_true", help="không train, chỉ in lại bảng tổng kết các seed đã train")
+    tr.set_defaults(func=cmd_train)
+
     return p
 
 
