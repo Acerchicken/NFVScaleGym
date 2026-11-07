@@ -1,17 +1,17 @@
 """Môi trường Gymnasium cho bài toán co giãn ngang một VNF (mục 6 của kế hoạch).
 
 Mỗi bước: agent nhìn vector quan sát, chọn thêm/bớt instance, simulator chạy hết bước và trả reward.
-Một episode là một ngày (144 bước ở kịch bản A).
+Một episode là một ngày (144 bước ở scenario A).
 
 Quan sát (mọi lượng tải chia cho mu để thành "số instance tương đương", rồi chia tiếp cho c_max):
-  tải 6 bước gần nhất | số instance đang phục vụ, đang khởi động | mức bận, V, tỉ lệ mất gói của bước trước |
+  tải 6 bước gần nhất | số instance đang phục vụ, đang khởi động | utilization, V, tỉ lệ packet loss của bước trước |
   lịch: sin/cos giờ trong ngày, sin/cos thứ trong tuần (bật/tắt) | P50, P90 dự báo H bước tới (bật/tắt)
 Hành động: Discrete(5) -> thêm -2, -1, 0, +1, +2 instance.
 Reward: r = -[w_v x V + w_c x c / c_max + w_s x |a|]
   V     tỉ lệ phút vi phạm SLA trong bước (0..1)
   c     số instance bị tính tiền trong bước (kể cả đang khởi động, đang rút)
   |a|   độ lớn thay đổi
-  Ví dụ V = 0,2; c = 10; c_max = 40; a = +1, trọng số 10; 1; 0,05: r = -(2 + 0,25 + 0,05) = -2,30.
+  Ví dụ V = 0,2; c = 10; c_max = 40; a = +1, weight 10; 1; 0,05: r = -(2 + 0,25 + 0,05) = -2,30.
 """
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ class NFVScaleEnv(gym.Env):
             dd = self.days[int(self.np_random.integers(len(self.days)))]
         ep_seed = int(options.get("seed", self.np_random.integers(2**31 - 1)))
         mu_s = st_s = 1.0
-        if self.mode == "train":  # domain randomization: không để chính sách học thuộc một con số
+        if self.mode == "train":  # domain randomization: không để policy học thuộc một con số
             mu_s = float(self.np_random.uniform(*self.mu_range))
             lo, hi = np.log(self.startup_range)
             st_s = float(np.exp(self.np_random.uniform(lo, hi)))

@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parent.parent
 
 @pytest.fixture
 def fake_scn(fake_ts24, fake_agg23, env_dirs):
-    """Kịch bản A thu nhỏ trên 4 cơ quan giả: train 10 ngày, val 2 ngày, test 2 ngày."""
+    """Scenario A thu nhỏ trên 4 institution giả: train 10 ngày, val 2 ngày, test 2 ngày."""
     assert main(["prepare", "cesnet_ts24"]) == 0
     assert main(["prepare", "cesnet_agg23"]) == 0
     raw = yaml.safe_load((REPO / "configs/scenarios/A_fw_cesnet.yaml").read_text(encoding="utf-8"))

@@ -1,12 +1,12 @@
-"""Bộ dự báo tải dùng trong môi trường Gym và chính sách fcast:<mô hình>.
+"""Forecaster tải dùng trong môi trường Gym và policy fcast:<model>.
 
 Giao diện chung: predict(run, H) trả về (P50, P90), mỗi cái là mảng H giá trị tải (cùng đơn vị với tải)
 cho các bước run.t, run.t + 1, ..., run.t + H - 1.
 
   perfect     tải thật của tương lai (chỉ để thử, là "trần" của dự báo)
-  yesterday   tải cùng giờ hôm qua, P90 = 1,2 x P50 (bộ thử nhanh của bước 4, không cần bộ đệm)
+  yesterday   tải cùng giờ hôm qua, P90 = 1,2 x P50 (bộ thử nhanh của bước 4, không cần cache)
   naive, season_day, season_week, holt_winters, lstm_q, tft_q
-              đọc bộ đệm dự báo do lệnh forecast-bench ghi ở results/forecast/<kịch bản>/<mô hình>/pred_<tập>.parquet
+              đọc cache dự báo do lệnh forecast-bench ghi ở results/forecast/<scenario>/<model>/pred_<tập>.parquet
 """
 from __future__ import annotations
 
@@ -46,8 +46,8 @@ class SeasonalNaive(Forecaster):
 
 
 class CachedForecaster(Forecaster):
-    """Đọc dự báo đã tính sẵn (forecast-bench) theo (cơ quan, thời điểm). Nạp mọi tập có bộ đệm (train/val/test).
-    Bước nào không có trong bộ đệm thì dùng tải cùng giờ hôm qua (và cảnh báo một lần)."""
+    """Đọc dự báo đã tính sẵn (forecast-bench) theo (institution, thời điểm). Nạp mọi tập có cache (train/val/test).
+    Bước nào không có trong cache thì dùng tải cùng giờ hôm qua (và cảnh báo một lần)."""
 
     def __init__(self, model: str):
         self.name = model
@@ -86,12 +86,12 @@ class CachedForecaster(Forecaster):
             i = int(np.searchsorted(t, ts))
             if i < len(t) and t[i] == ts:
                 p = P[i, :H]
-                if len(p) < H:  # bộ đệm có ít tầm hơn yêu cầu: lặp tầm cuối
+                if len(p) < H:  # cache có ít horizon hơn yêu cầu: lặp horizon cuối
                     p = np.vstack([p, np.repeat(p[-1:], H - len(p), axis=0)])
                 return p[:, 0], p[:, 1]
         self.misses += 1
         if self.misses == 1:
-            warnings.warn(f"Bộ đệm dự báo '{self.name}' thiếu {sid} lúc {pd.Timestamp(ts, tz='UTC')}: dùng tải hôm qua. "
+            warnings.warn(f"Cache dự báo '{self.name}' thiếu {sid} lúc {pd.Timestamp(ts, tz='UTC')}: dùng tải hôm qua. "
                           f"Chạy forecast-bench cho tập này để có đủ dự báo.", stacklevel=2)
         return self._fallback.predict(run, H)
 
@@ -109,4 +109,4 @@ def make_forecaster(name: str | None) -> Forecaster | None:
         return table[name]()
     if name in cached_models():
         return CachedForecaster(name)
-    raise KeyError(f"Chưa có bộ dự báo '{name}'. Có: {', '.join(list(table) + list(cached_models()))}")
+    raise KeyError(f"Chưa có forecaster '{name}'. Có: {', '.join(list(table) + list(cached_models()))}")

@@ -107,10 +107,10 @@ def test_unknown_dataset():
 
 
 def test_regularize_snaps_cesnet_like_times():
-    """Mốc lệch pha (:03:49 rồi :04:56), mất 6 cửa sổ, mốc cách 956 s: tất cả về lưới 600 s đều đặn."""
+    """Mốc lệch pha (:03:49 rồi :04:56), mất 6 window, mốc cách 956 s: tất cả về lưới 600 s đều đặn."""
     from nfvscale.data.base import regularize
     t = (list(pd.date_range("2023-10-28 23:03:49", periods=6, freq="600s", tz="UTC"))
-         + list(pd.date_range("2023-10-29 01:03:49", periods=3, freq="600s", tz="UTC"))   # mất 6 cửa sổ
+         + list(pd.date_range("2023-10-29 01:03:49", periods=3, freq="600s", tz="UTC"))   # mất 6 window
          + [pd.Timestamp("2023-10-29 01:34:56", tz="UTC"), pd.Timestamp("2023-10-29 01:50:52", tz="UTC")])
     df = pd.DataFrame({"series_id": "a", "t": t, "load": np.arange(len(t), dtype=float)})
     out, info = regularize(df, 600)

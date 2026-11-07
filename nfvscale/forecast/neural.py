@@ -1,18 +1,18 @@
-"""Bộ dự báo mạng nơ-ron: TFT (chính) và LSTM phân vị (mốc so sánh), cùng đầu vào, cùng hàm mất mát.
+"""Forecaster neural network: TFT (chính) và LSTM quantile (mốc so sánh), cùng đầu vào, cùng loss function.
 
 Đầu vào của cả hai (xem features.py):
-  nhìn lại 144 bước (1 ngày) của: y (tải chuẩn hóa), flows (số luồng), các biến lịch
-  biết trước cho H bước tới: các biến lịch (giờ, thứ, ngày lễ, nghỉ học)
-  biến tĩnh: mã cơ quan, cỡ cơ quan
+  nhìn lại 144 bước (1 ngày) của: y (tải chuẩn hóa), flows (số luồng), các calendar feature
+  biết trước cho H bước tới: các calendar feature (giờ, thứ, ngày lễ, nghỉ học)
+  static feature: mã institution, cỡ institution
 Đầu ra: P10, P50, P90 của tải cho H bước tới, học trên thang log(1 + y) rồi đổi ngược lại.
-Hàm mất mát pinball (CT12):
+Loss function pinball (CT12):
   L_q = q x (y - ŷ)        nếu tải thật y lớn hơn dự báo ŷ
         (1 - q) x (ŷ - y)  nếu nhỏ hơn
   Ví dụ q = 0,9, ŷ = 100: thật là 120 thì phạt 0,9 x 20 = 18; thật là 80 thì chỉ phạt 0,1 x 20 = 2.
-  Vì đoán thấp bị phạt nặng gấp 9 lần đoán cao, mô hình học cách đặt P90 cao hơn 90 % số lần thật.
+  Vì đoán thấp bị phạt nặng gấp 9 lần đoán cao, model học cách đặt P90 cao hơn 90 % số lần thật.
 
 TFT dùng bản cài đặt của thư viện pytorch-forecasting. LSTM do mình viết (khoảng 60 dòng) nhưng đọc đúng
-cùng các lô dữ liệu mà thư viện tạo cho TFT, nên chắc chắn hai mô hình nhìn cùng một thứ.
+cùng các batch dữ liệu mà thư viện tạo cho TFT, nên chắc chắn hai model nhìn cùng một thứ.
 """
 from __future__ import annotations
 
@@ -31,11 +31,11 @@ ENC = 144
 H_DEFAULT = 6
 NEURAL = ("tft_q", "lstm_q")
 QUANTILES = [0.1, 0.5, 0.9]
-LY_MAX = float(np.log1p(200.0))  # chặn dự báo ở 200 lần trung vị, tránh tràn số khi mô hình chưa học xong
+LY_MAX = float(np.log1p(200.0))  # chặn dự báo ở 200 lần trung vị, tránh tràn số khi model chưa học xong
 
 
 def _quiet() -> None:
-    """Ẩn các lời nhắc của thư viện không cần xử lý (số worker, khoảng ghi log, cơ quan unseen chưa có mã riêng)."""
+    """Ẩn các lời nhắc của thư viện không cần xử lý (số worker, khoảng ghi log, institution unseen chưa có mã riêng)."""
     import logging
     import warnings
     for msg in (".*does not have many workers.*", ".*smaller than the logging interval.*",
@@ -73,15 +73,15 @@ def make_dataset(df: pd.DataFrame, H: int):
     )
 
 
-# ---------------------------------------------------------------------------- LSTM phân vị
+# ---------------------------------------------------------------------------- LSTM quantile
 def _lstm_class():
     import lightning.pytorch as pl
     import torch
     from torch import nn
 
     class QuantileLSTM(pl.LightningModule):
-        """LSTM đọc 144 bước quá khứ, cộng thêm biến lịch của H bước tới, ra P10/P50/P90 cho H bước.
-        Ba phân vị được ép luôn theo thứ tự P10 ≤ P50 ≤ P90."""
+        """LSTM đọc 144 bước quá khứ, cộng thêm calendar feature của H bước tới, ra P10/P50/P90 cho H bước.
+        Ba quantile được ép luôn theo thứ tự P10 ≤ P50 ≤ P90."""
 
         def __init__(self, n_reals: int, dec_idx: list[int], n_series: int, n_size: int, H: int,
                      hidden: int = 64, emb: int = 8, lr: float = 3e-3):
@@ -139,7 +139,7 @@ def train(scn: Scenario, model: str, H: int = H_DEFAULT, quick: bool = False, ma
     from pytorch_forecasting.metrics import QuantileLoss
 
     if model not in NEURAL:
-        raise KeyError(f"Mô hình '{model}' không phải mạng nơ-ron. Chọn: {', '.join(NEURAL)}")
+        raise KeyError(f"Model '{model}' không phải neural network. Chọn: {', '.join(NEURAL)}")
     _quiet()
     pl.seed_everything(0, workers=True)
     max_epochs = max_epochs or (2 if quick else 30)
@@ -147,15 +147,15 @@ def train(scn: Scenario, model: str, H: int = H_DEFAULT, quick: bool = False, ma
     if quick and max_series is None:
         max_series = 20
     ids = forecast_series(scn, max_series)
-    log(f"Đọc {len(ids)} chuỗi để train {model} (bỏ {len(scn.unseen_series)} cơ quan 'unseen')...")
+    log(f"Đọc {len(ids)} chuỗi để train {model} (bỏ {len(scn.unseen_series)} institution 'unseen')...")
     df, scales = build_frame(scn, ids)
     tr_end, val_end = _idx(df, scn.split["train"][1]), _idx(df, scn.split["val"][1])
     training = make_dataset(df[df.time_idx < tr_end], H)
     from pytorch_forecasting import TimeSeriesDataSet
     validation = TimeSeriesDataSet.from_dataset(training, df[df.time_idx < val_end], min_prediction_idx=tr_end,
                                                 stop_randomization=True)
-    log(f"  {len(training):,} cửa sổ train, {len(validation):,} cửa sổ val; mỗi vòng dùng {batches_per_epoch} lô x "
-        f"{batch_size} cửa sổ bốc ngẫu nhiên")
+    log(f"  {len(training):,} window train, {len(validation):,} window val; mỗi epoch dùng {batches_per_epoch} batch x "
+        f"{batch_size} window bốc ngẫu nhiên")
     tl = training.to_dataloader(train=True, batch_size=batch_size, num_workers=0)
     vl = validation.to_dataloader(train=False, batch_size=512, num_workers=0)
 
@@ -167,7 +167,7 @@ def train(scn: Scenario, model: str, H: int = H_DEFAULT, quick: bool = False, ma
         reals = list(training.reals)
         net = _lstm_class()(n_reals=len(reals), dec_idx=[reals.index(k) for k in KNOWN],
                             n_series=len(ids) + 1, n_size=3 + 1, H=H)
-    log(f"  Số tham số của mô hình: {sum(p.numel() for p in net.parameters()):,}")
+    log(f"  Số tham số của model: {sum(p.numel() for p in net.parameters()):,}")
 
     out = runs_dir(scn, model)
     out.mkdir(parents=True, exist_ok=True)
@@ -226,7 +226,7 @@ def _prediction_set(scn, model, series_ids, start: pd.Timestamp, end: pd.Timesta
 
 def predict_neural(scn: Scenario, model: str, series_ids: list[str], start: pd.Timestamp, end: pd.Timestamp,
                    batch_size: int = 512, df: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Dự báo tại mọi gốc trong [start, end). Trả về bảng dài series_id, t (bước đầu tiên được dự báo),
+    """Dự báo tại mọi origin trong [start, end). Trả về bảng dài series_id, t (bước đầu tiên được dự báo),
     h (1..H, bước t + h - 1), p10, p50, p90 (thang y). df: bảng của build_frame nếu đã có sẵn."""
     import torch
     net, ds, df, info = _prediction_set(scn, model, series_ids, start, end, df)
@@ -258,7 +258,7 @@ def predict_neural(scn: Scenario, model: str, series_ids: list[str], start: pd.T
 
 
 def explain_tft(scn: Scenario, n_windows: int = 4000) -> dict:
-    """Độ quan trọng của từng biến và attention theo độ trễ, trung bình trên một mẫu cửa sổ của tập val."""
+    """Độ quan trọng của từng biến và attention theo lag, trung bình trên một mẫu window của val set."""
     import torch
     net, ds, df, info = _prediction_set(scn, "tft_q", list(scn.train_series), *scn.split["val"])
     g = torch.Generator().manual_seed(0)

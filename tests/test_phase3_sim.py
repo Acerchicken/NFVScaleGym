@@ -80,7 +80,7 @@ def test_billing_day_and_clipping():
     assert sim.step(1, delta=-50).target == 2
 
 
-# ---------------- mất gói, bảo toàn, tất định
+# ---------------- packet loss, bảo toàn, tất định
 def test_drop_and_violation_when_overloaded():
     sim = Simulator(fixed(), 600, c_max=40)
     sim.reset(6, seed=0)

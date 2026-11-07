@@ -1,10 +1,10 @@
 """Kiểm chứng simulator (lệnh check-sim). Bốn phần:
 
 1. Ví dụ số trong kế hoạch (mục 5): công thức trong code phải cho đúng các con số anh tính tay được.
-2. Lưới mức bận: mô phỏng từng gói tin trên một instance ở mức bận cố định, so p95 với công thức CT4.
-3. Bước thật: lấy ngẫu nhiên các bước 10 phút của các cơ quan trong kịch bản, đặt số instance theo CT2 với
+2. Lưới utilization: mô phỏng từng gói tin trên một instance ở utilization cố định, so p95 với công thức CT4.
+3. Bước thật: lấy ngẫu nhiên các bước 10 phút của các institution trong scenario, đặt số instance theo CT2 với
    rho_SLA, cho tải dao động từng phút (CT8), mô phỏng từng gói rồi so p95 từng phút với công thức.
-4. Simulator: chạy một ngày với chính sách ngẫu nhiên, kiểm tra tải đến = tải phục vụ + tải bỏ, cùng seed
+4. Simulator: chạy một ngày với policy ngẫu nhiên, kiểm tra tải đến = tải phục vụ + tải bỏ, cùng seed
    cho cùng kết quả, trễ tăng khi tải tăng.
 
 Đạt khi: phần 1 và 4 đúng hết; ở phần 2 mọi điểm lệch dưới 10 %; ở phần 3 ít nhất 95 % số phút lệch dưới 10 %.
@@ -27,7 +27,7 @@ from nfvscale.sim.packet import p95_by_segment
 TOL = 0.10
 MIN_SHARE = 0.95
 MU_SIM_MAX = 3250.0   # mô phỏng gói với năng lực lớn hơn thì đổi thang thời gian (xem _packet_p95)
-RHO_SKIP = 0.97       # phút có mức bận cao hơn thì công thức gần vô cùng, không so
+RHO_SKIP = 0.97       # phút có utilization cao hơn thì công thức gần vô cùng, không so
 
 
 def plan_examples() -> list[dict]:
@@ -42,13 +42,13 @@ def plan_examples() -> list[dict]:
     ex = [
         ("CT1 λ = 54.000.000 ÷ 600", 90000.0, 54_000_000 / 600, "gói/s"),
         ("CT2 số instance cần (ρmax 0,8)", 9, int(Q.c_need(lam, mu, 0.8)), "instance"),
-        ("CT3 mức bận với 9 instance", 0.769, float(Q.utilization(lam, 9, mu)), ""),
+        ("CT3 utilization với 9 instance", 0.769, float(Q.utilization(lam, 9, mu)), ""),
         ("CT4 p95 với 9 instance", 1.0, float(Q.p95_s(lam, 9, mu)) * 1000, "ms"),
         ("CT4 p95 với 8 instance", 1.7, float(Q.p95_s(lam, 8, mu)) * 1000, "ms"),
         ("CT5 ρ_SLA với D = 1,5 ms", 0.846, Q.rho_sla(mu, 1.5), ""),
-        ("CT6 mất gói với 6 instance", 0.133, float(Q.drop_fraction(lam, 6, mu)), ""),
+        ("CT6 packet loss với 6 instance", 0.133, float(Q.drop_fraction(lam, 6, mu)), ""),
         ("CT7 c hiệu dụng (8 + 1 mới, d = 2 phút)", 8.8, r.c_eff, "instance"),
-        ("CT9 giữ 9 instance một ngày", 216.0, hours, "instance-giờ"),
+        ("CT9 giữ 9 instance một ngày", 216.0, hours, "instance-hours"),
     ]
     out = []
     for name, want, got, unit in ex:
@@ -92,7 +92,7 @@ def real_steps(scn: Scenario, n_steps: int, seed: int, intra) -> tuple[pd.DataFr
     rng = np.random.default_rng(seed)
     df = read_series(scn.dataset, scn.train_series)
     if df.empty:
-        raise FileNotFoundError("không có chuỗi nào của kịch bản trong bảng chuẩn")
+        raise FileNotFoundError("không có chuỗi nào của scenario trong bảng chuẩn")
     a, b = scn.split["train"]
     df = df[(df["t"] >= a) & (df["t"] < b)].dropna(subset=["load"])
     df = df[df["load"] > 0].reset_index(drop=True)
@@ -150,8 +150,8 @@ def engine_checks(scn: Scenario, lam_day: np.ndarray, c_max: int, intra, seed: i
          "ok": differ or (p.startup.sigma == 0 and not intra.enabled)},
         {"check": "trễ tăng khi tải tăng", "value": str(mono), "ok": mono},
         {"check": "số instance luôn trong [c_min, c_max]", "value": f"[{scn.c_min}, {c_max}]", "ok": within},
-        {"check": "một ngày chính sách ngẫu nhiên (tham khảo)",
-         "value": f"V {s['violation_rate']:.3f}, mất gói {s['drop_rate']:.4f}, {s['inst_hours']:.1f} instance-giờ",
+        {"check": "một ngày policy ngẫu nhiên (tham khảo)",
+         "value": f"V {s['violation_rate']:.3f}, packet loss {s['drop_rate']:.4f}, {s['inst_hours']:.1f} instance-hours",
          "ok": True},
     ]
 

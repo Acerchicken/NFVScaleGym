@@ -1,7 +1,7 @@
-"""Bảng nguồn gốc tham số của một kịch bản (mục 3 của kế hoạch): mỗi con số lấy từ đâu, đo thật hay giả định.
+"""Bảng provenance tham số của một scenario (mục 3 của kế hoạch): mỗi con số lấy từ đâu, đo thật hay giả định.
 
 Lệnh: python -m nfvscale provenance --scenario A_fw_cesnet
-In ra màn hình và ghi results/provenance/<kịch bản>.md để dán vào chương phương pháp của luận văn.
+In ra màn hình và ghi results/provenance/<scenario>.md để dán vào chương phương pháp của luận văn.
 """
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def startup_text(p: VNFProfile) -> str:
 def sla_text(p: VNFProfile) -> str:
     if p.sla_kind == "utilization":
         return f"CPU ≤ {vn(p.sla_util_max * 100)} %; bỏ ≤ {vn(p.max_drop * 100, 1)} %"
-    return f"p95 ≤ {vn(p.sla_p95_ms, 1)} ms; mất gói ≤ {vn(p.max_drop * 100, 1)} %"
+    return f"p95 ≤ {vn(p.sla_p95_ms, 1)} ms; packet loss ≤ {vn(p.max_drop * 100, 1)} %"
 
 
 def rho_sla_text(p: VNFProfile) -> str:
@@ -55,9 +55,9 @@ def rows(scn: Scenario, bounds: dict[str, tuple[int, int]] | None = None) -> lis
     u = p.load_unit
     out = [
         _row("Bước thời gian Δ", f"{vn(scn.step_s)} s", f"bằng độ phân giải của {ad.title}", "convention"),
-        _row("Tải λ(t)", f"{load_def} ({u}) của từng cơ quan", f"{ad.title}; {ad.source}", "measured"),
-        _row("Cơ quan dùng", f"{len(scn.train_series)} để train, {len(scn.unseen_series)} chưa thấy (RQ4)",
-             f"lệnh explore với hồ sơ {p.name}: đỉnh cần {p.min_instances}–{p.max_instances} instance, "
+        _row("Tải λ(t)", f"{load_def} ({u}) của từng institution", f"{ad.title}; {ad.source}", "measured"),
+        _row("Institution dùng", f"{len(scn.train_series)} để train, {len(scn.unseen_series)} chưa thấy (RQ4)",
+             f"lệnh explore với profile {p.name}: đỉnh cần {p.min_instances}–{p.max_instances} instance, "
              "thiếu ≤ 5 %", "convention"),
     ]
     cap = p.param("capacity")
@@ -69,10 +69,10 @@ def rows(scn: Scenario, bounds: dict[str, tuple[int, int]] | None = None) -> lis
         out.append(_row("Trễ cơ bản", f"{vn(p.base_latency_ms, 2)} ms", b.source, b.kind))
     else:
         d = p.param("sla.util_max")
-        out.append(_row("Ngưỡng SLA (CPU)", f"mức bận ≤ {vn(p.sla_util_max * 100)} %", d.source, d.kind))
+        out.append(_row("Ngưỡng SLA (CPU)", f"utilization ≤ {vn(p.sla_util_max * 100)} %", d.source, d.kind))
     md = p.param("sla.max_drop")
-    out.append(_row("Mất gói tối đa", f"{vn(p.max_drop * 100, 1)} % mỗi phút", md.source, md.kind or "assumed"))
-    out.append(_row("Mức bận tối đa ρ_SLA", rho_sla_text(p), "CT5, tính từ các hàng trên", "derived"))
+    out.append(_row("Packet loss tối đa", f"{vn(p.max_drop * 100, 1)} % mỗi phút", md.source, md.kind or "assumed"))
+    out.append(_row("Utilization tối đa ρ_SLA", rho_sla_text(p), "CT5, tính từ các hàng trên", "derived"))
     src = scn.intrastep.get("source")
     if src:
         amp = scn.intrastep.get("amplify", 1.0)
@@ -81,20 +81,20 @@ def rows(scn: Scenario, bounds: dict[str, tuple[int, int]] | None = None) -> lis
         except Exception:  # noqa: BLE001
             title = src
         have = (processed_dir(src) / "series.parquet").exists()
-        out.append(_row("Dao động trong bước", f"khung {scn.step_s // 60} phút bốc từ {title}, phóng đại × {vn(amp, 1)}"
+        out.append(_row("Intra-step fluctuation", f"khung {scn.step_s // 60} phút bốc từ {title}, phóng đại × {vn(amp, 1)}"
                         + ("" if have else " (CHƯA prepare, đang dùng g = 1)"),
-                        f"{title}, mạng khác cấp (cả mạng CESNET2 thay vì một cơ quan)", "measured"))
+                        f"{title}, mạng khác cấp (cả mạng CESNET2 thay vì một institution)", "measured"))
     else:
-        out.append(_row("Dao động trong bước", "không dùng (g = 1)", "", "convention"))
+        out.append(_row("Intra-step fluctuation", "không dùng (g = 1)", "", "convention"))
     out.append(_row("Khởi động d", startup_text(p), p.startup.source, p.startup.kind))
     dr = p.param("drain_s")
     out.append(_row("Thời gian rút", f"{vn(p.drain_s)} s vẫn tính tiền sau khi bớt", dr.source, dr.kind))
     pr = p.param("price_usd_per_hour")
     out.append(_row("Giá một instance", f"{vn(p.price_per_hour, 4)} USD/giờ", pr.source, pr.kind))
-    cmax = f"{scn.c_min} và {vn(scn.c_max_factor, 1)} × số instance cần ở đỉnh (P99) tập train"
+    cmax = f"{scn.c_min} và {vn(scn.c_max_factor, 1)} × số instance cần ở đỉnh (P99) train set"
     if bounds:
         hi = sorted(b[1] for b in bounds.values())
-        cmax += f"; c_max từ {hi[0]} đến {hi[-1]} tùy cơ quan"
+        cmax += f"; c_max từ {hi[0]} đến {hi[-1]} tùy institution"
     out.append(_row("c_min, c_max", cmax, "tính từ chuỗi tải với μ và ρ_SLA ở trên", "convention"))
     sp = "; ".join(f"{k} {a:%d/%m/%Y}–{b:%d/%m/%Y}" for k, (a, b) in scn.split.items())
     out.append(_row("Chia dữ liệu", sp + " (mốc cuối không tính)", "chia theo thời gian, không xáo trộn", "convention"))
@@ -102,8 +102,8 @@ def rows(scn: Scenario, bounds: dict[str, tuple[int, int]] | None = None) -> lis
 
 
 def to_markdown(scn: Scenario, rs: list[dict]) -> str:
-    lines = [f"# Bảng nguồn gốc tham số: {scn.name}", "",
-             f"Hồ sơ VNF: `{scn.profile.name}`, bộ dữ liệu: `{scn.dataset}`.", "",
+    lines = [f"# Bảng provenance tham số: {scn.name}", "",
+             f"VNF profile: `{scn.profile.name}`, bộ dữ liệu: `{scn.dataset}`.", "",
              "| Tham số | Giá trị | Lấy từ đâu | Loại |", "|---|---|---|---|"]
     for r in rs:
         lines.append(f"| {r['param']} | {r['value']} | {r['source'].replace('|', '/')} | {r['kind_vn']} |")

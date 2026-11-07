@@ -18,7 +18,7 @@ def data_root() -> Path:
 
 
 def tszoo_root() -> Path:
-    """Thư mục gốc đưa cho cesnet-tszoo; thư viện tự tạo tszoo/databases/... bên trong."""
+    """Root folder đưa cho cesnet-tszoo; thư viện tự tạo tszoo/databases/... bên trong."""
     return data_root()
 
 

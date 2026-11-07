@@ -1,12 +1,12 @@
-"""Lệnh evaluate: chạy các chính sách trên mọi ngày của một tập, với nhiều seed.
+"""Lệnh evaluate: chạy các policy trên mọi ngày của một tập, với nhiều seed.
 
-Mỗi (seed, cơ quan, ngày) mọi chính sách gặp cùng tải, cùng dao động trong bước và cùng thời gian khởi động,
-nên khác biệt giữa các chính sách chỉ do cách quyết định.
+Mỗi (seed, institution, ngày) mọi policy gặp cùng tải, cùng intra-step fluctuation và cùng startup time,
+nên khác biệt giữa các policy chỉ do cách quyết định.
 
 Ghi ra <thư mục>/:
-  episodes.csv   mỗi dòng một (chính sách, seed, cơ quan, ngày) với các chỉ số của ngày đó
+  episodes.csv   mỗi dòng một (policy, seed, institution, ngày) với các chỉ số của ngày đó
   steps.parquet  từng bước của seed đầu tiên (để vẽ bằng plot-day)
-  meta.json      kịch bản, tập, chính sách, seed, tham số hồ sơ VNF
+  meta.json      scenario, tập, policy, seed, tham số VNF profile
 """
 from __future__ import annotations
 
@@ -80,8 +80,8 @@ def evaluate(scn: Scenario, policies: list[str], split: str = "val", seeds: list
         raise ValueError(f"Không có ngày nào dùng được trong tập {split}")
     intra = scn.make_intrastep()
     pols = [make_policy(p) for p in policies]
-    log(f"{scn.name} / {split}: {len(data.series)} cơ quan, {len(days)} ngày, {len(pols)} chính sách, "
-        f"{len(seeds)} seed = {len(days) * len(pols) * len(seeds):,} lượt chạy một ngày")
+    log(f"{scn.name} / {split}: {len(data.series)} institution, {len(days)} ngày, {len(pols)} policy, "
+        f"{len(seeds)} seed = {len(days) * len(pols) * len(seeds):,} episode")
     rows, frames = [], []
     t0 = time.time()
     for i, seed in enumerate(seeds):

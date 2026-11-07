@@ -43,7 +43,7 @@ def feature_names(ds) -> list[str]:
 
 
 def iter_frames(ds, features: list[str] | None, ids: list[int], chunk: int = 25) -> Iterator[pd.DataFrame]:
-    """Đọc dữ liệu gốc theo từng nhóm chuỗi. Mỗi khung có cột: ts_id, unix_time, <features>.
+    """Đọc raw data theo từng nhóm chuỗi. Mỗi khung có cột: ts_id, unix_time, <features>.
 
     default_values=None để ô thiếu thành NaN (thư viện mặc định lấp 0, như thế sẽ che mất lỗ hổng dữ liệu).
     workers=0 để chạy trong tiến trình chính (an toàn trên Windows).

@@ -1,6 +1,6 @@
 """Lệnh compare: bảng tổng hợp, kiểm định Welch (CT16), hình Pareto và kiểm tra thứ tự hợp lý của bước 4.
 
-Cách gộp: mỗi seed lấy trung bình trên mọi (cơ quan, ngày), rồi lấy trung bình và độ lệch chuẩn qua các seed.
+Cách gộp: mỗi seed lấy trung bình trên mọi (institution, ngày), rồi lấy trung bình và độ lệch chuẩn qua các seed.
 """
 from __future__ import annotations
 
@@ -12,13 +12,13 @@ import pandas as pd
 
 METRICS = {
     "violation_rate": "vi phạm V̄",
-    "drop_rate": "mất gói",
-    "inst_hours": "instance-giờ/ngày",
+    "drop_rate": "packet loss",
+    "inst_hours": "instance-hours/ngày",
     "cost_usd": "USD/ngày",
     "mean_instances": "instance TB",
     "scale_actions": "lần scale/ngày",
-    "over_prov": "cấp thừa O",
-    "under_prov": "cấp thiếu U",
+    "over_prov": "over-provisioning O",
+    "under_prov": "under-provisioning U",
     "p95_ms_median": "p95 trung vị (ms)",
 }
 NEAR_ZERO = 0.01   # "vi phạm gần 0" = dưới 1 % thời gian
@@ -57,7 +57,7 @@ def welch(a: np.ndarray, b: np.ndarray) -> tuple[float, float]:
 
 
 def tests(ps: pd.DataFrame, ref: str) -> pd.DataFrame:
-    """Welch qua các seed (CT16) cho từng chính sách so với mốc."""
+    """Welch qua các seed (CT16) cho từng policy so với mốc."""
     rows = []
     a = ps[ps["policy"] == ref]
     for pol in ps["policy"].unique():
@@ -72,11 +72,11 @@ def tests(ps: pd.DataFrame, ref: str) -> pd.DataFrame:
 
 
 def paired(ep: pd.DataFrame, ref: str) -> pd.DataFrame:
-    """So từng cặp (cơ quan, ngày): mỗi ngày lấy trung bình qua các seed, rồi so chính sách với mốc trên CÙNG ngày.
+    """So từng cặp (institution, ngày): mỗi ngày lấy trung bình qua các seed, rồi so policy với mốc trên CÙNG ngày.
 
-    Đây là cách so công bằng nhất cho baseline vì hai chính sách gặp đúng cùng tải. Báo:
-      chênh      trung bình (chính sách - mốc) trên mọi ngày
-      tốt hơn    % số ngày chính sách tốt hơn mốc (vi phạm thấp hơn, hoặc rẻ hơn)
+    Đây là cách so công bằng nhất cho baseline vì hai policy gặp đúng cùng tải. Báo:
+      chênh      trung bình (policy - mốc) trên mọi ngày
+      tốt hơn    % số ngày policy tốt hơn mốc (vi phạm thấp hơn, hoặc rẻ hơn)
       p          kiểm định t ghép cặp (paired t-test) trên các ngày; p < 0,05 là khác thật
     """
     import warnings
@@ -107,8 +107,8 @@ def paired(ep: pd.DataFrame, ref: str) -> pd.DataFrame:
 
 def sanity(m: pd.DataFrame) -> list[dict]:
     """Điều kiện đạt của bước 4 (sửa 01/11/2026):
-      oracle vi phạm dưới 1 % và không chính sách nào "trội hơn" nó (vừa rẻ hơn vừa ít vi phạm hơn);
-      chính sách nào rẻ hơn oracle thì phải vi phạm nhiều hơn hẳn (cấp thiếu, là đánh đổi chứ không phải lỗi);
+      oracle vi phạm dưới 1 % và không policy nào "trội hơn" nó (vừa rẻ hơn vừa ít vi phạm hơn);
+      policy nào rẻ hơn oracle thì phải vi phạm nhiều hơn hẳn (under-provisioning, là đánh đổi chứ không phải lỗi);
       static vi phạm dưới 1 % và đắt nhất;
       hpa, threshold rẻ hơn static nhưng vi phạm nhiều hơn oracle.
     """
@@ -123,12 +123,12 @@ def sanity(m: pd.DataFrame) -> list[dict]:
         o = base["oracle"]
         add(f"oracle vi phạm gần 0 (V̄ = {V[o]:.2%} < 1 %)", V[o] < NEAR_ZERO)
         dom = [p for p in m.index if p != o and V[p] <= V[o] and C[p] <= C[o]]
-        add("không chính sách nào vừa rẻ hơn vừa ít vi phạm hơn oracle"
+        add("không policy nào vừa rẻ hơn vừa ít vi phạm hơn oracle"
             + (f" (bị vượt bởi: {', '.join(dom)})" if dom else ""), not dom)
         for p in m.index:
             if p != o and C[p] < C[o]:
                 add(f"{p} rẻ hơn oracle {1 - C[p] / C[o]:.0%} nhưng vi phạm gấp "
-                    f"{V[p] / max(V[o], 1e-9):.0f} lần (cấp thiếu: đánh đổi hợp lý)", V[p] > 2 * V[o])
+                    f"{V[p] / max(V[o], 1e-9):.0f} lần (under-provisioning: đánh đổi hợp lý)", V[p] > 2 * V[o])
     if "static" in base:
         s = base["static"]
         add(f"static vi phạm gần 0 (V̄ = {V[s]:.2%} < 1 %)", V[s] < NEAR_ZERO)
@@ -152,7 +152,7 @@ def pareto_png(m: pd.DataFrame, s: pd.DataFrame, path: Path, title: str) -> Path
                     yerr=100 * s.loc[p, "violation_rate"], fmt="o", capsize=3)
         ax.annotate(p, (m.loc[p, "inst_hours"], 100 * m.loc[p, "violation_rate"]), textcoords="offset points",
                     xytext=(6, 4), fontsize=9)
-    ax.set_xlabel("chi phí (instance-giờ mỗi ngày, trung bình mỗi cơ quan)")
+    ax.set_xlabel("chi phí (instance-hours mỗi ngày, trung bình mỗi institution)")
     ax.set_ylabel("vi phạm SLA (% thời gian)")
     ax.set_title(title, fontsize=10)
     ax.grid(alpha=0.3)

@@ -1,4 +1,4 @@
-"""Đọc file cấu hình kịch bản (configs/scenarios/*.yaml) và lấy chuỗi tải của một cơ quan cho một tập (train/val/test)."""
+"""Đọc file cấu hình scenario (configs/scenarios/*.yaml) và lấy chuỗi tải của một institution cho một tập (train/val/test)."""
 from __future__ import annotations
 
 import math
@@ -13,7 +13,7 @@ from nfvscale.paths import REPO_ROOT, processed_dir
 from nfvscale.profiles import VNFProfile, load_profile
 
 SCENARIO_DIR = REPO_ROOT / "configs" / "scenarios"
-MAX_INTERP_STEPS = 6  # khoảng trống <= 6 bước (1 giờ ở kịch bản A) thì nội suy thẳng
+MAX_INTERP_STEPS = 6  # khoảng trống <= 6 bước (1 giờ ở scenario A) thì nội suy thẳng
 
 
 @dataclass
@@ -52,7 +52,7 @@ def load_scenario(name_or_path: str) -> Scenario:
     if not path.suffix:
         path = SCENARIO_DIR / f"{name_or_path}.yaml"
     if not path.exists():
-        raise FileNotFoundError(f"Không thấy kịch bản '{name_or_path}'. Có: {', '.join(scenario_names())}")
+        raise FileNotFoundError(f"Không thấy scenario '{name_or_path}'. Có: {', '.join(scenario_names())}")
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     split = {k: (pd.Timestamp(v[0], tz="UTC"), pd.Timestamp(v[1], tz="UTC")) for k, v in raw["split"].items()}
     lim = raw.get("instances", {})
@@ -79,7 +79,7 @@ def read_series(dataset: str, series_ids: list[str]) -> pd.DataFrame:
 
 
 def series_load(scn: Scenario, sid: str, split: str | None = None, df: pd.DataFrame | None = None) -> pd.DataFrame:
-    """Tải của một cơ quan trên lưới thời gian đều, cột load và filled (True = ô thiếu đã được điền).
+    """Tải của một institution trên lưới thời gian đều, cột load và filled (True = ô thiếu đã được điền).
 
     Khoảng trống ngắn (<= 6 bước) nội suy thẳng; dài hơn thì lấy giá trị cùng giờ của tuần trước,
     còn thiếu nữa thì nội suy. Các ngày có nhiều ô filled nên bỏ khi đánh giá.
@@ -98,7 +98,7 @@ def series_load(scn: Scenario, sid: str, split: str | None = None, df: pd.DataFr
 
 
 def instance_bounds(scn: Scenario, train_load: pd.Series) -> tuple[int, int]:
-    """c_min và c_max của một cơ quan: c_max = 1,5 x số instance cần ở đỉnh tập train (P99, mức bận rho_SLA)."""
+    """c_min và c_max của một institution: c_max = 1,5 x số instance cần ở đỉnh train set (P99, utilization rho_SLA)."""
     p99 = float(np.nanpercentile(train_load.to_numpy(float), 99)) if len(train_load) else 0.0
     c_peak = max(1, math.ceil(p99 / (scn.profile.capacity * scn.profile.rho_sla)))
     return scn.c_min, max(scn.c_min + 1, math.ceil(scn.c_max_factor * c_peak))

@@ -1,4 +1,4 @@
-"""Simulator một VNF co giãn ngang, chạy theo từng bước của dữ liệu (10 phút ở kịch bản A).
+"""Simulator một VNF co giãn ngang, chạy theo từng bước của dữ liệu (10 phút ở scenario A).
 
 Mỗi bước:
   1. Đầu bước nhận lệnh: muốn tổng cộng bao nhiêu instance (target), hoặc thêm/bớt bao nhiêu (delta).
@@ -6,8 +6,8 @@ Mỗi bước:
      Bớt: hủy trước các instance đang khởi động (cái mới đặt nhất trước), rồi mới bớt instance đang chạy.
   2. Chia bước thành từng phút. Phút k có tải lam_k = lam_tb x g_k (CT8) và số instance phục vụ
      c_k = số sẵn sàng + phần phút mà instance mới đã khởi động xong (CT7).
-  3. Mỗi phút tính mức bận (CT3), p95 (CT4), tỉ lệ bỏ (CT6). Phút vi phạm khi p95 > D hoặc bỏ quá max_drop
-     (UPF: khi mức bận > ngưỡng CPU). V = số phút vi phạm / số phút.
+  3. Mỗi phút tính utilization (CT3), p95 (CT4), tỉ lệ bỏ (CT6). Phút vi phạm khi p95 > D hoặc bỏ quá max_drop
+     (UPF: khi utilization > ngưỡng CPU). V = số phút vi phạm / số phút.
   4. Tính tiền (CT9): mọi instance đang chạy hoặc đang khởi động tính trọn bước, instance bị bớt tính thêm drain_s.
 
 Giả định: bộ cân bằng tải chia tải đều cho các instance; instance mới xong khởi động giữa phút thì
@@ -34,15 +34,15 @@ class StepResult:
     c_ready: int         # instance sẵn sàng ở đầu bước
     c_starting: int      # instance đang khởi động ở đầu bước
     c_eff: float         # số instance phục vụ trung bình trong bước
-    rho: float           # mức bận trung bình = lam / (c_eff x mu)
-    rho_peak: float      # mức bận cao nhất trong các phút
+    rho: float           # utilization trung bình = lam / (c_eff x mu)
+    rho_peak: float      # utilization cao nhất trong các phút
     p95_ms: float        # p95 trễ cao nhất trong các phút (inf nếu có phút quá tải)
     drop: float          # tỉ lệ tải bị bỏ trong cả bước
     V: float             # tỉ lệ phút vi phạm SLA, 0..1
     arrived: float       # lượng tải đến trong bước (gói hoặc phiên x giây)
     served: float
     dropped: float
-    inst_hours: float    # instance-giờ bị tính tiền trong bước
+    inst_hours: float    # instance-hours bị tính tiền trong bước
     cost: float          # USD
 
     def as_dict(self) -> dict:
@@ -65,10 +65,10 @@ class Simulator:
 
     # ------------------------------------------------------------------ trạng thái
     def reset(self, c0: int, seed: int | None = None) -> None:
-        """Bắt đầu với c0 instance đã sẵn sàng. Cùng seed thì cùng chuỗi dao động và cùng thời gian khởi động."""
+        """Bắt đầu với c0 instance đã sẵn sàng. Cùng seed thì cùng chuỗi dao động và cùng startup time."""
         if seed is not None:
             s_start, s_intra = np.random.SeedSequence(seed).spawn(2)
-            # hai nguồn ngẫu nhiên riêng: chuỗi dao động không phụ thuộc chính sách đã thêm bao nhiêu instance
+            # hai nguồn ngẫu nhiên riêng: chuỗi dao động không phụ thuộc policy đã thêm bao nhiêu instance
             self._startup = StartupSampler(self.profile.startup, np.random.default_rng(s_start), self.startup_scale)
             self._rng_intra = np.random.default_rng(s_intra)
         self.ready = int(np.clip(c0, self.c_min, self.c_max))
@@ -82,7 +82,7 @@ class Simulator:
     # ------------------------------------------------------------------ một bước
     def step(self, lam: float, target: int | None = None, delta: int | None = None,
              g: np.ndarray | None = None) -> StepResult:
-        """g: hệ số dao động từng phút đã bốc sẵn (để mọi chính sách gặp cùng một chuỗi); None thì tự bốc."""
+        """g: hệ số dao động từng phút đã bốc sẵn (để mọi policy gặp cùng một chuỗi); None thì tự bốc."""
         if (target is None) == (delta is None):
             raise ValueError("Truyền đúng một trong hai: target (tổng số instance) hoặc delta (thêm/bớt)")
         want = int(target if target is not None else self.c_total + delta)
@@ -148,7 +148,7 @@ class Simulator:
 
 
 def summarize(results: list[StepResult]) -> dict:
-    """Gộp một episode: tỉ lệ vi phạm (CT14), mất gói, instance-giờ (CT9), chi phí."""
+    """Gộp một episode: tỉ lệ vi phạm (CT14), packet loss, instance-hours (CT9), chi phí."""
     if not results:
         return {}
     arrived = sum(r.arrived for r in results)

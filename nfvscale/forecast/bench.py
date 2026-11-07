@@ -1,21 +1,21 @@
-"""Lệnh forecast-bench: dự báo trên một tập (train/val/test), lưu bộ đệm dự báo, rồi chấm điểm.
+"""Lệnh forecast-bench: dự báo trên một tập (train/val/test), lưu cache dự báo, rồi chấm điểm.
 
-Với mỗi mô hình và mỗi cơ quan của kịch bản (cả nhóm train lẫn unseen), dự báo tại mọi bước của tập:
-gốc t là bước đầu tiên được dự báo, h = 1..H là bước t + h - 1, chỉ dùng dữ liệu tới bước t - 1
+Với mỗi model và mỗi institution của scenario (cả nhóm train lẫn unseen), dự báo tại mọi bước của tập:
+origin t là bước đầu tiên được dự báo, h = 1..H là bước t + h - 1, chỉ dùng dữ liệu tới bước t - 1
 (đúng như lúc bộ co giãn phải quyết định ở đầu bước t).
 
-Ghi ra results/forecast/<kịch bản>/:
-  <mô hình>/pred_<tập>.parquet   bộ đệm dự báo, đơn vị tải thật (pps): series_id, t, h, p10, p50, p90.
-                                 Chính sách fcast:<mô hình> và môi trường Gym đọc lại bộ đệm này.
-  bench_<tập>.csv                bảng điểm, mỗi dòng một (mô hình, nhóm cơ quan)
+Ghi ra results/forecast/<scenario>/:
+  <model>/pred_<tập>.parquet   cache dự báo, đơn vị tải thật (pps): series_id, t, h, p10, p50, p90.
+                                 Policy fcast:<model> và môi trường Gym đọc lại cache này.
+  bench_<tập>.csv                bảng điểm, mỗi dòng một (model, nhóm institution)
 
 Các điểm, tính theo đơn vị instance: sai số tải chia cho mu x rho_SLA (năng lực dùng được của một instance,
 3.250 x 0,845 = 2.746 pps với fw_cnf_quarter). Ví dụ đoán 10.000 pps mà thật là 12.746 pps thì sai 1,0 instance.
-Dùng đơn vị instance vì đó là thứ bộ co giãn quyết định, và để một cơ quan rất nhỏ không lấn át cả bảng.
-  MAE        trung bình |P50 - tải thật|, càng nhỏ càng tốt. MAE_h1, MAE_hH: chỉ tầm 1 bước và tầm H bước.
-  MAE_rel    sai số tương đối: |P50 - tải| / trung vị tải train của cơ quan, lấy trung vị qua các cơ quan
-             (0,40 = cơ quan điển hình sai 40 % tải điển hình của nó).
-  pinball90  hàm mất mát pinball ở q = 0,9 (CT12), chấm P90 (đoán thấp bị phạt gấp 9 lần đoán cao).
+Dùng đơn vị instance vì đó là thứ bộ co giãn quyết định, và để một institution rất nhỏ không lấn át cả bảng.
+  MAE        trung bình |P50 - tải thật|, càng nhỏ càng tốt. MAE_h1, MAE_hH: chỉ horizon 1 bước và horizon H bước.
+  MAE_rel    sai số tương đối: |P50 - tải| / trung vị tải train của institution, lấy trung vị qua các institution
+             (0,40 = institution điển hình sai 40 % tải điển hình của nó).
+  pinball90  loss function pinball ở q = 0,9 (CT12), chấm P90 (đoán thấp bị phạt gấp 9 lần đoán cao).
   cov90      tỉ lệ số lần tải thật <= P90. Mong muốn khoảng 90 % (đạt nếu 85-95 %).
   cov10      tỉ lệ số lần tải thật < P10. Mong muốn khoảng 10 %.
   width      trung bình (P90 - P10): khoảng càng hẹp mà vẫn phủ đúng thì càng tốt.
@@ -34,7 +34,7 @@ from nfvscale.forecast.simple import SIMPLE, predict_simple
 from nfvscale.paths import results_root
 from nfvscale.scenario import Scenario
 
-ALL_MODELS = SIMPLE + ("lstm_q", "tft_q")
+ALL_MODELS = SIMPLE + ("lstm_q", "tft_q", "timesfm")
 
 
 def forecast_dir(scn: Scenario) -> Path:
@@ -49,9 +49,18 @@ def _ids(scn: Scenario, which: str) -> list[str]:
     return list({"train": scn.train_series, "unseen": scn.unseen_series, "all": scn.all_series}[which])
 
 
+def split_origins(df: pd.DataFrame, scn: Scenario, split: str, every: int = 1) -> pd.DatetimeIndex:
+    """Các origin dự báo của một tập: mọi bước, hoặc cứ every bước lấy một (every = 6: mỗi giờ một origin)."""
+    a, b = scn.split[split]
+    times = pd.DatetimeIndex(df.drop_duplicates("time_idx").sort_values("time_idx")["t"])
+    return times[(times >= a) & (times < b)][::max(1, int(every))]
+
+
 def predict_split(scn: Scenario, model: str, split: str, H: int = 6, frame: tuple | None = None,
-                  log=print) -> pd.DataFrame:
-    """Dự báo cho mọi cơ quan của kịch bản tại mọi bước của tập, đổi ra đơn vị tải và ghi bộ đệm."""
+                  every: int = 1, context: int | None = None, log=print) -> pd.DataFrame:
+    """Dự báo cho mọi institution của scenario tại mọi bước của tập, đổi ra đơn vị tải và ghi cache.
+    every > 1 chỉ áp dụng cho timesfm (chậm): dự báo cứ every bước một origin; các bước khác policy fcast:timesfm
+    sẽ dùng tải hôm qua thay thế."""
     from nfvscale.forecast.neural import NEURAL, model_scales, predict_neural
     ids = _ids(scn, "all")
     a, b = scn.split[split]
@@ -63,8 +72,14 @@ def predict_split(scn: Scenario, model: str, split: str, H: int = 6, frame: tupl
     elif model in NEURAL:
         df, scales = build_frame(scn, ids, model_scales(scn, model))
         p = predict_neural(scn, model, ids, a, b, df=df)
+    elif model == "timesfm":
+        from nfvscale.forecast.foundation import CONTEXT_DEFAULT, predict_timesfm
+        df, scales = frame if frame is not None else build_frame(scn, ids)
+        org = split_origins(df, scn, split, every)
+        log(f"  timesfm: {len(org):,} origin x {len(ids)} institution, nhìn lại {context or CONTEXT_DEFAULT} bước...")
+        p = predict_timesfm(df, org, H, context or CONTEXT_DEFAULT, log=log)
     else:
-        raise KeyError(f"Không có mô hình '{model}'. Có: {', '.join(ALL_MODELS)}")
+        raise KeyError(f"Không có model '{model}'. Có: {', '.join(ALL_MODELS)}")
     k = p["series_id"].map({s: v["load"] for s, v in scales.items() if not s.startswith("_")}).to_numpy(float)
     for q in ("p10", "p50", "p90"):
         p[q] = (p[q].to_numpy(float) * k).astype("float32")
@@ -104,25 +119,41 @@ def _summ(e: pd.DataFrame, H: int) -> dict:
 
 
 def bench(scn: Scenario, models: list[str], split: str = "val", which: str = "all", H: int = 6,
-          use_cache: bool = False, log=print) -> pd.DataFrame:
-    """Dự báo (hoặc đọc bộ đệm nếu use_cache) rồi chấm điểm theo nhóm cơ quan train / unseen / tất cả."""
+          use_cache: bool = False, every: int = 1, context: int | None = None, log=print) -> pd.DataFrame:
+    """Dự báo (hoặc đọc cache nếu use_cache) rồi chấm điểm theo nhóm institution train / unseen / tất cả.
+    Mọi model được chấm trên cùng một tập (institution, origin): nếu một model chỉ có dự báo ở một phần các origin
+    (timesfm với every > 1) thì các model khác cũng chỉ được chấm ở các origin đó, để so công bằng."""
     from nfvscale.forecast.neural import NEURAL, model_scales
     ids = _ids(scn, "all")
-    log(f"Đọc tải của {len(ids)} cơ quan ({len(scn.train_series)} train, {len(scn.unseen_series)} unseen)...")
+    log(f"Đọc tải của {len(ids)} institution ({len(scn.train_series)} train, {len(scn.unseen_series)} unseen)...")
     frame = build_frame(scn, ids)
     df, scales = frame
     p = scn.profile
     mu_rho = p.capacity * p.rho_sla
     groups = {"train": set(scn.train_series), "unseen": set(scn.unseen_series), "all": set(ids)}
     groups = {g: v for g, v in groups.items() if v and (which == "all" or g == which)}
-    rows = []
+    preds = {}
     for model in models:
         path = cache_path(scn, model, split)
         if use_cache and path.exists():
-            pred = pd.read_parquet(path)
-            log(f"  {model:13s} đọc bộ đệm {path}")
+            preds[model] = pd.read_parquet(path)
+            log(f"  {model:13s} đọc cache {path}")
         else:
-            pred = predict_split(scn, model, split, H, frame=frame, log=log)
+            preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+    # chỉ chấm trên các (institution, origin) mà mọi model đều có
+    keys = None
+    for pred in preds.values():
+        k = pd.MultiIndex.from_frame(pred.loc[pred["h"] == 1, ["series_id", "t"]])
+        keys = k if keys is None else keys.intersection(k)
+    if every > 1:
+        org = split_origins(df, scn, split, every)
+        keys = keys[keys.get_level_values(1).isin(org)]
+    n_all = max(int((p_["h"] == 1).sum()) for p_ in preds.values())
+    if len(keys) < n_all:
+        log(f"  Chấm trên {len(keys):,} origin chung của mọi model (trong {n_all:,} origin có thể có).")
+    rows = []
+    for model, pred in preds.items():
+        pred = pred[pd.MultiIndex.from_frame(pred[["series_id", "t"]]).isin(keys)]
         sc = model_scales(scn, model) if model in NEURAL else scales
         sc = {**scales, **{k: v for k, v in sc.items() if k in scales}}
         e = score(pred, df, sc, mu_rho, scn.step_s)
@@ -155,6 +186,12 @@ def checks(res: pd.DataFrame) -> list[tuple[bool | None, str]]:
         out.append((None, f"Ghi nhận: {'TFT tốt hơn LSTM' if a < b else 'LSTM tốt hơn hoặc bằng TFT'} theo MAE "
                           f"({a:.3f} so với {b:.3f}); pinball90 {r.at['tft_q', 'pinball90']:.3f} so với "
                           f"{r.at['lstm_q', 'pinball90']:.3f}"))
+    if {"tft_q", "timesfm"} <= set(r.index):
+        a, b = r.at["tft_q", "MAE"], r.at["timesfm", "MAE"]
+        out.append((None, f"Ghi nhận: {'TFT tốt hơn TimesFM' if a < b else 'TimesFM tốt hơn hoặc bằng TFT'} theo MAE "
+                          f"({a:.3f} so với {b:.3f}); pinball90 {r.at['tft_q', 'pinball90']:.3f} so với "
+                          f"{r.at['timesfm', 'pinball90']:.3f}; P90 phủ {r.at['tft_q', 'cov90']:.1%} so với "
+                          f"{r.at['timesfm', 'cov90']:.1%}"))
     simple = [m for m in SIMPLE if m in r.index]
     if simple and "tft_q" in r.index:
         best = min(simple, key=lambda m: r.at[m, "MAE"])

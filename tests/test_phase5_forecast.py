@@ -1,4 +1,4 @@
-"""Bước 5: biến lịch, bộ dự báo đơn giản, forecast-bench và bộ đệm, chính sách fcast, TFT/LSTM (bản tí hon)."""
+"""Bước 5: calendar feature, forecaster đơn giản, forecast-bench và cache, policy fcast, TFT/LSTM (bản tí hon)."""
 import datetime as dt
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from nfvscale.cli import main
 from nfvscale.forecast.features import build_frame, calendar, czech_holidays, easter
 from nfvscale.forecast.simple import DAY, WEEK, _point
 from nfvscale.scenario import load_scenario
-from test_phase4_env import fake_scn  # noqa: F401  (dùng lại kịch bản giả của bước 4)
+from test_phase4_env import fake_scn  # noqa: F401  (dùng lại scenario giả của bước 4)
 
 SIMPLE = ["naive", "season_day", "season_week", "holt_winters"]
 
@@ -36,12 +36,12 @@ def test_simple_forecasters_use_only_the_past():
     Y = rng.uniform(1, 2, (2, 3 * WEEK))
     H = 6
     F = _point("naive", Y, H)
-    assert np.allclose(F[:, 100, :], Y[:, 99, None])            # mọi tầm = bước ngay trước gốc
+    assert np.allclose(F[:, 100, :], Y[:, 99, None])            # mọi horizon = bước ngay trước origin
     F = _point("season_day", Y, H)
     assert np.allclose(F[:, 500, 3], Y[:, 500 + 3 - DAY])        # bước 503 lấy đúng cùng giờ hôm qua
     F = _point("season_week", Y, H)
     assert np.allclose(F[:, 2000, 5], Y[:, 2005 - WEEK])
-    # Holt-Winters: đổi tải từ gốc trở đi không được làm đổi dự báo tại gốc
+    # Holt-Winters: đổi tải từ origin trở đi không được làm đổi dự báo tại origin
     Y2 = Y.copy()
     Y2[:, 1500:] *= 10
     a, b = _point("holt_winters", Y, H), _point("holt_winters", Y2, H)
@@ -73,14 +73,14 @@ def test_bench_cache_and_fcast_policy(fake_scn, capsys):
     p = pd.read_parquet(cache_path(scn, "season_day", "val"))
     assert list(p.columns) == ["series_id", "t", "h", "p10", "p50", "p90"]
     assert len(p) == 3 * 2 * 144 * 6 and (p["p10"] <= p["p50"]).all() and (p["p50"] <= p["p90"]).all()
-    # bộ đệm ở đơn vị tải thật (pps): season_day h = 1 lúc 00:00 ngày 19/10 = tải 00:00 ngày 18/10
+    # cache ở đơn vị tải thật (pps): season_day h = 1 lúc 00:00 ngày 19/10 = tải 00:00 ngày 18/10
     df, _ = build_frame(scn, ["inst_0000"])
     t = pd.Timestamp("2023-10-19", tz="UTC")
     want = df.loc[df.t == t - pd.Timedelta(days=1), "load"].item()
     got = p[(p.series_id == "inst_0000") & (p.t == t) & (p.h == 1)]["p50"].item()
     assert got == pytest.approx(want, rel=1e-4)
 
-    # chính sách fcast đọc bộ đệm; mọi bước của tập val đều có trong bộ đệm nên không phải dùng dự phòng
+    # policy fcast đọc cache; mọi bước của val set đều có trong cache nên không phải dùng dự phòng
     from nfvscale.policies import make_policy
     pol = make_policy("fcast:season_day")
     assert main(["evaluate", "--scenario", fake_scn, "--policies", "fcast:season_day", "fcast:holt_winters:p50",
@@ -139,3 +139,41 @@ def test_tft_and_lstm_tiny(fake_scn, env_dirs, monkeypatch, capsys):
     main(["forecast-explain", "--scenario", fake_scn, "--windows", "64"])
     out = capsys.readouterr().out
     assert "Attention lớn nhất" in out and (forecast_dir(scn) / "tft_q/explain.png").exists()
+
+
+class _FakeTimesFM:
+    """Thay TimesFM thật (không cần tải weight): P50 = điểm cuối của đoạn nhìn lại, P10/P90 = 0,8 và 1,2 lần."""
+    def __init__(self):
+        self.lengths = []
+
+    def forecast(self, H, inputs):
+        last = np.array([x[-1] for x in inputs])
+        self.lengths += [len(x) for x in inputs]
+        q = np.zeros((len(inputs), H, 10))
+        for i, f in enumerate(np.linspace(0.8, 1.2, 9), start=1):
+            q[:, :, i] = (last * f)[:, None]
+        q[:, :, 0] = q[:, :, 5]
+        return q[:, :, 0], q
+
+
+def test_timesfm_in_bench_same_origins(fake_scn, monkeypatch, capsys):
+    import nfvscale.forecast.foundation as F
+    fake = _FakeTimesFM()
+    monkeypatch.setattr(F, "load_timesfm", lambda context, H, batch_size=64: fake)
+    assert main(["forecast-bench", "--scenario", fake_scn, "--models", "season_day", "timesfm",
+                 "--every", "6", "--context", "300"]) == 0
+    out = capsys.readouterr().out
+    assert "timesfm" in out
+    scn = load_scenario(fake_scn)
+    from nfvscale.forecast.bench import cache_path, forecast_dir
+    res = pd.read_csv(forecast_dir(scn) / "bench_val.csv").set_index(["model", "series"])
+    # cả hai model chấm trên cùng số origin: 3 institution x 288 bước / 6 x 6 horizon
+    assert res.loc[("timesfm", "all"), "n"] == res.loc[("season_day", "all"), "n"] == 3 * 48 * 6
+    assert max(fake.lengths) == 300                          # đúng độ dài nhìn lại
+    p = pd.read_parquet(cache_path(scn, "timesfm", "val"))
+    df, _ = build_frame(scn, ["inst_0000"])
+    t = pd.Timestamp("2023-10-19 01:00", tz="UTC")
+    want = df.loc[df.t == t - pd.Timedelta(minutes=10), "load"].item()   # chỉ dùng dữ liệu trước origin
+    got = p[(p.series_id == "inst_0000") & (p.t == t) & (p.h == 1)]
+    assert got["p50"].item() == pytest.approx(want, rel=1e-4)
+    assert got["p90"].item() == pytest.approx(1.2 * want, rel=1e-4)

@@ -1,4 +1,4 @@
-"""Bước 2: hồ sơ VNF đọc được, mỗi số có nguồn và loại; lệnh profiles và provenance chạy."""
+"""Bước 2: VNF profile đọc được, mỗi số có nguồn và loại; lệnh profiles và provenance chạy."""
 import math
 
 import pytest
@@ -71,7 +71,7 @@ def test_profiles_cli(capsys):
 def test_provenance_cli_without_data(env_dirs, capsys):
     assert main(["provenance", "--scenario", "A_fw_cesnet"]) == 0
     out = capsys.readouterr().out
-    for row in ["Tải λ(t)", "Năng lực μ", "Dao động trong bước", "Ngưỡng SLA D", "Trễ cơ bản", "Khởi động d",
+    for row in ["Tải λ(t)", "Năng lực μ", "Intra-step fluctuation", "Ngưỡng SLA D", "Trễ cơ bản", "Khởi động d",
                 "Giá một instance", "c_min, c_max", "ρ_SLA"]:
         assert row in out, row
     md = (env_dirs / "results/provenance/A_fw_cesnet.md").read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
-"""Dữ liệu theo ngày và một lượt chạy một ngày (episode), dùng chung cho môi trường Gym và lệnh evaluate.
+"""Dữ liệu theo ngày và một episode (episode), dùng chung cho môi trường Gym và lệnh evaluate.
 
-Dùng chung để PPO (qua Gym) và các baseline (qua evaluate) gặp đúng cùng tải, cùng dao động trong bước
-và cùng thời gian khởi động khi cùng seed.
+Dùng chung để PPO (qua Gym) và các baseline (qua evaluate) gặp đúng cùng tải, cùng intra-step fluctuation
+và cùng startup time khi cùng seed.
 """
 from __future__ import annotations
 
@@ -17,8 +17,8 @@ from nfvscale.sim.engine import Simulator, StepResult
 from nfvscale.sim.intrastep import IntraStep
 
 MAX_FILLED = 0.2   # bỏ ngày có hơn 20 % ô thiếu đã phải điền
-LOOKBACK = 144     # số bước quá khứ đi kèm mỗi ngày (cho quan sát và bộ dự báo)
-LOOKAHEAD = 12     # số bước tương lai sau cuối ngày (cho oracle và dự báo hoàn hảo)
+LOOKBACK = 144     # số bước quá khứ đi kèm mỗi ngày (cho quan sát và forecaster)
+LOOKAHEAD = 12     # số bước tương lai sau cuối ngày (cho oracle và perfect forecast)
 
 
 @dataclass
@@ -29,7 +29,7 @@ class SeriesInfo:
     t0: pd.Timestamp            # thời điểm của phần tử đầu
     c_min: int
     c_max: int
-    c_static: int               # số instance cần ở P99 tập train (chính sách static)
+    c_static: int               # số instance cần ở P99 train set (policy static)
 
 
 @dataclass
@@ -37,7 +37,7 @@ class DayData:
     series: SeriesInfo
     day: pd.Timestamp           # 00:00 UTC của ngày
     start: int                  # chỉ số bước đầu ngày trong series.load
-    steps: int                  # số bước trong ngày (144 ở kịch bản A)
+    steps: int                  # số bước trong ngày (144 ở scenario A)
 
     @property
     def lam(self) -> np.ndarray:
@@ -59,13 +59,13 @@ class DayData:
 
 
 class ScenarioData:
-    """Nạp các chuỗi của một kịch bản một lần, rồi cắt ra từng ngày."""
+    """Nạp các chuỗi của một scenario một lần, rồi cắt ra từng ngày."""
 
     def __init__(self, scn: Scenario, which: str = "train"):
         self.scn = scn
         ids = {"train": scn.train_series, "unseen": scn.unseen_series, "all": scn.all_series}[which]
         if not ids:
-            raise ValueError(f"Kịch bản {scn.name} không có cơ quan nào ở nhóm '{which}'")
+            raise ValueError(f"Scenario {scn.name} không có institution nào ở nhóm '{which}'")
         df = read_series(scn.dataset, ids)
         self.series: dict[str, SeriesInfo] = {}
         p = scn.profile
@@ -82,7 +82,7 @@ class ScenarioData:
                                           full["filled"].fillna(True).to_numpy(bool), full.index[0],
                                           c_min, c_max, c_static)
         if not self.series:
-            raise FileNotFoundError(f"Không thấy cơ quan nào của {scn.name} trong bảng chuẩn {scn.dataset}")
+            raise FileNotFoundError(f"Không thấy institution nào của {scn.name} trong bảng chuẩn {scn.dataset}")
 
     @property
     def steps_per_day(self) -> int:
@@ -95,7 +95,7 @@ class ScenarioData:
         return DayData(s, day, start, self.steps_per_day)
 
     def days(self, split: str, max_filled: float = MAX_FILLED) -> list[DayData]:
-        """Mọi ngày trọn vẹn trong tập (train/val/test) của mọi cơ quan đã nạp, bỏ ngày thiếu nhiều."""
+        """Mọi ngày trọn vẹn trong tập (train/val/test) của mọi institution đã nạp, bỏ ngày thiếu nhiều."""
         a, b = self.scn.split[split]
         out = []
         for sid, s in self.series.items():
@@ -110,8 +110,8 @@ class ScenarioData:
 
 @dataclass
 class EpisodeRun:
-    """Một ngày chạy trên simulator. Dao động trong bước được bốc sẵn cho cả ngày từ seed và (cơ quan, ngày),
-    nên mọi chính sách chạy cùng seed gặp cùng một chuỗi g."""
+    """Một ngày chạy trên simulator. Intra-step fluctuation được bốc sẵn cho cả ngày từ seed và (institution, ngày),
+    nên mọi policy chạy cùng seed gặp cùng một chuỗi g."""
     scn: Scenario
     data: DayData
     intra: IntraStep
@@ -146,7 +146,7 @@ class EpisodeRun:
         return r
 
     def c_star(self) -> np.ndarray:
-        """Số instance thật sự cần ở mỗi bước (CT15): đủ cho phút đỉnh của bước với mức bận rho_SLA."""
+        """Số instance thật sự cần ở mỗi bước (CT15): đủ cho phút đỉnh của bước với utilization rho_SLA."""
         p = self.scn.profile
         peak = self.data.lam * self.G.max(axis=1)
         return np.maximum(Q.c_need(peak, p.capacity, p.rho_sla), self.data.series.c_min)
@@ -161,5 +161,5 @@ def _stable_hash(s: str) -> int:
 
 
 def lead_steps(scn: Scenario) -> int:
-    """Số bước phải đặt trước để instance mới kịp sẵn sàng (theo p90 của thời gian khởi động)."""
+    """Số bước phải đặt trước để instance mới kịp sẵn sàng (theo p90 của startup time)."""
     return int(math.ceil(scn.profile.startup.p90_s / scn.step_s)) if scn.profile.startup.p90_s > 0 else 0

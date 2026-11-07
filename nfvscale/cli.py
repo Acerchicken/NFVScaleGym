@@ -29,10 +29,10 @@ def cmd_info(args) -> int:
     print(f"Dữ liệu:   {data_root()}  ({'đã có' if data_root().exists() else 'chưa có, sẽ tự tạo'})")
     print(f"Kết quả:   {results_root()}")
     for pkg in ["numpy", "pandas", "pyarrow", "tables", "cesnet-tszoo", "matplotlib", "pyyaml", "gymnasium", "scipy",
-                "torch", "lightning", "pytorch-forecasting"]:
+                "torch", "lightning", "pytorch-forecasting", "timesfm"]:
         print(f"  {pkg:<13} {_ver(pkg)}")
     print(f"Bộ dữ liệu: {', '.join(dataset_keys())}")
-    print(f"Hồ sơ VNF:  {', '.join(available_profiles())}")
+    print(f"VNF profile:  {', '.join(available_profiles())}")
     for key in dataset_keys():
         p = processed_dir(key) / "series.parquet"
         print(f"  {key:<13} {'đã prepare' if p.exists() else 'chưa prepare'}")
@@ -144,7 +144,7 @@ def cmd_explore(args) -> int:
         prof = replace(prof, rho_target=args.rho)
     df, meta = load_processed(args.dataset, columns=["series_id", "t", "load"])
     if meta["load_unit"] != prof.load_unit:
-        print(f"CHÚ Ý: dữ liệu tính bằng '{meta['load_unit']}' còn hồ sơ tính bằng '{prof.load_unit}'.")
+        print(f"CHÚ Ý: dữ liệu tính bằng '{meta['load_unit']}' còn profile tính bằng '{prof.load_unit}'.")
     summ, report = X.run(args.dataset, df, meta, prof)
     n_ok = int(summ["eligible"].sum())
     cols = ["series_id", "mean", "p99", "p99_over_mean", "c_mean", "c_peak", "daily_acf", "missing_frac"]
@@ -169,14 +169,14 @@ def cmd_profiles(args) -> int:
         kinds = "/".join(short.get(k, "?") for k in
                          [p.param("capacity").kind, p.param("price_usd_per_hour").kind, p.startup.kind,
                           p.param(sla_key).kind])
-        rows.append({"hồ sơ": name, "dạng": p.form, "μ mỗi instance": f"{vn(p.capacity)} {p.load_unit}",
+        rows.append({"profile": name, "dạng": p.form, "μ mỗi instance": f"{vn(p.capacity)} {p.load_unit}",
                      "khởi động": startup_text(p).replace(" (log-chuẩn)", ""),
                      "giá USD/giờ": vn(p.price_per_hour, 4), "SLA": sla_text(p), "ρ_SLA": vn(p.rho_sla, 3),
                      "loại μ/giá/khởi động/SLA": kinds})
     with pd.option_context("display.width", 250, "display.max_colwidth", 60):
         print(pd.DataFrame(rows).to_string(index=False))
     print("\nLoại: " + ", ".join(f"{short[k]} = {v}" for k, v in KINDS.items()))
-    print("ρ_SLA: mức bận tối đa mỗi instance mà vẫn giữ SLA (CT5). Nguồn từng số: python -m nfvscale provenance")
+    print("ρ_SLA: utilization tối đa mỗi instance mà vẫn giữ SLA (CT5). Nguồn từng số: python -m nfvscale provenance")
     return 0
 
 
@@ -196,7 +196,7 @@ def cmd_provenance(args) -> int:
 
     scn = load_scenario(args.scenario)
     rs = P.rows(scn, _scenario_bounds(scn))
-    print(f"Bảng nguồn gốc tham số: {scn.name} (hồ sơ {scn.profile.name}, dữ liệu {scn.dataset})\n")
+    print(f"Bảng provenance tham số: {scn.name} (profile {scn.profile.name}, dữ liệu {scn.dataset})\n")
     for r in rs:
         print(f"{r['param']:<22} {r['value']}  [{r['kind_vn']}]")
         if r["source"]:
@@ -213,16 +213,16 @@ def cmd_check_sim(args) -> int:
 
     scn = load_scenario(args.scenario)
     p = scn.profile
-    print(f"Kịch bản {scn.name}: hồ sơ {p.name}, μ = {p.capacity:,.0f} {p.load_unit}, ρ_SLA = {p.rho_sla:.3f}")
+    print(f"Scenario {scn.name}: profile {p.name}, μ = {p.capacity:,.0f} {p.load_unit}, ρ_SLA = {p.rho_sla:.3f}")
     rep = C.run(scn, n_steps=args.steps, seed=args.seed)
-    print(f"Dao động trong bước: {rep['intrastep']} ({rep['intrastep_windows']:,} khung)\n")
+    print(f"Intra-step fluctuation: {rep['intrastep']} ({rep['intrastep_windows']:,} khung)\n")
 
     print("1) Ví dụ số trong kế hoạch (mục 5)")
     for e in rep["examples"]:
         print(f"   {'OK ' if e['ok'] else 'SAI'} {e['check']:<42} kế hoạch {e['plan']:<8} code {e['code']} {e['unit']}")
 
-    print("\n2) Mô phỏng từng gói trên một instance, mức bận cố định (lệch phải < 10 %)")
-    print("   mức bận   p95 công thức   p95 từng gói   lệch    p95 nếu xử lý cố định (M/D/1)")
+    print("\n2) Mô phỏng từng gói trên một instance, utilization cố định (lệch phải < 10 %)")
+    print("   utilization   p95 công thức   p95 từng gói   lệch    p95 nếu xử lý cố định (M/D/1)")
     for g in rep["grid"]:
         print(f"   {g['rho']:<8.3f}  {g['p95_formula_ms']:>9.3f} ms    {g['p95_packet_ms']:>9.3f} ms  "
               f"{g['err']:>6.1%}   {g['p95_md1_ms']:.3f} ms")
@@ -266,7 +266,7 @@ def cmd_compare(args) -> int:
     cols = ["violation_rate", "drop_rate", "inst_hours", "scale_actions", "over_prov", "under_prov", "p95_ms_median"]
     rows = []
     for p in m.index:
-        row = {"chính sách": p}
+        row = {"policy": p}
         for c in cols:
             v, e = m.loc[p, c], s.loc[p, c]
             row[METRICS[c]] = f"{100 * v:.2f} ± {100 * e:.2f} %" if c in pct else f"{v:.2f} ± {e:.2f}"
@@ -277,10 +277,10 @@ def cmd_compare(args) -> int:
         print(pd.DataFrame(rows).to_string(index=False))
     pt = rep["paired"]
     if len(pt):
-        print(f"\nSo từng ngày với {rep['ref']} (cùng cơ quan, cùng ngày; p < 0,05: khác thật):")
+        print(f"\nSo từng ngày với {rep['ref']} (cùng institution, cùng ngày; p < 0,05: khác thật):")
         for _, r in pt.iterrows():
             pct_metric = "vi phạm" in r["chỉ số"]
-            val, unit = (100 * r["chênh"], "điểm %") if pct_metric else (r["chênh"], "instance-giờ")
+            val, unit = (100 * r["chênh"], "điểm %") if pct_metric else (r["chênh"], "instance-hours")
             sig = "khác thật" if r["p"] < 0.05 else "chưa thấy khác rõ"
             print(f"  {r['so sánh']:<24} {r['chỉ số']:<18} chênh {val:+8.2f} {unit:<12} "
                   f"tốt hơn ở {r['tốt hơn']:4.0%} số ngày, kém hơn ở {r['kém hơn']:4.0%}   p = {r['p']:.2g} ({sig})")
@@ -312,9 +312,9 @@ def cmd_forecast_train(args) -> int:
                 batches_per_epoch=args.batches, max_series=args.max_series, batch_size=args.batch_size)
     import json
     info = json.loads((out / "train_info.json").read_text(encoding="utf-8"))
-    print(f"Xong: {info['epochs_run']} vòng, {info['train_seconds']} giây ({info['seconds_per_epoch']} giây/vòng), "
+    print(f"Xong: {info['epochs_run']} epoch, {info['train_seconds']} giây ({info['seconds_per_epoch']} giây/epoch), "
           f"val_loss tốt nhất {info['best_val_loss']:.4f}")
-    print(f"Mô hình lưu ở: {out}")
+    print(f"Model lưu ở: {out}")
     print(f"Tiếp theo: python -m nfvscale forecast-bench --scenario {scn.name} --models season_week {args.model}")
     return 0
 
@@ -324,7 +324,7 @@ def cmd_forecast_bench(args) -> int:
     from nfvscale.scenario import load_scenario
 
     scn = load_scenario(args.scenario)
-    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache)
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
     H = [c for c in res.columns if c.startswith("MAE_h") and c != "MAE_h1"]
     show = res.copy()
     for c in ["MAE", "MAE_h1", *H, "pinball90", "width"]:
@@ -334,7 +334,7 @@ def cmd_forecast_bench(args) -> int:
     show["n"] = show["n"].map(lambda v: f"{v:,}")
     p = scn.profile
     print(f"\n{scn.name} / tập {args.split}: MAE, pinball90, width tính theo số instance (1 instance = "
-          f"{p.capacity * p.rho_sla:,.0f} pps); MAE_rel là sai số so với tải điển hình của cơ quan")
+          f"{p.capacity * p.rho_sla:,.0f} pps); MAE_rel là sai số so với tải điển hình của institution")
     with pd.option_context("display.width", 250, "display.max_columns", 20):
         print(show.to_string(index=False))
     ck = checks(res)
@@ -343,7 +343,7 @@ def cmd_forecast_bench(args) -> int:
         for ok, msg in ck:
             print(f"  {'   ' if ok is None else 'OK ' if ok else 'SAI'} {msg}")
     print(f"\nBảng điểm: {forecast_dir(scn) / f'bench_{args.split}.csv'}")
-    print(f"Bộ đệm dự báo (cho fcast:<mô hình> và PPO): {forecast_dir(scn)}/<mô hình>/pred_{args.split}.parquet")
+    print(f"Cache dự báo (cho fcast:<model> và PPO): {forecast_dir(scn)}/<model>/pred_{args.split}.parquet")
     bad = [c for c in ck if c[0] is False]
     if ck and any(c[0] is not None for c in ck):
         print("KẾT LUẬN:", "ĐẠT" if not bad else "CHƯA ĐẠT (xem dòng SAI)")
@@ -356,18 +356,18 @@ def cmd_forecast_explain(args) -> int:
 
     scn = load_scenario(args.scenario)
     if args.model != "tft_q":
-        print("Chỉ TFT có trọng số chọn biến và attention để đọc; LSTM không có.")
+        print("Chỉ TFT có weight chọn biến và attention để đọc; LSTM không có.")
         return 2
     rep = explain(scn, args.windows)
-    print(f"Trên {rep['n_windows']:,} cửa sổ ngẫu nhiên của tập val:")
-    for part, name in (("static", "Biến tĩnh"), ("encoder", "Nhìn lại 144 bước"), ("decoder", "H bước tới")):
+    print(f"Trên {rep['n_windows']:,} window ngẫu nhiên của val set:")
+    for part, name in (("static", "Static feature"), ("encoder", "Nhìn lại 144 bước"), ("decoder", "H bước tới")):
         items = ", ".join(f"{k} {v:.0%}" for k, v in rep[part].items())
         print(f"  {name:<18} {items}")
     cal = rep["calendar_weight"]
-    print(f"  Tổng trọng số của biến lịch: nhìn lại {cal['encoder']:.0%}, bước tới {cal['decoder']:.0%}")
-    print(f"  Attention lớn nhất ở độ trễ {rep['attention_top_lag']} bước "
+    print(f"  Tổng weight của calendar feature: nhìn lại {cal['encoder']:.0%}, bước tới {cal['decoder']:.0%}")
+    print(f"  Attention lớn nhất ở lag {rep['attention_top_lag']} bước "
           f"({rep['attention_top_lag'] * scn.step_s / 3600:.1f} giờ trước)")
-    print(f"\n  {'OK ' if rep['passed'] else 'SAI'} biến lịch có trọng số khác 0 (ít nhất {CAL_MIN:.0%})")
+    print(f"\n  {'OK ' if rep['passed'] else 'SAI'} calendar feature có weight khác 0 (ít nhất {CAL_MIN:.0%})")
     print(f"Hình: {rep['png']}\nSố liệu: {rep['dir']}")
     return 0 if rep["passed"] else 1
 
@@ -381,7 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("info", help="in phiên bản, đường dẫn, thư viện đã cài").set_defaults(func=cmd_info)
 
-    d = sub.add_parser("download", help="tải dữ liệu gốc về thư mục Data")
+    d = sub.add_parser("download", help="tải raw data về thư mục Data")
     d.add_argument("dataset", choices=dataset_keys())
     d.add_argument("--subset", help="chỉ cho vigo_kpi: sessions | downstream | internet | vpn")
     d.add_argument("--source", default="auto", choices=["auto", "datazoo", "google_drive", "zenodo"],
@@ -401,7 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     im.add_argument("--subset")
     im.set_defaults(func=cmd_import_file)
 
-    pr = sub.add_parser("prepare", help="đưa dữ liệu gốc về bảng chuẩn Data/processed/<bộ>/series.parquet")
+    pr = sub.add_parser("prepare", help="đưa raw data về bảng chuẩn Data/processed/<bộ>/series.parquet")
     pr.add_argument("dataset", choices=dataset_keys())
     pr.add_argument("--subset")
     pr.add_argument("--limit-series", type=int, help="chỉ lấy N chuỗi đầu (để thử nhanh)")
@@ -412,16 +412,16 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--show", type=int, default=25, help="số dòng cảnh báo in ra")
     v.set_defaults(func=cmd_validate)
 
-    x = sub.add_parser("explore", help="mỗi chuỗi cần bao nhiêu máy theo một hồ sơ VNF")
+    x = sub.add_parser("explore", help="mỗi chuỗi cần bao nhiêu máy theo một VNF profile")
     x.add_argument("dataset")
-    x.add_argument("--vnf", default="fw_t2micro", help="tên hồ sơ trong nfvscale/profiles")
-    x.add_argument("--rho", type=float, help="ghi đè rho_target của hồ sơ")
+    x.add_argument("--vnf", default="fw_t2micro", help="tên profile trong nfvscale/profiles")
+    x.add_argument("--rho", type=float, help="ghi đè rho_target của profile")
     x.add_argument("--show", type=int, default=60)
     x.set_defaults(func=cmd_explore)
 
-    sub.add_parser("profiles", help="bảng các hồ sơ VNF: năng lực, khởi động, giá, SLA").set_defaults(func=cmd_profiles)
+    sub.add_parser("profiles", help="bảng các VNF profile: năng lực, khởi động, giá, SLA").set_defaults(func=cmd_profiles)
 
-    pv = sub.add_parser("provenance", help="bảng nguồn gốc tham số của một kịch bản")
+    pv = sub.add_parser("provenance", help="bảng provenance tham số của một scenario")
     pv.add_argument("--scenario", required=True, help="tên file trong configs/scenarios, ví dụ A_fw_cesnet")
     pv.set_defaults(func=cmd_provenance)
 
@@ -431,54 +431,58 @@ def build_parser() -> argparse.ArgumentParser:
     cs.add_argument("--seed", type=int, default=0)
     cs.set_defaults(func=cmd_check_sim)
 
-    ev = sub.add_parser("evaluate", help="chạy các chính sách trên mọi ngày của một tập, nhiều seed")
+    ev = sub.add_parser("evaluate", help="chạy các policy trên mọi ngày của một tập, nhiều seed")
     ev.add_argument("--scenario", required=True)
     ev.add_argument("--policies", nargs="+", default=["static", "threshold", "hpa", "oracle"],
-                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<mô hình>[:p50]")
+                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<model>[:p50]")
     ev.add_argument("--split", default="val", choices=["train", "val", "test"])
     ev.add_argument("--seeds", type=int, default=5, help="số seed (0, 1, ..., N-1)")
     ev.add_argument("--series", default="train", choices=["train", "unseen", "all"],
-                    help="nhóm cơ quan: train = 21 cơ quan dùng để train, unseen = 5 cơ quan giữ riêng")
-    ev.add_argument("--max-days", type=int, help="chỉ lấy N ngày đầu của mỗi cơ quan (thử nhanh)")
-    ev.add_argument("--out", help="thư mục kết quả (mặc định results/<kịch bản>/<tập>)")
+                    help="nhóm institution: train = 21 institution dùng để train, unseen = 5 institution giữ riêng")
+    ev.add_argument("--max-days", type=int, help="chỉ lấy N ngày đầu của mỗi institution (thử nhanh)")
+    ev.add_argument("--out", help="thư mục kết quả (mặc định results/<scenario>/<tập>)")
     ev.set_defaults(func=cmd_evaluate)
 
     cp = sub.add_parser("compare", help="bảng so sánh, kiểm định Welch, hình Pareto")
     cp.add_argument("run", help="thư mục kết quả của evaluate, ví dụ results/A_fw_cesnet/val")
-    cp.add_argument("--ref", help="chính sách làm mốc cho kiểm định (mặc định hpa)")
+    cp.add_argument("--ref", help="policy làm mốc cho kiểm định (mặc định hpa)")
     cp.set_defaults(func=cmd_compare)
 
-    pd_ = sub.add_parser("plot-day", help="vẽ một ngày: số instance của từng chính sách so với nhu cầu thật")
+    pd_ = sub.add_parser("plot-day", help="vẽ một ngày: số instance của từng policy so với nhu cầu thật")
     pd_.add_argument("--run", required=True)
     pd_.add_argument("--day", required=True, help="ví dụ 2024-05-02")
-    pd_.add_argument("--series", help="cơ quan (mặc định: cơ quan tải lớn nhất ngày đó)")
+    pd_.add_argument("--series", help="institution (mặc định: institution tải lớn nhất ngày đó)")
     pd_.set_defaults(func=cmd_plot_day)
 
-    ft = sub.add_parser("forecast-train", help="train bộ dự báo TFT hoặc LSTM phân vị")
+    ft = sub.add_parser("forecast-train", help="train forecaster TFT hoặc LSTM quantile")
     ft.add_argument("--scenario", required=True)
     ft.add_argument("--model", required=True, choices=["tft_q", "lstm_q"])
-    ft.add_argument("--quick", action="store_true", help="thử nhanh: 20 cơ quan, 2 vòng x 20 lô (vài chục giây)")
-    ft.add_argument("--epochs", type=int, help="số vòng tối đa (mặc định 30; dừng sớm nếu val không tốt lên 4 vòng)")
-    ft.add_argument("--batches", type=int, help="số lô mỗi vòng (mặc định 300)")
+    ft.add_argument("--quick", action="store_true", help="thử nhanh: 20 institution, 2 epoch x 20 batch (vài chục giây)")
+    ft.add_argument("--epochs", type=int, help="số epoch tối đa (mặc định 30; dừng sớm nếu val không tốt lên 4 epoch)")
+    ft.add_argument("--batches", type=int, help="số batch mỗi epoch (mặc định 300)")
     ft.add_argument("--batch-size", type=int, default=128)
-    ft.add_argument("--max-series", type=int, help="chỉ dùng N cơ quan đầu")
+    ft.add_argument("--max-series", type=int, help="chỉ dùng N institution đầu")
     ft.add_argument("--horizon", type=int, default=6, help="số bước dự báo H (mặc định 6 = 1 giờ)")
     ft.set_defaults(func=cmd_forecast_train)
 
-    fb = sub.add_parser("forecast-bench", help="dự báo trên một tập, lưu bộ đệm dự báo, chấm điểm các mô hình")
+    fb = sub.add_parser("forecast-bench", help="dự báo trên một tập, lưu cache dự báo, chấm điểm các model")
     fb.add_argument("--scenario", required=True)
-    fb.add_argument("--models", nargs="+", default=["naive", "season_day", "season_week", "holt_winters", "lstm_q", "tft_q"])
+    fb.add_argument("--models", nargs="+", default=["naive", "season_day", "season_week", "holt_winters", "lstm_q", "tft_q"],
+                    help="thêm timesfm để so foundation model của Google (cần pip install -e \".[foundation]\")")
     fb.add_argument("--split", default="val", choices=["train", "val", "test"])
     fb.add_argument("--series", default="all", choices=["train", "unseen", "all"],
-                    help="nhóm cơ quan in trong bảng (bộ đệm luôn có mọi cơ quan của kịch bản)")
+                    help="nhóm institution in trong bảng (cache luôn có mọi institution của scenario)")
     fb.add_argument("--horizon", type=int, default=6, help="H của các bộ đơn giản (bộ nơ-ron dùng H lúc train)")
-    fb.add_argument("--use-cache", action="store_true", help="dùng lại bộ đệm đã có thay vì dự báo lại")
+    fb.add_argument("--use-cache", action="store_true", help="dùng lại cache đã có thay vì dự báo lại")
+    fb.add_argument("--every", type=int, default=1,
+                    help="chỉ dự báo và chấm cứ N bước một origin (6 = mỗi giờ); dùng cho timesfm vì nó chậm trên CPU")
+    fb.add_argument("--context", type=int, help="số bước nhìn lại của timesfm (mặc định 1024, khoảng 1 tuần)")
     fb.set_defaults(func=cmd_forecast_bench)
 
     fx = sub.add_parser("forecast-explain", help="TFT dựa vào biến nào, nhìn lại bao xa (hình + bảng)")
     fx.add_argument("--scenario", required=True)
     fx.add_argument("--model", default="tft_q")
-    fx.add_argument("--windows", type=int, default=4000, help="số cửa sổ val lấy ngẫu nhiên để tính trung bình")
+    fx.add_argument("--windows", type=int, default=4000, help="số window val lấy ngẫu nhiên để tính trung bình")
     fx.set_defaults(func=cmd_forecast_explain)
     return p
 

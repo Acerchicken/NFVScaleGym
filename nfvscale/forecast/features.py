@@ -1,18 +1,18 @@
-"""Bảng dữ liệu cho bộ dự báo: tải đã chuẩn hóa và các biến lịch.
+"""Bảng dữ liệu cho forecaster: tải đã chuẩn hóa và các calendar feature.
 
-Mỗi dòng là một (cơ quan, bước 10 phút) với các cột:
-  y            tải chia cho trung vị tải của chính cơ quan đó trên tập train (để cơ quan to, nhỏ cùng thang).
+Mỗi dòng là một (institution, bước 10 phút) với các cột:
+  y            tải chia cho trung vị tải của chính institution đó trên train set (để institution to, nhỏ cùng thang).
                Ví dụ trung vị train 5.000 pps, tải hiện tại 7.500 pps thì y = 1,5.
-  ly           log(1 + y), thang mà mô hình thật sự học và dự báo. Ví dụ y = 1,5 thì ly = 0,92; y = 39 thì ly = 3,7:
-               một đỉnh gấp 39 lần trung vị không còn lấn át hàm mất mát.
+  ly           log(1 + y), thang mà model thật sự học và dự báo. Ví dụ y = 1,5 thì ly = 0,92; y = 39 thì ly = 3,7:
+               một đỉnh gấp 39 lần trung vị không còn lấn át loss function.
   flows        số luồng, chuẩn hóa cùng cách rồi lấy log(1 + x)
   hour_sin, hour_cos   giờ trong ngày theo giờ Praha, mã hóa thành điểm trên vòng tròn
                (để 23:50 và 00:00 nằm sát nhau, không cách nhau 23 giờ)
   dow_sin, dow_cos     thứ trong tuần, mã hóa cùng cách
   holiday      1 nếu là ngày lễ của Séc
   school_break 1 nếu là kỳ nghỉ của trường đại học (ước lượng: 23/12-1/1 và tháng 7-8)
-  series_id, size_class  mã cơ quan và cỡ cơ quan (nhỏ, vừa, lớn), là biến "tĩnh" không đổi theo thời gian
-Chỉ dùng trung vị của tập train để chuẩn hóa, nên không rò rỉ thông tin của val/test.
+  series_id, size_class  mã institution và cỡ institution (nhỏ, vừa, lớn), là biến "tĩnh" không đổi theo thời gian
+Chỉ dùng trung vị của train set để chuẩn hóa, nên không rò rỉ thông tin của val/test.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from nfvscale.scenario import Scenario
 
 TZ = "Europe/Prague"
 KNOWN = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "holiday", "school_break"]
-UNKNOWN = ["ly", "flows"]   # ly = log(1 + y): mô hình học trên thang log để vài đỉnh rất cao không lấn át
+UNKNOWN = ["ly", "flows"]   # ly = log(1 + y): model học trên thang log để vài đỉnh rất cao không lấn át
 STATIC = ["series_id", "size_class"]
 MAX_MISSING = 0.05
 
@@ -79,7 +79,7 @@ def calendar(t: pd.DatetimeIndex | pd.Series) -> pd.DataFrame:
 
 
 def good_series(dataset: str, max_missing: float = MAX_MISSING) -> list[str]:
-    """Các chuỗi có ít ô thiếu (dùng để train bộ dự báo), lấy từ kết quả validate nếu có."""
+    """Các chuỗi có ít ô thiếu (dùng để train forecaster), lấy từ kết quả validate nếu có."""
     import pyarrow.parquet as pq
     rep = processed_dir(dataset) / "validate_report.csv"
     if rep.exists():
@@ -92,7 +92,7 @@ def good_series(dataset: str, max_missing: float = MAX_MISSING) -> list[str]:
 
 
 def forecast_series(scn: Scenario, max_series: int | None = None) -> list[str]:
-    """Chuỗi dùng để train bộ dự báo: mọi chuỗi tốt, bỏ các cơ quan 'unseen' của kịch bản (không rò rỉ)."""
+    """Chuỗi dùng để train forecaster: mọi chuỗi tốt, bỏ các institution 'unseen' của scenario (không rò rỉ)."""
     cfg = scn.raw.get("forecast", {}) or {}
     if cfg.get("train_series", "all_with_missing_below_5pct") == "all_with_missing_below_5pct":
         ids = good_series(scn.dataset)
@@ -100,14 +100,14 @@ def forecast_series(scn: Scenario, max_series: int | None = None) -> list[str]:
         ids = list(cfg["train_series"])
     if cfg.get("exclude", "unseen") == "unseen":
         ids = [s for s in ids if s not in set(scn.unseen_series)]
-    # luôn có mặt các cơ quan train của kịch bản
+    # luôn có mặt các institution train của scenario
     ids = list(dict.fromkeys(list(scn.train_series) + ids))
     return ids[:max_series] if max_series else ids
 
 
 def build_frame(scn: Scenario, series_ids: list[str], scales: dict | None = None) -> tuple[pd.DataFrame, dict]:
     """Bảng dài cho các chuỗi. scales: {series_id: {"load": trung vị, "flows": trung vị, "size": lớp}};
-    None thì tính từ tập train (chỉ khi train mô hình)."""
+    None thì tính từ train set (chỉ khi train model)."""
     import pyarrow.parquet as pq
     path = processed_dir(scn.dataset) / "series.parquet"
     tab = pq.read_table(path, columns=["series_id", "t", "load", "n_flows"],
@@ -127,7 +127,7 @@ def build_frame(scn: Scenario, series_ids: list[str], scales: dict | None = None
         filled = g["load"].isna().to_numpy()
         load = g["load"].interpolate(limit_direction="both").to_numpy(float)
         flows = g["n_flows"].interpolate(limit_direction="both").to_numpy(float)
-        if sid not in scales:  # cơ quan chưa thấy khi train: chuẩn hóa bằng trung vị của chính nó trên khoảng train
+        if sid not in scales:  # institution chưa thấy khi train: chuẩn hóa bằng trung vị của chính nó trên khoảng train
             tr = (grid >= a) & (grid < b)
             ml = float(np.nanmedian(np.where(tr, load, np.nan)))
             mf = float(np.nanmedian(np.where(tr, flows, np.nan)))
@@ -139,7 +139,7 @@ def build_frame(scn: Scenario, series_ids: list[str], scales: dict | None = None
         }))
     df = pd.concat(frames, ignore_index=True)
     df = df.join(cal, on="t")
-    # cỡ cơ quan: chia ba nhóm đều nhau theo trung vị tải train (mốc lưu cùng scales để dùng lại lúc dự báo)
+    # cỡ institution: chia ba nhóm đều nhau theo trung vị tải train (mốc lưu cùng scales để dùng lại lúc dự báo)
     cuts = scales.get("_size_cuts")
     if cuts is None:
         med = np.log10([v["load"] for k, v in scales.items() if not k.startswith("_")])

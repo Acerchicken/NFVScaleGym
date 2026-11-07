@@ -26,6 +26,8 @@ dependencies = [
 dev = ["pytest>=7"]
 # bước 5: TFT và LSTM phân vị (kéo theo torch và lightning; trên Windows pip cài bản torch chạy CPU)
 forecast = ["pytorch-forecasting>=1.1"]
+# so sánh với TimesFM 2.5 của Google (mô hình nền tảng, không cần train)
+foundation = ["timesfm[torch]>=3.0"]
 
 [project.scripts]
 nfvscale = "nfvscale.cli:main"

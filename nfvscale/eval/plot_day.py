@@ -1,4 +1,4 @@
-"""Lệnh plot-day: một ngày của một cơ quan, mỗi chính sách một đường số instance, so với nhu cầu thật."""
+"""Lệnh plot-day: một ngày của một institution, mỗi policy một đường số instance, so với nhu cầu thật."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,7 @@ def plot_day(run_dir: Path, day: str, series: str | None = None) -> Path:
     if st.empty:
         have = sorted(pd.read_parquet(run_dir / "steps.parquet", columns=["day"])["day"].unique())
         raise ValueError(f"Không có ngày {day} trong kết quả. Có từ {have[0]} đến {have[-1]}")
-    if series is None:  # mặc định: cơ quan có tải lớn nhất ngày đó
+    if series is None:  # mặc định: institution có tải lớn nhất ngày đó
         series = st.groupby("series_id")["lam"].mean().idxmax()
     st = st[st["series_id"] == series]
     pols = list(dict.fromkeys(st["policy"]))

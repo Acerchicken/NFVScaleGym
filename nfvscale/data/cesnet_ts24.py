@@ -1,6 +1,6 @@
-"""CESNET-TimeSeries24: lưu lượng thật của 283 cơ quan trong mạng nghiên cứu CESNET (Séc).
+"""CESNET-TimeSeries24: lưu lượng thật của 283 institution trong mạng nghiên cứu CESNET (Séc).
 
-Bước 10 phút, 9/10/2023 - 14/7/2024. Một chuỗi = một cơ quan (trường đại học, viện...).
+Bước 10 phút, 9/10/2023 - 14/7/2024. Một chuỗi = một institution (trường đại học, viện...).
 Tải chính: load = n_packets / 600, tức số gói tin trung bình mỗi giây trong 10 phút đó.
 Ví dụ: n_packets = 7.800.000 gói trong 10 phút -> load = 7.800.000 / 600 = 13.000 pps,
 đúng bằng năng lực một máy t2.micro chạy tường lửa.
@@ -21,7 +21,7 @@ class CesnetTS24(DatasetAdapter):
     def __init__(self, source_type: str = "institutions"):
         super().__init__(
             key="cesnet_ts24",
-            title="CESNET-TimeSeries24 (cơ quan, 10 phút)",
+            title="CESNET-TimeSeries24 (institution, 10 phút)",
             step_s=600,
             load_unit="pps",
             load_definition="n_packets / 600",

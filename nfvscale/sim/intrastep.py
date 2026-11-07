@@ -53,7 +53,7 @@ class IntraStep:
         try:
             df, meta = load_processed(dataset, columns=["t", "load"])
         except FileNotFoundError:
-            warnings.warn(f"Chưa có bảng chuẩn {dataset}: bỏ dao động trong bước (g = 1). "
+            warnings.warn(f"Chưa có bảng chuẩn {dataset}: bỏ intra-step fluctuation (g = 1). "
                           f"Chạy: python -m nfvscale prepare {dataset}", stacklevel=2)
             return cls.flat(int(step_s // 60))
         return cls.from_frame(df, step_s, int(meta.get("step_s", 60)), amplify, source=dataset)

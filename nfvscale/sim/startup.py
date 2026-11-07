@@ -1,4 +1,4 @@
-"""Bốc thời gian khởi động cho instance mới (CT7)."""
+"""Bốc startup time cho instance mới (CT7)."""
 from __future__ import annotations
 
 import numpy as np

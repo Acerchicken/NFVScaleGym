@@ -1,4 +1,4 @@
-"""Bốn chính sách tham chiếu của bước 4 (mục 7 của kế hoạch)."""
+"""Bốn policy tham chiếu của bước 4 (mục 7 của kế hoạch)."""
 from __future__ import annotations
 
 import math
@@ -21,14 +21,14 @@ class Policy:
 
 
 class Static(Policy):
-    """Luôn giữ c cần của mức tải P99 tập train. Đắt nhất, gần như không vi phạm."""
+    """Luôn giữ c cần của mức tải P99 train set. Đắt nhất, gần như không vi phạm."""
 
     def act(self, run):
         return run.data.series.c_static
 
 
 class Threshold(Policy):
-    """Luật ngưỡng kiểu OSM/Tacker: mức bận > hi hai bước liền thì +1; < lo hai bước liền thì -1;
+    """Luật ngưỡng kiểu OSM/Tacker: utilization > hi hai bước liền thì +1; < lo hai bước liền thì -1;
     sau mỗi lần scale nghỉ 2 bước."""
 
     def __init__(self, hi: float = 0.8, lo: float = 0.4, cooldown: int = 2):
@@ -61,8 +61,8 @@ class Threshold(Policy):
 class HPA(Policy):
     """Kubernetes Horizontal Pod Autoscaler (CT11): c_mới = trần(c x rho_hiện_tại / rho*).
 
-    Giữ nguyên nếu rho / rho* trong khoảng 0,9-1,1 (dung sai 10 %). Chỉ giảm khi mọi khuyến nghị trong cửa sổ ổn định
-    (mặc định 5 phút, ít nhất 1 bước) đều thấp hơn, tức lấy khuyến nghị lớn nhất trong cửa sổ.
+    Giữ nguyên nếu rho / rho* trong khoảng 0,9-1,1 (dung sai 10 %). Chỉ giảm khi mọi khuyến nghị trong window ổn định
+    (mặc định 5 phút, ít nhất 1 bước) đều thấp hơn, tức lấy khuyến nghị lớn nhất trong window.
     c là số instance đang phục vụ (pod sẵn sàng), rho đo trên các instance đó, như HPA thật.
     """
 
@@ -84,12 +84,12 @@ class HPA(Policy):
         self.recs = (self.recs + [rec])[-self.window:]
         if rec >= c_total:
             return rec
-        return min(c_total, max(self.recs))  # giảm từ từ: theo khuyến nghị lớn nhất trong cửa sổ ổn định
+        return min(c_total, max(self.recs))  # giảm từ từ: theo khuyến nghị lớn nhất trong window ổn định
 
 
 class Oracle(Policy):
     """Biết trước tải thật (cả dao động từng phút) của các bước sắp tới. Đặt số instance đủ cho phút đỉnh,
-    với mức bận rho_SLA, trong khoảng từ bây giờ đến lúc instance mới kịp khởi động (p90). Trần có thể đạt."""
+    với utilization rho_SLA, trong khoảng từ bây giờ đến lúc instance mới kịp khởi động (p90). Trần có thể đạt."""
 
     def reset(self, run):
         p = run.scn.profile
@@ -107,7 +107,7 @@ LOOK = 12
 
 
 class ForecastPolicy(Policy):
-    """Co giãn theo dự báo (fcast:<mô hình>[:p50|p90]): đặt đủ instance cho tải dự báo lớn nhất trong khoảng
+    """Co giãn theo dự báo (fcast:<model>[:p50|p90]): đặt đủ instance cho tải dự báo lớn nhất trong khoảng
     từ bây giờ đến lúc instance mới kịp khởi động, nhân với hệ số đỉnh trong bước:
         c = trần( max(P90 của các bước t..t+lead) x b / (mu x rho_SLA) )
     b là trung vị của (phút cao nhất / trung bình bước) trong kho dao động AGG23, ví dụ 1,15: đỉnh từng phút
@@ -117,7 +117,7 @@ class ForecastPolicy(Policy):
     def __init__(self, model: str, quantile: str = "p90"):
         from nfvscale.forecast import make_forecaster
         if quantile not in ("p50", "p90"):
-            raise ValueError(f"Phân vị phải là p50 hoặc p90, không phải '{quantile}'")
+            raise ValueError(f"Quantile phải là p50 hoặc p90, không phải '{quantile}'")
         self.model, self.q = model, quantile
         self.f = make_forecaster(model)
 
