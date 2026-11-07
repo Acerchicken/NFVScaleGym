@@ -1,0 +1,27 @@
+# TN2: mọi policy, 5 seed, test set: bảng chính, so từng ngày với hpa, Welch qua seed cho policy RL.
+# Đây cũng là nơi train các model RL chính; TN3-TN6 dùng lại các model này.
+# Chạy: python -m nfvscale run-exp tn2_main --jobs 4
+name: tn2_main
+title: "TN2: so sánh mọi policy trên test set"
+scenario: A_fw_cesnet
+report: main
+steps:
+  # cache dự báo: tập train (quan sát khi train RL), val (chọn checkpoint), test (đánh giá); có rồi thì dùng lại
+  - {id: cache_train, kind: forecast_bench, split: train, models: [tft_q, lstm_q], use_cache: true}
+  - {id: cache_val, kind: forecast_bench, split: val, models: [tft_q, lstm_q], use_cache: true}
+  - {id: cache_test, kind: forecast_bench, split: test, models: [tft_q, lstm_q], use_cache: true}
+  - {id: ppo_base, kind: train, spec: "ppo:base", seeds: 5}
+  - {id: ppo_tft, kind: train, spec: "ppo:fcast:tft_q", seeds: 5}
+  - {id: ppo_lstm, kind: train, spec: "ppo:fcast:lstm_q", seeds: 5}
+  - {id: ppo_perfect, kind: train, spec: "ppo:fcast:perfect", seeds: 5}
+  - {id: dqn_tft, kind: train, spec: "dqn:fcast:tft_q", seeds: 5}
+  - {id: a2c_tft, kind: train, spec: "a2c:fcast:tft_q", seeds: 5}
+  - {id: ppo_lag_tft, kind: train, spec: "ppo_lag:fcast:tft_q", seeds: 5}
+  - id: test
+    kind: evaluate
+    split: test
+    seeds: 5
+    ref: hpa
+    policies: [static, threshold, hpa, oracle, "fcast:tft_q", "fcast:lstm_q",
+               "ppo:base", "ppo:fcast:tft_q", "ppo:fcast:lstm_q", "ppo:fcast:perfect",
+               "dqn:fcast:tft_q", "a2c:fcast:tft_q", "ppo_lag:fcast:tft_q"]

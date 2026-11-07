@@ -107,18 +107,21 @@ LOOK = 12
 
 
 class ForecastPolicy(Policy):
-    """Co giãn theo dự báo (fcast:<model>[:p50|p90]): đặt đủ instance cho tải dự báo lớn nhất trong khoảng
+    """Co giãn theo dự báo (fcast:<model>[:pXX]): đặt đủ instance cho tải dự báo lớn nhất trong khoảng
     từ bây giờ đến lúc instance mới kịp khởi động, nhân với hệ số đỉnh trong bước:
         c = trần( max(P90 của các bước t..t+lead) x b / (mu x rho_SLA) )
     b là trung vị của (phút cao nhất / trung bình bước) trong kho dao động AGG23, ví dụ 1,15: đỉnh từng phút
     thường cao hơn trung bình 10 phút khoảng 15 %. Giống oracle nhưng thay tải thật bằng dự báo, nên mọi khác biệt
-    với oracle là do sai số dự báo."""
+    với oracle là do sai số dự báo.
+
+    Quantile khác P50 và P90 (dùng cho TN4, ví dụ p70, p95) suy ra từ P50 và P90 của cache, coi sai số dự báo
+    phân phối chuẩn: P_q = P50 + z_q / z_0,9 x (P90 - P50), z là quantile của phân phối chuẩn chuẩn tắc.
+    Ví dụ P50 = 100, P90 = 130: P70 = 100 + 0,524 / 1,282 x 30 = 112; P95 = 100 + 1,645 / 1,282 x 30 = 138."""
 
     def __init__(self, model: str, quantile: str = "p90"):
         from nfvscale.forecast import make_forecaster
-        if quantile not in ("p50", "p90"):
-            raise ValueError(f"Quantile phải là p50 hoặc p90, không phải '{quantile}'")
         self.model, self.q = model, quantile
+        self.k = quantile_weight(quantile)
         self.f = make_forecaster(model)
 
     def reset(self, run):
@@ -127,9 +130,22 @@ class ForecastPolicy(Policy):
 
     def act(self, run):
         p50, p90 = self.f.predict(run, self.lead + 1)
-        x = np.asarray(p90 if self.q == "p90" else p50, dtype=float)
+        p50 = np.asarray(p50, dtype=float)
+        x = np.maximum(0.0, p50 + self.k * (np.asarray(p90, dtype=float) - p50))
         p = run.scn.profile
         return int(Q.c_need(np.nanmax(x) * self.burst, p.capacity, p.rho_sla))
+
+
+def quantile_weight(q: str) -> float:
+    """'p70' -> z_0,7 / z_0,9 = 0,409 (vị trí giữa P50 = 0 và P90 = 1). Nhận p50 đến p99."""
+    from scipy.stats import norm
+    try:
+        level = int(q.lower().removeprefix("p"))
+    except ValueError:
+        level = -1
+    if not (q.lower().startswith("p") and 50 <= level <= 99):
+        raise ValueError(f"Quantile phải dạng p50..p99, ví dụ p90, không phải '{q}'")
+    return float(norm.ppf(level / 100) / norm.ppf(0.9))
 
 
 def burst_factor(intra) -> float:

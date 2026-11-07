@@ -1,4 +1,4 @@
-# Hồ sơ dự phòng: IDS Snort trên 1 máy ảo t2.micro (dùng được cho kịch bản A thay firewall).
+# VNF profile dự phòng: IDS Snort trên 1 máy ảo t2.micro (dùng được cho scenario A thay firewall).
 name: ids_snort_t2micro
 vnf: ids
 form: vm

@@ -1,4 +1,4 @@
-"""Bước 6: tên cấu hình RL, quan sát/reward dùng chung, train (bản tí hon), RLPolicy trong evaluate."""
+"""Bước 6: tên cấu hình RL, quan sát/reward dùng chung, train (bản tí hon), RLPolicy trong evaluate, ghi đè tham số."""
 import json
 from pathlib import Path
 
@@ -8,10 +8,12 @@ import pytest
 
 from nfvscale.cli import main
 from nfvscale.env import EpisodeRun, ObsConfig, RewardWeights, ScenarioData, observe
+from nfvscale.env.episode import lead_steps
 from nfvscale.env.observation import episode_reward
 from nfvscale.policies import make_policy
+from nfvscale.policies.baselines import quantile_weight
 from nfvscale.rl.spec import RLSpec, is_rl
-from nfvscale.scenario import load_scenario
+from nfvscale.scenario import load_scenario, with_overrides
 from test_phase4_env import fake_scn  # noqa: F401
 
 pytest.importorskip("stable_baselines3")
@@ -99,3 +101,37 @@ def test_train_cli_other_algos(fake_scn, rl_dirs, capsys):
     with pytest.raises(FileNotFoundError, match="forecast-bench"):
         main(["train", "--scenario", fake_scn, "--algo", "ppo", "--obs", "fcast:holt_winters", "--timesteps", "100"])
 
+
+def test_overrides(fake_scn, capsys):
+    scn = load_scenario(fake_scn)
+    s0 = with_overrides(scn, startup_s=0)
+    assert lead_steps(s0) == 0 and s0.profile.startup.dist == "fixed" and s0.name == scn.name
+    s5 = with_overrides(scn, startup_s=300)
+    assert s5.profile.startup.p90_s == 600 and lead_steps(s5) == 1
+    loose = with_overrides(scn, sla_ms=12)
+    assert loose.profile.rho_sla > scn.profile.rho_sla
+    with pytest.raises(ValueError):
+        with_overrides(scn, sla_ms=0.5)
+    slow = with_overrides(scn, mu_scale=0.8, amplify=2)
+    dd = ScenarioData(slow, "train").days("val")[0]
+    run = EpisodeRun(slow, dd, slow.make_intrastep(), seed=0)
+    assert run.sim.mu == pytest.approx(0.8 * scn.profile.capacity) and run.intra.amplify == 2
+    assert slow.overrides == {"mu_scale": 0.8, "amplify": 2}
+    with pytest.raises(KeyError):
+        with_overrides(scn, gia_dien=1)
+    assert main(["evaluate", "--scenario", fake_scn, "--policies", "hpa", "--seeds", "1", "--max-days", "1",
+                 "--set", "startup_s=120", "mu_scale=0.9"]) == 0
+    out = capsys.readouterr().out
+    meta = json.loads((Path(out.strip().splitlines()[-1].split("compare ")[-1].strip()) / "meta.json").read_text(
+        encoding="utf-8"))
+    assert meta["overrides"] == {"startup_s": 120.0, "mu_scale": 0.9} and meta["startup_median_s"] == 120
+
+
+def test_forecast_quantile_levels():
+    assert quantile_weight("p50") == 0 and quantile_weight("p90") == pytest.approx(1)
+    assert quantile_weight("p70") == pytest.approx(0.409, abs=1e-3)
+    assert quantile_weight("p95") == pytest.approx(1.283, abs=1e-3)
+    assert make_policy("fcast:perfect:p95").k == pytest.approx(1.283, abs=1e-3)
+    for bad in ("p40", "q90", "p100"):
+        with pytest.raises(ValueError):
+            quantile_weight(bad)

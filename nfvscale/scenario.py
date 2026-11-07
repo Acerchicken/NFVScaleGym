@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,8 @@ class Scenario:
     intrastep: dict = field(default_factory=dict)
     c_min: int = 1
     c_max_factor: float = 1.5
+    mu_scale: float = 1.0       # năng lực thật / năng lực ghi trong profile (TN6); policy không biết số này
+    overrides: dict = field(default_factory=dict)  # các tham số đã ghi đè so với file YAML (xem with_overrides)
     raw: dict = field(default_factory=dict, repr=False)
 
     @property
@@ -41,6 +43,39 @@ class Scenario:
             return IntraStep.flat(self.step_s // 60)
         amp = self.intrastep.get("amplify", 1.0) if amplify is None else amplify
         return IntraStep.from_dataset(src, self.step_s, amp)
+
+
+OVERRIDES = {
+    "startup_s": "trung vị startup time (giây); p90 giữ đúng tỉ lệ p90/trung vị của profile; 0 = khởi động tức thì",
+    "sla_ms": "ngưỡng p95 latency D của SLA (ms)",
+    "amplify": "hệ số khuếch đại intra-step fluctuation (1 = như dữ liệu thật)",
+    "mu_scale": "năng lực thật của instance so với profile (0,8 = chậm hơn 20 %), policy không biết",
+}
+
+
+def with_overrides(scn: Scenario, **kw) -> Scenario:
+    """Bản sao của scenario với vài tham số đổi khác, cho thí nghiệm độ nhạy (TN3, TN6). Tên giữ nguyên để
+    vẫn dùng chung cache dự báo và model RL của scenario gốc. Ví dụ: with_overrides(scn, startup_s=300)."""
+    bad = set(kw) - set(OVERRIDES)
+    if bad:
+        raise KeyError(f"Không ghi đè được {', '.join(sorted(bad))}. Có: {', '.join(OVERRIDES)}")
+    p, intra, mu_scale = scn.profile, dict(scn.intrastep), scn.mu_scale
+    if "startup_s" in kw:
+        s, med = p.startup, float(kw["startup_s"])
+        ratio = s.p90_s / s.median_s if s.median_s > 0 else 1.0
+        dist = "fixed" if med == 0 else s.dist
+        p = replace(p, startup=replace(s, median_s=med, p90_s=med * ratio, dist=dist, kind="assumed"))
+    if "sla_ms" in kw:
+        if p.sla_kind != "latency":
+            raise ValueError(f"Profile {p.name} dùng SLA theo utilization, không có ngưỡng latency để đổi")
+        p = replace(p, sla_p95_ms=float(kw["sla_ms"]))
+        if p.rho_sla <= 0.05:
+            raise ValueError(f"SLA {kw['sla_ms']} ms quá chặt với mu = {p.capacity:g}: rho_SLA = {p.rho_sla:.3f}")
+    if "amplify" in kw:
+        intra["amplify"] = float(kw["amplify"])
+    if "mu_scale" in kw:
+        mu_scale = float(kw["mu_scale"])
+    return replace(scn, profile=p, intrastep=intra, mu_scale=mu_scale, overrides={**scn.overrides, **kw})
 
 
 def scenario_names() -> list[str]:

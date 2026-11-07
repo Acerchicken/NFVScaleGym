@@ -1,4 +1,4 @@
-# Hồ sơ VNF cho kịch bản B: UPF của OAI 5G Core chạy dạng container, mỗi instance 1 lõi CPU.
+# VNF profile cho scenario B: UPF của OAI 5G Core chạy dạng container, mỗi instance 1 lõi CPU.
 # Tải tính bằng số phiên đang hoạt động (sessions), không phải gói/giây.
 name: upf_oai_1core
 vnf: upf
@@ -15,7 +15,7 @@ base_latency_ms:
 price_usd_per_hour:
   value: 0.012
   kind: assumed
-  source: "Lấy giá 1 vCPU kiểu t2.micro (Ghrada và cs. 2018) để chi phí cùng thang với kịch bản A"
+  source: "Lấy giá 1 vCPU kiểu t2.micro (Ghrada và cs. 2018) để chi phí cùng thang với scenario A"
 startup:
   template: container     # trung vị 15 s, p90 30 s
 drain_s:

@@ -129,8 +129,9 @@ class EpisodeRun:
         rng_g = np.random.default_rng(s_g)
         self.G = np.stack([self.intra.sample(rng_g) for _ in range(self.data.steps)]) if self.intra.enabled \
             else np.ones((self.data.steps, k))
+        # scn.mu_scale: năng lực thật khác năng lực ghi trong profile (TN6), policy không biết
         self.sim = Simulator(p, self.scn.step_s, self.intra, s.c_min, s.c_max,
-                             mu_scale=self.mu_scale, startup_scale=self.startup_scale)
+                             mu_scale=self.mu_scale * self.scn.mu_scale, startup_scale=self.startup_scale)
         c0 = self.c0 if self.c0 is not None else int(Q.c_need(self.data.lam[0], p.capacity, p.rho_sla))
         self.sim.reset(c0, seed=int(s_sim.generate_state(1)[0]))
         self.c_initial = self.sim.c_total

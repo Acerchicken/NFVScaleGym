@@ -5,7 +5,8 @@ Tên dùng trong lệnh evaluate, có thể kèm tham số sau dấu hai chấm:
   threshold[:hi,lo]      luật ngưỡng kiểu MANO, mặc định 0,8 và 0,4
   hpa[:rho*]             Kubernetes HPA (CT11), mặc định rho* = 0,6
   oracle                 biết trước tải thật của tương lai (trần có thể đạt)
-  fcast:<model>[:p50]  co giãn theo P90 (hoặc P50) của forecaster, ví dụ fcast:tft_q, fcast:season_week
+  fcast:<model>[:pXX]    co giãn theo quantile XX của forecaster (mặc định p90), ví dụ fcast:tft_q,
+                         fcast:tft_q:p50, fcast:season_week:p95
                          (cần chạy forecast-bench trước để có cache dự báo của tập đang đánh giá)
   ppo:base, ppo:fcast:tft_q, dqn, a2c, ppo_lag[:...][@tag]
                          policy RL đã train bằng lệnh train (xem nfvscale/rl/spec.py)

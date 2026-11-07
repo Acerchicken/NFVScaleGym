@@ -34,7 +34,7 @@ from nfvscale.forecast.simple import SIMPLE, predict_simple
 from nfvscale.paths import results_root
 from nfvscale.scenario import Scenario
 
-ALL_MODELS = SIMPLE + ("lstm_q", "tft_q", "timesfm")
+ALL_MODELS = SIMPLE + ("lstm_q", "tft_q", "tft_q_nocal", "timesfm")
 
 
 def forecast_dir(scn: Scenario) -> Path:
@@ -71,7 +71,7 @@ def predict_split(scn: Scenario, model: str, split: str, H: int = 6, frame: tupl
         p = predict_simple(model, df, times[(times >= a) & (times < b)], H, scn.split["train"][1])
     elif model in NEURAL:
         df, scales = build_frame(scn, ids, model_scales(scn, model))
-        p = predict_neural(scn, model, ids, a, b, df=df)
+        p = predict_neural(scn, model, ids, a, b, df=df, log=log)
     elif model == "timesfm":
         from nfvscale.forecast.foundation import CONTEXT_DEFAULT, predict_timesfm
         df, scales = frame if frame is not None else build_frame(scn, ids)
@@ -192,6 +192,11 @@ def checks(res: pd.DataFrame) -> list[tuple[bool | None, str]]:
                           f"({a:.3f} so với {b:.3f}); pinball90 {r.at['tft_q', 'pinball90']:.3f} so với "
                           f"{r.at['timesfm', 'pinball90']:.3f}; P90 phủ {r.at['tft_q', 'cov90']:.1%} so với "
                           f"{r.at['timesfm', 'cov90']:.1%}"))
+    if {"tft_q", "tft_q_nocal"} <= set(r.index):
+        a, b = r.at["tft_q", "MAE"], r.at["tft_q_nocal", "MAE"]
+        out.append((None, f"Ghi nhận: calendar feature {'giúp' if a < b else 'không giúp'} TFT: MAE {a:.3f} có "
+                          f"calendar so với {b:.3f} không có ({(b - a) / b:+.1%}); pinball90 "
+                          f"{r.at['tft_q', 'pinball90']:.3f} so với {r.at['tft_q_nocal', 'pinball90']:.3f}"))
     simple = [m for m in SIMPLE if m in r.index]
     if simple and "tft_q" in r.index:
         best = min(simple, key=lambda m: r.at[m, "MAE"])

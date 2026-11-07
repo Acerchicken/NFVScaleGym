@@ -6,7 +6,7 @@ nên khác biệt giữa các policy chỉ do cách quyết định.
 Ghi ra <thư mục>/:
   episodes.csv   mỗi dòng một (policy, seed, institution, ngày) với các chỉ số của ngày đó
   steps.parquet  từng bước của seed đầu tiên (để vẽ bằng plot-day)
-  meta.json      scenario, tập, policy, seed, tham số VNF profile
+  meta.json      scenario, tập, policy, seed, tham số VNF profile, tham số đã ghi đè, commit git
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from nfvscale.paths import results_root
 from nfvscale.policies import make_policy
 from nfvscale.scenario import Scenario
 from nfvscale.sim.engine import summarize
+from nfvscale.stamp import stamp
 
 P95_CAP_MS = 1000.0  # p95 vô cùng (quá tải) ghi thành 1 giây để còn tính trung vị
 
@@ -98,7 +99,8 @@ def evaluate(scn: Scenario, policies: list[str], split: str = "val", seeds: list
     p = scn.profile
     meta = {"scenario": scn.name, "split": split, "series_group": which, "policies": policies, "seeds": seeds,
             "n_days": len(days), "profile": p.name, "mu": p.capacity, "rho_sla": p.rho_sla,
-            "startup_median_s": p.startup.median_s, "intrastep": intra.source,
-            "skipped_rule": "bỏ ngày có hơn 20 % ô thiếu đã điền"}
+            "startup_median_s": p.startup.median_s, "sla_p95_ms": p.sla_p95_ms, "intrastep": intra.source,
+            "intrastep_amplify": intra.amplify, "mu_scale": scn.mu_scale, "overrides": scn.overrides,
+            "skipped_rule": "bỏ ngày có hơn 20 % ô thiếu đã điền", **stamp()}
     (out_dir / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     return out_dir

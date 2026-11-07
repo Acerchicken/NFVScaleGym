@@ -29,7 +29,7 @@ from nfvscale.scenario import Scenario
 
 ENC = 144
 H_DEFAULT = 6
-NEURAL = ("tft_q", "lstm_q")
+NEURAL = ("tft_q", "lstm_q", "tft_q_nocal")   # tft_q_nocal: TFT không có calendar feature (TN1)
 QUANTILES = [0.1, 0.5, 0.9]
 LY_MAX = float(np.log1p(200.0))  # chặn dự báo ở 200 lần trung vị, tránh tràn số khi model chưa học xong
 
@@ -56,18 +56,29 @@ def _idx(df: pd.DataFrame, ts: pd.Timestamp) -> int:
         if ts <= times["t"].iloc[-1] else int(times["time_idx"].iloc[-1]) + 1
 
 
-def make_dataset(df: pd.DataFrame, H: int):
+def is_tft(model: str) -> bool:
+    return model.startswith("tft")
+
+
+def known_reals(model: str) -> list[str]:
+    """Calendar feature biết trước cho H bước tới. Bản _nocal bỏ hết để đo calendar giúp được bao nhiêu."""
+    return [] if model.endswith("_nocal") else list(KNOWN)
+
+
+def make_dataset(df: pd.DataFrame, H: int, known: list[str] = KNOWN):
+    """known rỗng (bản _nocal): TFT vẫn cần một biến cho phần H bước tới, nên thêm vị trí tương đối của bước
+    (relative_time_idx: -144..H-1), biến này không mang thông tin về giờ hay ngày."""
     from pytorch_forecasting import TimeSeriesDataSet
     from pytorch_forecasting.data.encoders import NaNLabelEncoder, TorchNormalizer
     return TimeSeriesDataSet(
         df, time_idx="time_idx", target="ly", group_ids=["series_id"],
         max_encoder_length=ENC, min_encoder_length=ENC, max_prediction_length=H, min_prediction_length=H,
         static_categoricals=["series_id", "size_class"],
-        time_varying_known_reals=KNOWN, time_varying_unknown_reals=["ly", "flows"],
+        time_varying_known_reals=list(known), time_varying_unknown_reals=["ly", "flows"],
         target_normalizer=TorchNormalizer(method="identity", center=False),
         categorical_encoders={"series_id": NaNLabelEncoder(add_nan=True),
                               "size_class": NaNLabelEncoder(add_nan=True)},
-        add_relative_time_idx=False, add_target_scales=False, add_encoder_length=False,
+        add_relative_time_idx=not known, add_target_scales=False, add_encoder_length=False,
     )
 
 
@@ -148,7 +159,7 @@ def train(scn: Scenario, model: str, H: int = H_DEFAULT, quick: bool = False, ma
     log(f"Đọc {len(ids)} chuỗi để train {model} (bỏ {len(scn.unseen_series)} institution 'unseen')...")
     df, scales = build_frame(scn, ids)
     tr_end, val_end = _idx(df, scn.split["train"][1]), _idx(df, scn.split["val"][1])
-    training = make_dataset(df[df.time_idx < tr_end], H)
+    training = make_dataset(df[df.time_idx < tr_end], H, known_reals(model))
     from pytorch_forecasting import TimeSeriesDataSet
     validation = TimeSeriesDataSet.from_dataset(training, df[df.time_idx < val_end], min_prediction_idx=tr_end,
                                                 stop_randomization=True)
@@ -157,7 +168,7 @@ def train(scn: Scenario, model: str, H: int = H_DEFAULT, quick: bool = False, ma
     tl = training.to_dataloader(train=True, batch_size=batch_size, num_workers=0)
     vl = validation.to_dataloader(train=False, batch_size=512, num_workers=0)
 
-    if model == "tft_q":
+    if is_tft(model):
         net = TemporalFusionTransformer.from_dataset(
             training, hidden_size=32, attention_head_size=2, dropout=0.1, hidden_continuous_size=16,
             loss=QuantileLoss(QUANTILES), learning_rate=3e-3, log_interval=-1, reduce_on_plateau_patience=3)
@@ -203,7 +214,7 @@ def load_model(scn: Scenario, model: str):
     if not (d / "best.ckpt").exists():
         raise FileNotFoundError(f"Chưa train {model}. Chạy: python -m nfvscale forecast-train --scenario "
                                 f"{scn.name} --model {model}")
-    cls = TemporalFusionTransformer if model == "tft_q" else _lstm_class()
+    cls = TemporalFusionTransformer if is_tft(model) else _lstm_class()
     info = json.loads((d / "train_info.json").read_text(encoding="utf-8"))
     net = cls.load_from_checkpoint(d / info.get("checkpoint", "best.ckpt"), map_location="cpu")
     net.eval()
@@ -223,7 +234,7 @@ def _prediction_set(scn, model, series_ids, start: pd.Timestamp, end: pd.Timesta
 
 
 def predict_neural(scn: Scenario, model: str, series_ids: list[str], start: pd.Timestamp, end: pd.Timestamp,
-                   batch_size: int = 512, df: pd.DataFrame | None = None) -> pd.DataFrame:
+                   batch_size: int = 512, df: pd.DataFrame | None = None, log=None) -> pd.DataFrame:
     """Dự báo tại mọi origin trong [start, end). Trả về bảng dài series_id, t (bước đầu tiên được dự báo),
     h (1..H, bước t + h - 1), p10, p50, p90 (thang y). df: bảng của build_frame nếu đã có sẵn."""
     import torch
@@ -231,9 +242,13 @@ def predict_neural(scn: Scenario, model: str, series_ids: list[str], start: pd.T
     H = info["H"]
     dl = ds.to_dataloader(train=False, batch_size=batch_size, num_workers=0)
     outs, idx = [], []
+    n_batches, t0 = len(dl), time.time()
     with torch.no_grad():
-        for x, _ in dl:
-            if model == "tft_q":
+        for b, (x, _) in enumerate(dl, 1):
+            if log and (b % max(1, n_batches // 10) == 0):
+                rate = b / (time.time() - t0)
+                log(f"    {model}: {b:,}/{n_batches:,} batch, còn khoảng {(n_batches - b) / rate / 60:.0f} phút")
+            if is_tft(model):
                 o = net(x)["prediction"]  # forward của TFT đã tự đổi về thang của cột đích (ly)
             else:
                 o = net(x)
@@ -255,10 +270,12 @@ def predict_neural(scn: Scenario, model: str, series_ids: list[str], start: pd.T
     return out
 
 
-def explain_tft(scn: Scenario, n_windows: int = 4000) -> dict:
+def explain_tft(scn: Scenario, n_windows: int = 4000, model: str = "tft_q") -> dict:
     """Độ quan trọng của từng biến và attention theo lag, trung bình trên một mẫu window của val set."""
     import torch
-    net, ds, df, info = _prediction_set(scn, "tft_q", list(scn.train_series), *scn.split["val"])
+    if not is_tft(model):
+        raise ValueError(f"Chỉ TFT có weight chọn biến và attention để đọc, {model} thì không")
+    net, ds, df, info = _prediction_set(scn, model, list(scn.train_series), *scn.split["val"])
     g = torch.Generator().manual_seed(0)
     sub = torch.utils.data.Subset(ds, torch.randperm(len(ds), generator=g)[:n_windows].tolist())
     dl = torch.utils.data.DataLoader(sub, batch_size=256, collate_fn=ds._collate_fn)

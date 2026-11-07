@@ -6,7 +6,8 @@ TFT có sẵn hai thứ để đọc (Lim et al. 2021):
     Tính riêng cho static feature (static), phần nhìn lại 144 bước (encoder) và phần H bước tương lai (decoder).
   - Attention theo lag: khi dự báo, TFT nhìn lại bước quá khứ nào nhiều nhất. Đỉnh ở lag 144 nghĩa là
     nó nhìn "cùng giờ hôm qua"; đỉnh ở lag 1 nghĩa là nhìn "bước vừa rồi".
-Ghi ra results/forecast/<scenario>/tft_q/explain.json, explain_variables.csv, explain.png.
+Ghi ra results/forecast/<scenario>/<model>/explain.json, explain_variables.csv, explain.png
+(model = tft_q, hoặc tft_q_nocal là TFT không có calendar feature).
 """
 from __future__ import annotations
 
@@ -23,10 +24,10 @@ CAL_MIN = 0.01  # điều kiện đạt: calendar feature chiếm ít nhất 1 %
 BLUE, ORANGE, INK, MUTED = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e"
 
 
-def explain(scn: Scenario, n_windows: int = 4000) -> dict:
-    from nfvscale.forecast.neural import explain_tft
-    r = explain_tft(scn, n_windows)
-    out = forecast_dir(scn) / "tft_q"
+def explain(scn: Scenario, n_windows: int = 4000, model: str = "tft_q") -> dict:
+    from nfvscale.forecast.neural import explain_tft, known_reals
+    r = explain_tft(scn, n_windows, model)
+    out = forecast_dir(scn) / model
     out.mkdir(parents=True, exist_ok=True)
     rows = [{"part": part, "variable": k, "weight": float(v), "calendar": k in KNOWN}
             for part in ("static", "encoder", "decoder") for k, v in r[part].items()]
@@ -42,7 +43,7 @@ def explain(scn: Scenario, n_windows: int = 4000) -> dict:
     (out / "explain.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False), encoding="utf-8")
     rep["png"] = str(_plot(tab, lags, att, out / "explain.png"))
     rep["dir"] = str(out)
-    rep["passed"] = max(cal.values()) >= CAL_MIN
+    rep["passed"] = max(cal.values()) >= CAL_MIN if known_reals(model) else None  # bản _nocal: không có gì để kiểm
     return rep
 
 

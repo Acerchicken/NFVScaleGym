@@ -243,11 +243,25 @@ def cmd_check_sim(args) -> int:
     return 0 if rep["passed"] else 1
 
 
+def parse_overrides(items: list[str] | None) -> dict:
+    """['startup_s=300', 'mu_scale=0.8'] -> {'startup_s': 300.0, 'mu_scale': 0.8}"""
+    out = {}
+    for it in items or []:
+        k, sep, v = it.partition("=")
+        if not sep:
+            raise SystemExit(f"--set cần dạng tên=giá_trị, ví dụ startup_s=300 (nhận được '{it}')")
+        out[k.strip()] = float(v)
+    return out
+
+
 def cmd_evaluate(args) -> int:
     from nfvscale.eval.run import evaluate
-    from nfvscale.scenario import load_scenario
+    from nfvscale.scenario import load_scenario, with_overrides
 
     scn = load_scenario(args.scenario)
+    if args.set:
+        scn = with_overrides(scn, **parse_overrides(args.set))
+        print(f"Ghi đè: {scn.overrides}")
     out = evaluate(scn, args.policies, args.split, list(range(args.seeds)), args.series, args.max_days, args.out)
     print(f"Xong. Kết quả: {out}")
     print(f"Tiếp theo: python -m nfvscale compare {out}")
@@ -351,14 +365,15 @@ def cmd_forecast_bench(args) -> int:
 
 def cmd_forecast_explain(args) -> int:
     from nfvscale.forecast.explain import CAL_MIN, explain
+    from nfvscale.forecast.neural import is_tft
     from nfvscale.scenario import load_scenario
 
     scn = load_scenario(args.scenario)
-    if args.model != "tft_q":
+    if not is_tft(args.model):
         print("Chỉ TFT có weight chọn biến và attention để đọc; LSTM không có.")
         return 2
-    rep = explain(scn, args.windows)
-    print(f"Trên {rep['n_windows']:,} window ngẫu nhiên của val set:")
+    rep = explain(scn, args.windows, args.model)
+    print(f"{args.model}, trên {rep['n_windows']:,} window ngẫu nhiên của val set:")
     for part, name in (("static", "Static feature"), ("encoder", "Nhìn lại 144 bước"), ("decoder", "H bước tới")):
         items = ", ".join(f"{k} {v:.0%}" for k, v in rep[part].items())
         print(f"  {name:<18} {items}")
@@ -366,9 +381,10 @@ def cmd_forecast_explain(args) -> int:
     print(f"  Tổng weight của calendar feature: nhìn lại {cal['encoder']:.0%}, bước tới {cal['decoder']:.0%}")
     print(f"  Attention lớn nhất ở lag {rep['attention_top_lag']} bước "
           f"({rep['attention_top_lag'] * scn.step_s / 3600:.1f} giờ trước)")
-    print(f"\n  {'OK ' if rep['passed'] else 'SAI'} calendar feature có weight khác 0 (ít nhất {CAL_MIN:.0%})")
+    if rep["passed"] is not None:
+        print(f"\n  {'OK ' if rep['passed'] else 'SAI'} calendar feature có weight khác 0 (ít nhất {CAL_MIN:.0%})")
     print(f"Hình: {rep['png']}\nSố liệu: {rep['dir']}")
-    return 0 if rep["passed"] else 1
+    return 0 if rep["passed"] is not False else 1
 
 
 def cmd_train(args) -> int:
@@ -414,6 +430,27 @@ def print_train_summary(rep: dict) -> None:
     print(f"Model: {rep['dir']}/seed<k>/model_best.zip")
     print(f"Đồ thị: tensorboard --logdir {rep['dir']}")
     print("KẾT LUẬN:", "ĐẠT" if all(c[0] for c in rep["checks"]) else "CHƯA ĐẠT (xem dòng SAI)")
+
+
+def cmd_run_exp(args) -> int:
+    from nfvscale.exp.runner import experiment_names, run_experiment
+
+    if not args.experiments:
+        print("Các thí nghiệm có sẵn (configs/experiments):", ", ".join(experiment_names()))
+        return 0
+    for name in args.experiments:
+        out = run_experiment(name, quick=args.quick, force=args.force, jobs=args.jobs, only=args.only)
+        print(f"\nXong {name}. Kết quả: {out}")
+    print(f"Tiếp theo: python -m nfvscale report{' --quick' if args.quick else ''}")
+    return 0
+
+
+def cmd_report(args) -> int:
+    from nfvscale.exp.report import report
+
+    out = report(args.out, quick=args.quick, names=args.experiments)
+    print(f"Báo cáo: {out} (mục lục ở README.md)")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -478,7 +515,7 @@ def build_parser() -> argparse.ArgumentParser:
     ev = sub.add_parser("evaluate", help="chạy các policy trên mọi ngày của một tập, nhiều seed")
     ev.add_argument("--scenario", required=True)
     ev.add_argument("--policies", nargs="+", default=["static", "threshold", "hpa", "oracle"],
-                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<model>[:p50], "
+                    help="static, threshold[:hi,lo], hpa[:rho*], oracle, fcast:<model>[:pXX], "
                          "ppo:base, ppo:fcast:tft_q, dqn, a2c, ppo_lag (policy RL cần train trước)")
     ev.add_argument("--split", default="val", choices=["train", "val", "test"])
     ev.add_argument("--seeds", type=int, default=5, help="số seed (0, 1, ..., N-1)")
@@ -486,6 +523,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="nhóm institution: train = 21 institution dùng để train, unseen = 5 institution giữ riêng")
     ev.add_argument("--max-days", type=int, help="chỉ lấy N ngày đầu của mỗi institution (thử nhanh)")
     ev.add_argument("--out", help="thư mục kết quả (mặc định results/<scenario>/<tập>)")
+    ev.add_argument("--set", nargs="+", metavar="TÊN=GIÁ_TRỊ",
+                    help="ghi đè tham số để thử độ nhạy: startup_s, sla_ms, amplify, mu_scale; ví dụ --set startup_s=300")
     ev.set_defaults(func=cmd_evaluate)
 
     cp = sub.add_parser("compare", help="bảng so sánh, kiểm định Welch, hình Pareto")
@@ -501,7 +540,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     ft = sub.add_parser("forecast-train", help="train forecaster TFT hoặc LSTM quantile")
     ft.add_argument("--scenario", required=True)
-    ft.add_argument("--model", required=True, choices=["tft_q", "lstm_q"])
+    ft.add_argument("--model", required=True, choices=["tft_q", "lstm_q", "tft_q_nocal"],
+                    help="tft_q_nocal = TFT không có calendar feature (TN1)")
     ft.add_argument("--quick", action="store_true", help="thử nhanh: 20 institution, 2 epoch x 20 batch (vài chục giây)")
     ft.add_argument("--epochs", type=int, help="số epoch tối đa (mặc định 30; dừng sớm nếu val không tốt lên 4 epoch)")
     ft.add_argument("--batches", type=int, help="số batch mỗi epoch (mặc định 300)")
@@ -549,6 +589,20 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--report", action="store_true", help="không train, chỉ in lại bảng tổng kết các seed đã train")
     tr.set_defaults(func=cmd_train)
 
+    rx = sub.add_parser("run-exp", help="chạy thí nghiệm TN1-TN6 theo file cấu hình trong configs/experiments")
+    rx.add_argument("experiments", nargs="*", help="tên hoặc đường dẫn file YAML, ví dụ tn2_main "
+                                                  "(bỏ trống để xem danh sách)")
+    rx.add_argument("--quick", action="store_true", help="bản thử nhỏ, ghi riêng vào results/experiments_quick")
+    rx.add_argument("--force", action="store_true", help="làm lại cả các bước đã có kết quả (train lại model)")
+    rx.add_argument("--jobs", type=int, default=1, help="số seed RL train song song")
+    rx.add_argument("--only", nargs="+", metavar="ID", help="chỉ chạy các bước có id này")
+    rx.set_defaults(func=cmd_run_exp)
+
+    rp = sub.add_parser("report", help="gom kết quả các thí nghiệm thành CSV, Markdown, PNG (reports/thesis)")
+    rp.add_argument("--out", help="thư mục báo cáo (mặc định reports/thesis)")
+    rp.add_argument("--quick", action="store_true", help="báo cáo cho bản thử --quick")
+    rp.add_argument("--experiments", nargs="+", help="chỉ các thí nghiệm này")
+    rp.set_defaults(func=cmd_report)
     return p
 
 

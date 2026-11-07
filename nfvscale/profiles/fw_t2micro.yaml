@@ -1,4 +1,4 @@
-# Hồ sơ VNF phụ của kịch bản A (kiểm tra trên 7 cơ quan lớn): tường lửa Shorewall chạy trên 1 máy ảo AWS t2.micro.
+# VNF profile phụ của scenario A (kiểm tra trên 7 institution lớn): tường lửa Shorewall chạy trên 1 máy ảo AWS t2.micro.
 # Mỗi con số ghi rõ kind (measured / derived / cited / assumed) và source. Xem giải thích trong nfvscale/profiles/__init__.py.
 name: fw_t2micro
 vnf: firewall

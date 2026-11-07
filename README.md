@@ -5,8 +5,8 @@ Môi trường reinforcement learning (Gymnasium) cho bài toán **tự động 
 
 Kế hoạch đầy đủ (8 bước, công thức, thí nghiệm): https://claude.ai/artifact/MUbXd2jkzDdEm3CJiHw5ZJ
 
-Đã có bước 0-6: dữ liệu, VNF profile, simulator, môi trường Gym và baseline, forecaster, RL (PPO, DQN, A2C,
-PPO-Lagrangian). Bước 7 (thí nghiệm TN1-TN6) là bước tiếp theo.
+Đã có bước 0-7: dữ liệu, VNF profile, simulator, môi trường Gym và baseline, forecaster, RL (PPO, DQN, A2C,
+PPO-Lagrangian), và thí nghiệm TN1-TN6 kèm lệnh báo cáo. Scenario B (5G UPF) và C (bước 1 phút) chưa có dữ liệu.
 
 ## Cấu trúc
 
@@ -27,6 +27,7 @@ NFVScaleGym/
 │  ├─ policies/           baseline static, threshold, hpa, oracle và fcast:<model>
 │  ├─ forecast/           forecaster: features (bảng + calendar feature), simple, neural (TFT, LSTM), foundation (TimesFM), bench, explain
 │  ├─ rl/                 bước 6: spec (tên cấu hình RL), train (PPO, DQN, A2C, ppo_lag), policy (RLPolicy cho evaluate)
+│  ├─ exp/                bước 7: runner (run-exp), report
 │  ├─ eval/               evaluate, compare (Welch, Pareto), plot-day
 │  ├─ sim/
 │  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, utilization, trễ p95, rho_SLA, packet loss)
@@ -44,11 +45,13 @@ NFVScaleGym/
 │     ├─ validate.py      kiểm tra chất lượng dữ liệu
 │     └─ explore.py       mỗi chuỗi cần bao nhiêu máy
 ├─ configs/scenarios/     scenario: chuỗi nào, VNF profile nào, chia ngày thế nào
+├─ configs/experiments/   thí nghiệm TN1-TN6 cho lệnh run-exp
 ├─ docs/emails/           thư xin dữ liệu 5G3E và 5GC-Bench (bản nháp)
 ├─ tests/                 test chạy trên file HDF5 giả cùng định dạng, không cần mạng
 ├─ Data/                  (git bỏ qua) dữ liệu tải về + bảng chuẩn
 ├─ results/               (git bỏ qua) kết quả
-└─ runs/                  (git bỏ qua) model đã train (forecaster, RL)
+├─ runs/                  (git bỏ qua) model đã train (forecaster, RL)
+└─ reports/thesis/        bảng và hình cho luận văn (lệnh report)
 ```
 
 ## Thuật ngữ
@@ -471,8 +474,8 @@ Từng lệnh làm gì và ghi ra đâu:
 | lệnh | làm gì | ghi ra |
 |---|---|---|
 | `pip install -e ".[dev,forecast,rl]"` | cài thêm stable-baselines3, tensorboard | thư viện trong môi trường Python |
-| `forecast-bench --models tft_q --split train` | dự báo P10, P50, P90 của TFT tại mọi bước của train set cho 26 institution (khoảng 730.000 window, mất 20-40 phút trên CPU) | `results\forecast\A_fw_cesnet\tft_q\pred_train.parquet` |
-| `forecast-bench ... --split test` | như trên cho test set (khoảng 6-10 phút) | `pred_test.parquet` cùng thư mục |
+| `forecast-bench --models tft_q --split train` | dự báo P10, P50, P90 của TFT tại mọi bước của train set cho 26 institution (khoảng 730.000 window; đo trên máy 4 CPU mất 37 phút, máy anh có thể 1-1,5 giờ; in tiến độ mỗi 10 %) | `results\forecast\A_fw_cesnet\tft_q\pred_train.parquet` |
+| `forecast-bench ... --split test` | như trên cho test set (khoảng 1/3 thời gian của train set) | `pred_test.parquet` cùng thư mục |
 | `train ... --quick` | train PPO 20.000 bước (khoảng 140 ngày mô phỏng), chấm val 4 lần trên 21 ngày; chỉ để thử | `runs\rl\A_fw_cesnet\ppo-base\seed0\` (bị bản đầy đủ ghi đè) |
 | `train --algo ppo --obs base --seeds 0 1 2 3 4 --jobs 2` | train 5 lần độc lập (5 seed), mỗi lần 500.000 bước (khoảng 3.500 ngày mô phỏng). Cứ 25.000 bước, đem policy chạy trên 63 ngày val cố định (3 ngày mỗi institution) và giữ checkpoint tốt nhất. Cuối cùng in bảng từng seed và điều kiện đạt | `runs\rl\A_fw_cesnet\ppo-base\seed0..4\`: `model_best.zip` (checkpoint chọn theo val), `model_last.zip`, `val_curve.csv`, `train_curve.csv`, `train_info.json`, `tb\` (TensorBoard); `reference.json` (điểm của threshold, hpa trên cùng 63 ngày val) |
 | `train --obs fcast:tft_q ...` | như trên, quan sát có thêm P50, P90 của tft_q cho 3 bước tới | `runs\rl\A_fw_cesnet\ppo-fcast-tft_q\` |
@@ -512,9 +515,65 @@ các seed không kém threshold. "Hội tụ" nghĩa là reward episode lúc tra
 rồi đi ngang (10 % cuối lệch 10 % ngay trước đó không quá 5 %). Trên TensorBoard: `rollout/ep_rew_mean` đi lên rồi
 phẳng, `val/violation` đi xuống.
 
-Thời gian (máy 4 CPU): khoảng 1.300-1.900 bước mỗi giây cho một seed, tức 5-7 phút cho 500.000 bước; `--jobs 2`
-chạy 2 seed cùng lúc. torch được đặt dùng 1 luồng vì mạng nhỏ (2 lớp 64): để torch tự dùng nhiều luồng thì chậm hơn
+Thời gian (máy 4 CPU): khoảng 1.300-1.900 bước mỗi giây cho một seed, tức khoảng 7 phút cho 500.000 bước; `--jobs 2`
+chạy 2 seed cùng lúc (5 seed khoảng 20 phút). `evaluate` có policy RL chậm hơn baseline: 5 policy × 5 seed trên val
+mất khoảng 7 phút. torch được đặt dùng 1 luồng vì mạng nhỏ (2 lớp 64): để torch tự dùng nhiều luồng thì chậm hơn
 hơn 10 lần do các luồng tranh nhau.
+
+## Bước 7: thí nghiệm TN1-TN6 và báo cáo
+
+Mỗi thí nghiệm là một file trong `configs\experiments\`. Lệnh `run-exp` đọc file, chạy lần lượt các bước
+(train, forecast-bench, evaluate...) và ghi kết quả kèm commit git; lệnh `report` gom mọi kết quả thành bảng và hình.
+
+```powershell
+# 0. Commit code trước khi chạy, để kết quả ghi đúng commit (manifest ghi cả "có sửa chưa commit")
+git status
+# 1. Bản thử: ít ngày, 2 seed, PPO 20.000 bước, ghi riêng, không đụng kết quả thật
+python -m nfvscale run-exp tn1_forecast tn2_main tn3_startup tn4_pareto tn5_generalize tn6_sensitivity --quick --jobs 2
+python -m nfvscale report --quick
+# 2. Bản thật, theo thứ tự (TN2 train các model RL mà TN3-TN6 dùng lại)
+python -m nfvscale run-exp tn1_forecast
+python -m nfvscale run-exp tn2_main --jobs 2
+python -m nfvscale run-exp tn3_startup tn4_pareto tn5_generalize tn6_sensitivity --jobs 2
+# 3. Báo cáo
+python -m nfvscale report
+```
+
+| lệnh | làm gì | ghi ra |
+|---|---|---|
+| `run-exp` (không tên) | in danh sách thí nghiệm có sẵn | màn hình |
+| `run-exp <tên> --quick` | chạy bản thử: evaluate 2 ngày mỗi institution và 2 seed, train RL 20.000 bước và 2 seed, forecaster thiếu thì train bản quick, cache dự báo có rồi thì dùng lại | `results\experiments_quick\<tên>\`, model RL ở `runs\rl_quick\` |
+| `run-exp <tên>` | chạy bản thật. Bước nào đã xong (model đã train) thì bỏ qua, nên chạy lại sau khi bị ngắt là chạy tiếp | `results\experiments\<tên>\<id bước>\`, `manifest.json` (commit git, cấu hình, thời gian từng bước), `config.yaml` (bản chép file cấu hình) |
+| `run-exp <tên> --only <id>` | chỉ chạy lại một vài bước, ví dụ `--only test` | như trên |
+| `run-exp <tên> --force` | làm lại cả các bước đã có (train lại model) | như trên |
+| `report` | đọc mọi thí nghiệm đã chạy, mỗi thí nghiệm ra một file Markdown, bảng CSV và hình PNG | `reports\thesis\<tên>.md`, `.csv`, `.png`; `reports\thesis\README.md` là mục lục kèm commit |
+
+Sáu thí nghiệm:
+
+| file | trả lời câu hỏi | chạy gì | báo cáo |
+|---|---|---|---|
+| `tn1_forecast` | forecaster nào tốt nhất; calendar feature giúp bao nhiêu | train `tft_q_nocal` (TFT không có calendar feature), forecast-bench 7 model trên test set, forecast-explain | bảng MAE, pinball90, cov90 (cả nhóm unseen), hình cột, weight calendar của TFT |
+| `tn2_main` | policy nào tốt nhất | cache dự báo train/val/test; train 7 cấu hình RL × 5 seed; evaluate 13 policy × 5 seed trên test set | bảng chính (trung bình ± độ lệch qua seed), so từng ngày với hpa, Welch, Pareto |
+| `tn3_startup` | dự báo có lợi hơn khi startup time dài không | evaluate 6 policy với startup trung vị 0, 1, 2, 5, 10 phút | đồ thị V̄ và chi phí theo startup time; bảng lợi ích của fcast:tft_q so với hpa |
+| `tn4_pareto` | đánh đổi chi phí - vi phạm | train PPO với w_v = 2, 5, 20, 50 (3 seed); evaluate hpa ρ* 0,5-0,9, fcast P50/P70/P90/P95, PPO 5 mức w_v | đường Pareto mỗi họ policy |
+| `tn5_generalize` | dùng được cho institution chưa thấy không | evaluate trên 21 institution train và 5 institution unseen | bảng V̄ và mức đắt hơn oracle của hai nhóm |
+| `tn6_sensitivity` | kết luận có đứng vững khi giả định sai không | evaluate với μ thật thấp/cao hơn 20 %, intra-step fluctuation ×1,5 và ×2, SLA 4 ms và 12 ms | bảng V̄ và mức đắt hơn oracle theo từng giả định, hình cột |
+
+Ghi chú về các tham số ghi đè (dùng được cả trong `evaluate --set tên=giá_trị`):
+
+| tham số | nghĩa | policy có biết không |
+|---|---|---|
+| `startup_s` | trung vị startup time (giây); p90 giữ gấp đôi trung vị như profile; 0 = khởi động tức thì | biết (oracle, fcast tính lead time theo p90) |
+| `sla_ms` | ngưỡng p95 latency D. Profile dùng 6 ms nên TN6 thử 4 và 12 ms (cùng tỉ lệ 1 : 1,5 : 3 như 1 / 1,5 / 3 ms trong kế hoạch, vì instance 1/4 vCPU chậm hơn t2.micro 4 lần). D = 4 ms thì ρ_SLA = 0,77; 12 ms thì 0,92 | biết |
+| `amplify` | phóng đại intra-step fluctuation: g' = 1 + amplify × (g − 1). Cần đã `prepare cesnet_agg23` | biết qua hệ số b của fcast |
+| `mu_scale` | năng lực thật của instance so với profile, ví dụ 0,8 = chậm hơn 20 % | không biết (đây là chỗ thử "đoán sai μ") |
+
+Quantile `p70`, `p95` của `fcast:<model>:pXX` suy ra từ P50 và P90 trong cache, coi sai số dự báo phân phối chuẩn:
+P_q = P50 + z_q ÷ z_0,9 × (P90 − P50), z là quantile của phân phối chuẩn chuẩn tắc (z_0,7 = 0,524, z_0,9 = 1,282,
+z_0,95 = 1,645). Ví dụ P50 = 100, P90 = 130: P70 = 100 + 0,409 × 30 = 112, P95 = 100 + 1,283 × 30 = 138.
+
+Chưa làm được: scenario B (UPF trên Vigo KPI) và C (AGG23 bước 1 phút) chưa có dữ liệu và cấu hình nên không có
+trong TN1-TN6; Telecom Italia và CESNET-TS26 không tải được.
 
 ## Thêm một bộ dữ liệu mới
 
