@@ -1,6 +1,6 @@
 """Môi trường Gymnasium và lớp episode dùng chung."""
 from nfvscale.env.episode import DayData, EpisodeRun, ScenarioData
-from nfvscale.env.observation import ACTIONS, ObsConfig, RewardWeights, observe
+from nfvscale.env.observation import ACTIONS, MARGINS, ObsConfig, RewardWeights, observe
 
 
 def __getattr__(name):
@@ -11,4 +11,4 @@ def __getattr__(name):
     raise AttributeError(name)
 
 
-__all__ = ["DayData", "EpisodeRun", "ScenarioData", "NFVScaleEnv", "RewardWeights", "ObsConfig", "ACTIONS", "observe"]
+__all__ = ["DayData", "EpisodeRun", "ScenarioData", "NFVScaleEnv", "RewardWeights", "ObsConfig", "ACTIONS", "MARGINS", "observe"]

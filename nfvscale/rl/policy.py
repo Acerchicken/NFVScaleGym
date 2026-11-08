@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 
-from nfvscale.env.observation import ACTIONS, ObsConfig, observe
+from nfvscale.env.observation import ActionMap, ObsConfig, observe
 from nfvscale.policies.baselines import Policy
 from nfvscale.rl.spec import RLSpec
 
@@ -21,14 +21,19 @@ def algo_class(name: str):
 
 
 class ModelPolicy(Policy):
-    """Bọc một model Stable-Baselines3 đang có trong bộ nhớ: nhìn quan sát, chọn action chắc chắn nhất."""
+    """Bọc một model Stable-Baselines3 đang có trong bộ nhớ: nhìn quan sát, chọn action chắc chắn nhất, đổi action
+    thành số instance theo đúng cách của môi trường lúc train (ActionMap)."""
 
     def __init__(self, model, obs_cfg: ObsConfig, forecaster=None, name: str = "rl"):
         self.model, self.cfg, self.f, self.name = model, obs_cfg, forecaster, name
+        self.amap = ActionMap(obs_cfg, forecaster)
+
+    def reset(self, run):
+        self.amap.reset(run)
 
     def act(self, run):
         a, _ = self.model.predict(observe(run, self.cfg, self.f), deterministic=True)
-        return run.sim.c_total + int(ACTIONS[int(a)])
+        return self.amap.target(run, int(a))
 
 
 class RLPolicy(Policy):
@@ -60,6 +65,7 @@ class RLPolicy(Policy):
 
     def reset(self, run):
         self._current = self._for_seed(run.scn.name, run.seed)
+        self._current.reset(run)
 
     def act(self, run):
         return self._current.act(run)

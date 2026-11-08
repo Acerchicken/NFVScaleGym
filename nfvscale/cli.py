@@ -399,7 +399,7 @@ def cmd_train(args) -> int:
         w = RewardWeights(**{k: v for k, v in (("w_v", args.w_v), ("w_c", args.w_c)) if v is not None})
         cfg = TrainConfig.make(args.quick, timesteps=args.timesteps, eval_every=args.eval_every,
                                val_days=args.val_days, horizon=args.horizon, calendar=not args.no_calendar,
-                               weights=w)
+                               action=args.action, weights=w)
         print(f"Train {spec} trên {scn.name}, seed {args.seeds}, {cfg.timesteps:,} bước mỗi seed, "
               f"{args.jobs} tiến trình song song")
         rep = train(scn, spec, args.seeds, cfg, jobs=args.jobs)
@@ -584,6 +584,8 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--val-days", type=int, help="số ngày val mỗi institution để chọn checkpoint (mặc định 3)")
     tr.add_argument("--horizon", type=int, help="số bước dự báo đưa vào quan sát (mặc định 3)")
     tr.add_argument("--no-calendar", action="store_true", help="bỏ sin/cos giờ và thứ khỏi quan sát")
+    tr.add_argument("--action", choices=["delta", "margin"],
+                    help="delta: thêm -2..+2 instance (mặc định); margin: chọn hệ số an toàn nhân với tải tham chiếu")
     tr.add_argument("--w-v", type=float, help="weight của V trong reward (mặc định 10)")
     tr.add_argument("--w-c", type=float, help="weight của chi phí trong reward (mặc định 1)")
     tr.add_argument("--report", action="store_true", help="không train, chỉ in lại bảng tổng kết các seed đã train")

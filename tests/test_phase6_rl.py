@@ -54,6 +54,55 @@ def test_env_and_evaluate_share_obs_and_reward(fake_scn):
     assert env.w.w_v == 25
 
 
+def test_margin_action(fake_scn):
+    """Action margin: m = 1 với dự báo cho đúng số instance của luật fcast; một bước đổi được hơn 2 instance;
+    action delta giữ nghĩa cũ."""
+    from nfvscale.env import MARGINS, NFVScaleEnv
+    from nfvscale.env.observation import ActionMap
+    with pytest.raises(ValueError):
+        ObsConfig(action="jump")
+    env = NFVScaleEnv(fake_scn, split="val", mode="eval", forecast="perfect", action="margin")
+    assert env.action_space.n == len(MARGINS) == ObsConfig(action="margin").n_actions
+    env.reset(options={"series": "inst_0000", "day": "2023-10-19", "seed": 3})
+    fc = make_policy("fcast:perfect")
+    fc.reset(env.run)
+    one = int(np.flatnonzero(MARGINS == 1.0)[0])
+    jumps = []
+    for t in range(40):
+        want = fc.act(env.run)
+        assert env.amap.target(env.run, one) == want
+        before = env.run.sim.c_total
+        env.step(int(np.argmax(MARGINS)) if t % 2 else 0)   # xen kẽ m lớn nhất và nhỏ nhất
+        jumps.append(abs(env.run.results[-1].target - before))
+    assert max(jumps) > 2
+    # không có dự báo: tải tham chiếu là tải lớn nhất 3 bước gần nhất
+    base = NFVScaleEnv(fake_scn, split="val", mode="eval", action="margin")
+    base.reset(options={"series": "inst_0000", "day": "2023-10-19", "seed": 3})
+    run = base.run
+    assert base.amap.reference_load(run) == pytest.approx(np.nanmax(run.data.window(run.t - 3, run.t)))
+    # delta: cùng nghĩa với trước (thêm ACTIONS[a] instance)
+    d = ActionMap(ObsConfig())
+    d.reset(run)
+    assert d.target(run, 4) == run.sim.c_total + 2 and d.target(run, 0) == run.sim.c_total - 2
+
+
+def test_train_margin_then_evaluate(fake_scn, rl_dirs):
+    """Model train với action margin ghi action vào train_info, và RLPolicy dùng lại đúng kiểu action đó."""
+    from nfvscale.rl.train import TrainConfig, train
+    scn = load_scenario(fake_scn)
+    train(scn, "ppo:base@margin", [0], TrainConfig(timesteps=600, n_envs=2, eval_every=600, val_days=1,
+                                                   action="margin"))
+    info = json.loads((rl_dirs / "fake_A" / "ppo-base@margin" / "seed0" / "train_info.json").read_text("utf-8"))
+    assert info["obs"]["action"] == "margin"
+    pol = make_policy("ppo:base@margin")
+    run = EpisodeRun(scn, ScenarioData(scn, "train").days("val")[0], scn.make_intrastep(), seed=0)
+    pol.reset(run)
+    assert pol._current.cfg.action == "margin"
+    while not run.done:
+        run.step(target=pol.act(run))
+    assert len(run.results) == run.data.steps
+
+
 def test_train_tiny_then_evaluate(fake_scn, rl_dirs, capsys):
     from nfvscale.rl.train import TrainConfig, summarize, train
     scn = load_scenario(fake_scn)
@@ -65,7 +114,7 @@ def test_train_tiny_then_evaluate(fake_scn, rl_dirs, capsys):
             assert (d / f"seed{k}" / f).exists(), f
         assert any((d / f"seed{k}" / "tb").rglob("events.out.tfevents.*"))
     info = json.loads((d / "seed0" / "train_info.json").read_text(encoding="utf-8"))
-    assert info["obs"] == {"calendar": True, "forecast": "perfect", "horizon": 2} and "git" in info
+    assert info["obs"] == {"calendar": True, "forecast": "perfect", "horizon": 2, "action": "delta"} and "git" in info
     val = pd.read_csv(d / "seed0" / "val_curve.csv")
     assert list(val["timesteps"])[:2] == [0, 600] and val["best"].any()
     assert len(rep["rows"]) == 2 and len(rep["checks"]) == 2

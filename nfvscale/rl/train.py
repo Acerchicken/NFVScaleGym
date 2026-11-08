@@ -56,6 +56,7 @@ class TrainConfig:
     val_days: int = 3                 # số ngày val mỗi institution dùng để chọn checkpoint
     calendar: bool = True
     horizon: int = 3                  # số bước dự báo đưa vào quan sát
+    action: str = "delta"            # delta (thêm -2..+2) | margin (chọn hệ số an toàn), xem env/observation.py
     weights: RewardWeights = field(default_factory=RewardWeights)
     v_max: float = 0.01               # ppo_lag: tỉ lệ vi phạm cho phép
     eta: float = 50.0                 # ppo_lag: tốc độ cập nhật beta
@@ -226,11 +227,11 @@ def train_one(scn: Scenario, spec: RLSpec, seed: int, cfg: TrainConfig, log=prin
     out.mkdir(parents=True, exist_ok=True)
     data = ScenarioData(scn, "train")
     forecaster = make_forecaster(spec.forecast)
-    obs_cfg = ObsConfig(cfg.calendar, spec.forecast, cfg.horizon)
+    obs_cfg = ObsConfig(cfg.calendar, spec.forecast, cfg.horizon, cfg.action)
 
     def make_env():
         env = NFVScaleEnv(scn, split="train", mode="train", calendar=cfg.calendar, forecast=forecaster,
-                          horizon=cfg.horizon, weights=replace(cfg.weights), data=data)
+                          horizon=cfg.horizon, action=cfg.action, weights=replace(cfg.weights), data=data)
         return Monitor(env)
 
     venv = DummyVecEnv([make_env for _ in range(cfg.n_envs)])

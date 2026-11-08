@@ -5,6 +5,15 @@
 Quan sát (mọi lượng tải chia cho mu để thành "số instance tương đương", rồi chia tiếp cho c_max):
   tải 6 bước gần nhất | số instance đang phục vụ, đang khởi động | utilization, V, packet loss của bước trước |
   calendar: sin/cos giờ trong ngày, sin/cos thứ trong tuần (bật/tắt) | P50, P90 dự báo H bước tới (bật/tắt)
+Action (ObsConfig.action):
+  delta   Discrete(5): thêm -2, -1, 0, +1, +2 instance so với hiện có
+  margin  Discrete(7): chọn hệ số an toàn m trong MARGINS; số instance đặt là
+          c = trần( m x L x b / (mu x rho_SLA) )
+          L là tải tham chiếu: P90 dự báo lớn nhất từ bây giờ tới lúc instance mới kịp khởi động (nếu có dự báo),
+          hoặc tải lớn nhất 3 bước gần nhất (không có dự báo); b là hệ số đỉnh trong bước (IntraStep.burst).
+          m = 1 với dự báo là đúng luật fcast:<model>, nên agent chỉ phải học khi nào cẩn thận hơn hay mạnh dạn hơn.
+          Ví dụ L = 20.000 pps, b = 1, m = 1,25, mu x rho_SLA = 2.746: c = trần(9,1) = 10 instance.
+          Khác delta, một bước đổi được bao nhiêu instance cũng được (institution lớn có lúc cần đổi 10 instance).
 Reward (CT13): r = -[w_v x V + w_c x c / c_max + w_s x |a|]
   V     tỉ lệ phút vi phạm SLA trong bước (0..1)
   c     số instance bị tính tiền trong bước (kể cả đang khởi động, đang rút)
@@ -17,21 +26,34 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-ACTIONS = np.array([-2, -1, 0, 1, 2])   # Discrete(5): action i thêm ACTIONS[i] instance
+ACTIONS = np.array([-2, -1, 0, 1, 2])                    # action "delta": action i thêm ACTIONS[i] instance
+MARGINS = np.array([0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0])  # action "margin": action i chọn hệ số an toàn MARGINS[i]
+ACTION_MODES = ("delta", "margin")
 N_RECENT = 6
+N_REF = 3          # action margin không có dự báo: tải tham chiếu = tải lớn nhất N_REF bước gần nhất
 OBS_LOW, OBS_HIGH = -1.0, 10.0
 
 
 @dataclass(frozen=True)
 class ObsConfig:
-    """Agent nhìn thấy gì. forecast = tên forecaster (None = không có dự báo), horizon = số bước dự báo đưa vào."""
+    """Agent nhìn thấy gì và quyết định kiểu gì. forecast = tên forecaster (None = không có dự báo),
+    horizon = số bước dự báo đưa vào quan sát, action = delta | margin (xem đầu file)."""
     calendar: bool = True
     forecast: str | None = None
     horizon: int = 3
+    action: str = "delta"
+
+    def __post_init__(self):
+        if self.action not in ACTION_MODES:
+            raise ValueError(f"action '{self.action}' không có. Có: {', '.join(ACTION_MODES)}")
 
     @property
     def size(self) -> int:
         return N_RECENT + 2 + 3 + (4 if self.calendar else 0) + (2 * self.horizon if self.forecast else 0)
+
+    @property
+    def n_actions(self) -> int:
+        return len(MARGINS) if self.action == "margin" else len(ACTIONS)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -66,6 +88,38 @@ def observe(run, cfg: ObsConfig, forecaster=None) -> np.ndarray:
         parts += [np.asarray(p50) / mu / c_max, np.asarray(p90) / mu / c_max]
     x = np.concatenate([np.asarray(v, dtype=float).ravel() for v in parts])
     return np.clip(np.nan_to_num(x, nan=0.0, posinf=OBS_HIGH), OBS_LOW, OBS_HIGH).astype(np.float32)
+
+
+class ActionMap:
+    """Đổi action của agent (một số nguyên) thành tổng số instance muốn có. Môi trường Gym và ModelPolicy dùng
+    chung, nên lúc train và lúc evaluate một action có cùng nghĩa. Gọi reset(run) đầu mỗi ngày."""
+
+    def __init__(self, cfg: ObsConfig, forecaster=None):
+        self.cfg, self.f = cfg, forecaster
+        self.lead, self.burst = 0, 1.0
+
+    def reset(self, run) -> None:
+        from nfvscale.env.episode import lead_steps
+        self.lead, self.burst = lead_steps(run.scn), run.intra.burst()
+
+    def reference_load(self, run) -> float:
+        """L của action margin (gói/giây)."""
+        if self.f is not None:
+            _, p90 = self.f.predict(run, self.lead + 1)
+            p90 = np.asarray(p90, dtype=float)
+            if np.isfinite(p90).any():
+                return float(np.nanmax(p90))
+        recent = run.data.window(run.t - N_REF, run.t)
+        return float(np.nanmax(recent)) if np.isfinite(recent).any() else 0.0
+
+    def target(self, run, action: int) -> int:
+        a = int(action)
+        if self.cfg.action == "delta":
+            return int(run.sim.c_total + ACTIONS[a])
+        from nfvscale.sim import queueing as Q
+        p = run.scn.profile
+        load = max(0.0, MARGINS[a] * self.reference_load(run) * self.burst)
+        return int(Q.c_need(load, p.capacity, p.rho_sla))
 
 
 def step_reward(r, prev_total: int, c_max: int, step_s: int, w: RewardWeights) -> float:

@@ -126,7 +126,7 @@ class ForecastPolicy(Policy):
 
     def reset(self, run):
         self.lead = lead_steps(run.scn)
-        self.burst = burst_factor(run.intra)
+        self.burst = run.intra.burst()
 
     def act(self, run):
         p50, p90 = self.f.predict(run, self.lead + 1)
@@ -146,14 +146,3 @@ def quantile_weight(q: str) -> float:
     if not (q.lower().startswith("p") and 50 <= level <= 99):
         raise ValueError(f"Quantile phải dạng p50..p99, ví dụ p90, không phải '{q}'")
     return float(norm.ppf(level / 100) / norm.ppf(0.9))
-
-
-def burst_factor(intra) -> float:
-    """Trung vị của (phút cao nhất / trung bình bước) trong kho dao động, có tính hệ số khuếch đại."""
-    if not intra.enabled:
-        return 1.0
-    w = intra.windows
-    if intra.amplify != 1.0:
-        w = np.maximum(0.0, 1.0 + intra.amplify * (w - 1.0))
-        w = w / w.mean(axis=1, keepdims=True)
-    return float(np.median(w.max(axis=1)))

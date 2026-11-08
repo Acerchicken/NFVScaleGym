@@ -507,8 +507,25 @@ phạt vi phạm nặng hơn một chút; nếu V̄ = 0,5 % thì β giảm còn 
 trong các checkpoint có V̄ ≤ 1 % trên val.
 
 Tham số đổi được của lệnh `train`: `--timesteps` (mặc định 500.000), `--eval-every` (25.000), `--val-days` (3),
-`--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`. Tham số của từng thuật toán
-nằm trong `HYPER` ở `nfvscale\rl\train.py`.
+`--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`, `--action`. Tham số của từng
+thuật toán nằm trong `HYPER` ở `nfvscale\rl\train.py`.
+
+**Hai kiểu action** (`--action`, ghi vào `train_info.json`; evaluate tự đọc lại nên không cần khai báo lần nữa):
+
+| kiểu | agent chọn gì | khi nào dùng |
+|---|---|---|
+| `delta` (mặc định) | thêm −2, −1, 0, +1, +2 instance so với hiện có | bản đầu của bước 6 |
+| `margin` | hệ số an toàn m ∈ {0,8; 0,9; 1,0; 1,1; 1,25; 1,5; 2,0}; số instance đặt là c = trần(m × L × b ÷ (μ × ρ_SLA)) | khi số instance cần có thể đổi nhiều hơn 2 trong một bước (institution lớn) |
+
+Với `margin`: L là P90 dự báo lớn nhất từ bây giờ tới lúc instance mới kịp khởi động (`fcast:<model>`), hoặc tải
+lớn nhất 3 bước gần nhất (`base`); b là hệ số đỉnh trong bước lấy từ AGG23 (1,05 với dữ liệu thật). m = 1 với dự báo cho đúng
+số instance của luật `fcast:<model>`, nên agent chỉ phải học lúc nào nên cẩn thận hơn hay mạnh dạn hơn luật đó.
+Ví dụ L = 20.000 gói/s, b = 1, m = 1,25: c = trần(1,25 × 20.000 ÷ 2.746) = trần(9,1) = 10 instance.
+Đặt nhãn để phân biệt với bản delta, ví dụ:
+
+```powershell
+python -m nfvscale train --scenario A_fw_cesnet --spec ppo:fcast:tft_q@margin --action margin --seeds 0 1 2 3 4 --jobs 3
+```
 
 **Đạt khi** lệnh `train` in `KẾT LUẬN: ĐẠT`, tức ít nhất 4 trong 5 seed hội tụ, và reward trung bình trên val của
 các seed không kém threshold. "Hội tụ" nghĩa là reward episode lúc train tăng (20 % episode cuối cao hơn 20 % đầu)
