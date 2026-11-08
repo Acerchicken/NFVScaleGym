@@ -785,7 +785,7 @@ Model RL tôi train nằm trong máy ảo của tôi, không có trên máy anh.
 | `python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q timesfm --split test --every 6 --use-cache` | So TFT với TimesFM (foundation model của Google) trên test: dùng lại cache của TFT, TimesFM dự báo mỗi 6 bước một lần cho đỡ chậm. Lần đầu tải trọng số TimesFM từ Hugging Face. | màn hình, `results\forecast\A_fw_cesnet\bench_test.csv` | khoảng 30–60 phút |
 | `python -m nfvscale report --out reports\thesis` | Gom kết quả thành bảng và hình. | `reports\thesis\` | vài giây |
 
-Nếu anh đồng ý với đề xuất 10.1 và 10.2, nên đợi tôi sửa code xong rồi mới chạy TN2 và TN4 bản chính, để khỏi train hai lần.
+Cập nhật sau mục 12–14: `tn2_main.yaml` và `tn4_pareto.yaml` đã có thêm các cấu hình action hệ số an toàn (`@margin`). TN2 vì vậy lâu hơn khoảng 30 phút, TN4 lâu hơn khoảng 40 phút.
 
 ## Phụ lục: các số đo thời gian (máy 4 CPU của tôi)
 
@@ -799,3 +799,94 @@ Nếu anh đồng ý với đề xuất 10.1 và 10.2, nên đợi tôi sửa co
 | TN4 (12 lần train + evaluate 15 policy) | 69 phút |
 | TN2 rút gọn (40.425 episode) | 49 phút |
 | TN5 / TN6 / TN1 | 46 / 98 / 49 phút |
+
+## 12. Cập nhật: đã làm đề xuất 10.1 (action hệ số an toàn)
+
+Anh chọn làm 10.1 trước, rồi 10.2. Phần này ghi kết quả của 10.1.
+
+**Code** (commit `9dbc66a` trên `dev`):
+- Lệnh `train` có thêm `--action margin`.
+- Agent chọn m ∈ {0,8; 0,9; 1,0; 1,1; 1,25; 1,5; 2,0}. Số instance đặt là c = trần(m × L × b ÷ (μ × ρ_SLA)), với L là P90 dự báo lớn nhất tới lúc instance mới kịp khởi động; b = 1,05 với dữ liệu thật.
+- m = 1 cho đúng luật `fcast:tft_q`. Test kiểm tra điều này.
+- Cách dùng ở README, mục bước 6.
+
+**Lệnh đã chạy**:
+
+| lệnh | làm gì | thời gian |
+|---|---|---|
+| `train --spec ppo:fcast:tft_q@margin --action margin --seeds 0 1 2 3 4 --jobs 3` | train 5 seed với w_v = 10 | 17 phút |
+| `train --spec ppo:base@margin --action margin ...` | như trên, không có dự báo (L = tải lớn nhất 3 bước gần nhất) | 15 phút |
+| `train --spec ppo:fcast:tft_q@margin_wv<w> --action margin --w-v <w> --seeds 0 1 2` | w = 2, 5, 20 để vẽ đường Pareto | 9 phút mỗi mức |
+| `evaluate --policies ... --split test` | chạy các model trên test set | khoảng 20 phút |
+
+**Output, train** (val, 63 ngày):
+
+| cấu hình | seed hội tụ | V̄ | instance-hours | reward val |
+|---|---|---|---|---|
+| ppo:fcast:tft_q (action ±2, mục 8) | 4/5 | 1,0–1,6 % | 124–142 | −85,8 |
+| **ppo:fcast:tft_q@margin** | 4/5 | 1,4–2,0 % | 112–129 | **−83,5** (tốt nhất từ trước tới giờ) |
+| ppo:base@margin | 3/5 | 1,2–2,1 % | 117–145 | −92,5 |
+
+**Output, test set** (3 seed):
+
+| w_v | ppo:fcast:tft_q@margin | ppo:fcast:tft_q (action ±2) | fcast:tft_q ở mức vi phạm gần nhất |
+|---|---|---|---|
+| 2 | 3,09 % / 67,6 | 3,00 % / 72,5 | P90: 3,17 % / 66,5 |
+| 5 | 2,23 % / 78,3 | 1,93 % / 88,7 | P97: 2,32 % / 75,8 |
+| 10 | 1,93 % / 85,4 | 1,43 % / 104,9 | P99: 1,92 % / 82,9 |
+| 20 | 1,49 % / 104,1 | 1,20 % / 123,7 | (fcast không xuống được mức này) |
+
+![Pareto có action hệ số an toàn](img/bao-cao-chay/tn4_pareto_margin.png)
+
+Agent chọn hệ số nào (15 ngày val, w_v = 10): `ppo:fcast:tft_q@margin` dùng m = 1,5 ở 64 % số bước, 1,25 ở 25 %, 0,9 ở 7 %, 1,1 ở 4 %; `ppo:base@margin` gần như luôn chọn m = 2 (97 %).
+
+**Phân tích**:
+- **Đường PPO hạ xuống 4–7 %** so với action ±2 ở cùng mức vi phạm. Ví dụ quanh 3 % vi phạm: 67,6 so với 72,5 instance-hours. Giới hạn ±2 instance đúng là một nguyên nhân làm PPO đắt.
+- **Nhưng đường PPO mới trùng với đường fcast:tft_q** (chênh 1–3 %), chưa nằm dưới nó. Agent học được gần đúng luật "P90 × một hệ số cố định", và chỉ đổi hệ số theo tình huống một chút. Nói cách khác, với reward hiện tại, RL chưa tìm được gì tốt hơn luật cố định đã chọn đúng quantile.
+- **Có dự báo thì PPO tốt hơn hẳn** khi dùng action margin (reward val −83,5 so với −92,5; trên test cùng mức vi phạm khoảng 1,8–1,9 % thì rẻ hơn 14 %: 85,4 so với 99,1). Với action ±2, dự báo không giúp gì (mục 8). Đây là câu trả lời tốt hơn cho RQ1: **dự báo giúp RL khi agent có cách dùng nó**.
+- PPO vẫn là cách duy nhất xuống được dưới 1,9 % vi phạm (w_v = 20: 1,49 %), nơi fcast phải dùng quantile trên P99 mà cache không có.
+
+**Bước tiếp theo: 10.2 (reward theo tiền phạt SLA chung).** Hiện reward cho agent "giá" của một phút vi phạm khác nhau giữa các institution. Tôi kỳ vọng đây là chỗ RL có thể vượt luật cố định: một luật cố định dùng cùng quantile cho mọi institution, còn agent với reward đúng có thể để dư nhiều ở chỗ thiếu thì phạt nặng, ít ở chỗ thừa thì tốn. Nếu 10.2 cũng không đẩy được đường PPO xuống dưới fcast, đó là một kết luận đáng viết: với bài toán này, một forecaster tốt cộng một luật đơn giản đã gần tối ưu, và RL chỉ có lợi khi cần SLA rất chặt hoặc khi mô hình sai (TN6).
+
+## 13. Cập nhật: đã thử đề xuất 10.2 (reward chi phí chung)
+
+**Code** (cùng commit với mục này):
+- Lệnh `train` có thêm `--c-ref`. Phần chi phí của reward chia cho hằng số chung c_ref thay vì c_max của từng institution.
+- Mặc định vẫn là c_max, nên kết quả cũ không đổi.
+- Với c_ref = 10, tránh 1 phút vi phạm đáng 1,7 instance-hours ở mọi institution (mục 10.2).
+
+**Lệnh đã chạy**:
+- `train --spec ppo:fcast:tft_q@margin_cref_wv<w> --action margin --c-ref 10 --w-v <w> --seeds 0 1 2 --jobs 3`, với w = 2, 5, 10, 20 (mỗi mức 8 phút);
+- rồi `evaluate` trên test (3 seed).
+
+**Output** (test set, 3 seed, V̄ / instance-hours mỗi ngày):
+
+| w_v | reward chia c_max (mục 12) | reward chia c_ref = 10 | fcast:tft_q gần nhất |
+|---|---|---|---|
+| 2 | 3,09 % / 67,6 | 3,54 % / 65,5 | P90: 3,17 % / 66,5 |
+| 5 | 2,23 % / 78,3 | 2,44 % / 76,0 | P97: 2,32 % / 75,8 |
+| 10 | 1,93 % / 85,4 | 2,01 % / 84,0 | P99: 1,92 % / 82,9 |
+| 20 | 1,49 % / 104,1 | 1,79 % / 89,5 | |
+
+Hội tụ: **0/3 seed ở cả 4 mức**. Reward train vẫn dao động hơn 5 % ở cuối; checkpoint tốt nhất thường rơi vào khoảng 25.000–250.000 bước.
+
+![Pareto có reward chi phí chung](img/bao-cao-chay/tn4_pareto_cref.png)
+
+**Phân tích**:
+- **Reward chi phí chung không đẩy được đường PPO xuống**. Các điểm mới nằm trên cùng một đường với hai biến thể kia, và vẫn không dưới đường fcast:tft_q.
+- **Train kém ổn định hơn**. Với c_ref chung, reward của một ngày ở institution lớn lớn hơn nhiều so với ở institution nhỏ (chi phí tỉ lệ với số instance), nên reward giữa các episode dao động mạnh và tiêu chí "đi ngang" không đạt. Chia cho c_max hóa ra có một tác dụng phụ có ích: mọi institution đóng góp reward cùng cỡ, nên gradient cân bằng hơn. Đây là rủi ro tôi đã ghi ở 10.2.
+- **Đề xuất: giữ reward chia c_max** (mặc định) cho cấu hình chính. Ghi trong luận văn rằng đã thử c_ref chung và không thấy khác.
+
+## 14. Kết luận sau 10.1 và 10.2, và việc nên làm tiếp
+
+1. **Cấu hình RL chính nên là `ppo:fcast:tft_q@margin`** (action hệ số an toàn, reward mặc định). So với action ±2, nó rẻ hơn 4–7 % ở cùng mức vi phạm, reward val tốt nhất, và dự báo thực sự giúp nó. Tôi đã thêm cấu hình này vào `tn2_main.yaml` (cả `ppo:base@margin` để so có và không có dự báo), và thêm các mức w_v của nó vào `tn4_pareto.yaml`. Hình Pareto của lệnh `report` vẽ mỗi biến thể (`@margin`, `@margin_cref`) thành một đường riêng.
+2. **Kết luận đáng viết trong luận văn**:
+   - Trên CESNET, dự báo TFT cộng một luật quantile đơn giản đã nằm sát đường Pareto tốt nhất mà PPO tìm được.
+   - RL không thắng luật đó ở cùng mức chi phí.
+   - RL có ba lợi thế:
+     - xuống được vùng vi phạm rất thấp (dưới 1,9 %);
+     - bền khi μ thật sai so với khai báo (TN6: 2,6 % so với 7,6 % của fcast);
+     - không phải chọn tay quantile cho từng mức đánh đổi.
+   - Đây là một kết quả trung thực và có giá trị. Nhiều bài báo chỉ so RL với hpa hay threshold nên thấy RL thắng lớn; luận văn này so thêm với một baseline mạnh.
+3. **Nếu muốn RL vượt luật cố định**, hướng có cơ sở nhất là cho agent **thông tin mà luật không dùng**: sai số dự báo của vài bước gần nhất (dự báo đang lệch cao hay thấp), độ rộng P10–P90, số phút vi phạm gần đây của chính institution. Khi đó agent có lý do để đổi hệ số an toàn theo tình huống. Hiện agent chọn m = 1,5 hoặc 1,25 gần như cố định, vì quan sát không cho nó biết lúc nào dự báo đáng tin. Đây là việc cỡ nửa ngày: thêm khối quan sát, train lại 5 seed, chạy lại TN4.
+4. `ppo_lag` (10.3) vẫn đáng chạy với action margin, để có một con số so sánh ở V̄ = 1 %.

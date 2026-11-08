@@ -83,10 +83,15 @@ def variant_runs(d: Path) -> list[tuple[str, Path]]:
 
 def family(policy: str) -> str:
     """Họ policy để nối các mức tham số trên hình Pareto: hpa:0.7 -> hpa, fcast:tft_q:p70 -> fcast:tft_q,
-    ppo:fcast:tft_q@wv20 -> ppo:fcast:tft_q."""
+    ppo:fcast:tft_q@wv20 -> ppo:fcast:tft_q, ppo:fcast:tft_q@margin_wv5 -> ppo:fcast:tft_q@margin
+    (nhãn wv<số> ở cuối là mức w_v; phần nhãn còn lại là một biến thể riêng, vẽ thành đường riêng)."""
+    import re
+
     from nfvscale.rl.spec import is_rl
     if is_rl(policy):
-        return policy.split("@")[0]
+        base, _, tag = policy.partition("@")
+        variant = re.sub(r"(^|_)wv[\d.]+$", "", tag)
+        return f"{base}@{variant}" if variant else base
     if policy.startswith("fcast:"):
         return ":".join(policy.split(":")[:2])
     return policy.split(":")[0]

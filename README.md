@@ -501,13 +501,18 @@ V là tỉ lệ phút vi phạm SLA trong bước, c là số instance bị tín
 Ví dụ V = 0,2 (2 trong 10 phút vi phạm), c = 10, c_max = 40, thêm 1 instance:
 r = −(10 × 0,2 + 10 ÷ 40 + 0,05 × 1) = −(2 + 0,25 + 0,05) = −2,30.
 
+Chia chi phí cho c_max làm "giá" của một phút vi phạm khác nhau giữa các institution. Tránh 1 phút vi phạm
+(10 × 0,1 = 1) đáng 25 bước-instance (4,2 instance-hours) ở institution có c_max = 25, nhưng chỉ 0,5 instance-hours
+ở institution có c_max = 3. `--c-ref 10` thay c_max bằng hằng số 10 chung cho mọi institution, nên giá đó là
+1,7 instance-hours ở mọi nơi, khớp với cách bảng kết quả cộng instance-hours của mọi institution.
+
 `ppo_lag` thay w_v cố định bằng β tự chỉnh sau mỗi rollout (mỗi 2.304 bước): β mới = max(0, β + η × (V̄ − V_max)),
 η = 50, V_max = 1 %. Ví dụ β = 10, rollout vừa rồi vi phạm V̄ = 3 %: β mới = 10 + 50 × (0,03 − 0,01) = 11, tức
 phạt vi phạm nặng hơn một chút; nếu V̄ = 0,5 % thì β giảm còn 9,75. Checkpoint của `ppo_lag` được chọn là cái rẻ nhất
 trong các checkpoint có V̄ ≤ 1 % trên val.
 
 Tham số đổi được của lệnh `train`: `--timesteps` (mặc định 500.000), `--eval-every` (25.000), `--val-days` (3),
-`--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`, `--action`. Tham số của từng
+`--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`, `--c-ref`, `--action`. Tham số của từng
 thuật toán nằm trong `HYPER` ở `nfvscale\rl\train.py`.
 
 **Hai kiểu action** (`--action`, ghi vào `train_info.json`; evaluate tự đọc lại nên không cần khai báo lần nữa):

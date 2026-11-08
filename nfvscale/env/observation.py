@@ -14,11 +14,16 @@ Action (ObsConfig.action):
           m = 1 với dự báo là đúng luật fcast:<model>, nên agent chỉ phải học khi nào cẩn thận hơn hay mạnh dạn hơn.
           Ví dụ L = 20.000 pps, b = 1, m = 1,25, mu x rho_SLA = 2.746: c = trần(9,1) = 10 instance.
           Khác delta, một bước đổi được bao nhiêu instance cũng được (institution lớn có lúc cần đổi 10 instance).
-Reward (CT13): r = -[w_v x V + w_c x c / c_max + w_s x |a|]
-  V     tỉ lệ phút vi phạm SLA trong bước (0..1)
-  c     số instance bị tính tiền trong bước (kể cả đang khởi động, đang rút)
-  |a|   số instance thực sự thêm hoặc bớt (sau khi cắt về [c_min, c_max])
+Reward (CT13): r = -[w_v x V + w_c x c / c_norm + w_s x |a|]
+  V       tỉ lệ phút vi phạm SLA trong bước (0..1)
+  c       số instance bị tính tiền trong bước (kể cả đang khởi động, đang rút)
+  c_norm  c_max của institution (mặc định, bản đầu của CT13), hoặc một hằng số c_ref chung cho mọi institution
+  |a|     số instance thực sự thêm hoặc bớt (sau khi cắt về [c_min, c_max])
   Ví dụ V = 0,2; c = 10; c_max = 40; a = +1, weight 10; 1; 0,05: r = -(2 + 0,25 + 0,05) = -2,30.
+  Với c_norm = c_max, "giá" một phút vi phạm khác nhau giữa các institution: tránh 1 phút vi phạm (w_v x 0,1 = 1)
+  đáng c_max bước-instance, tức 25 bước-instance (4,2 instance-hours) khi c_max = 25 nhưng chỉ 0,5 instance-hours khi
+  c_max = 3. c_ref chung (ví dụ 10) làm giá đó như nhau ở mọi nơi (1,7 instance-hours), đúng với cách bảng kết quả
+  cộng instance-hours của mọi institution.
 """
 from __future__ import annotations
 
@@ -64,6 +69,10 @@ class RewardWeights:
     w_v: float = 10.0
     w_c: float = 1.0
     w_s: float = 0.05
+    c_ref: float | None = None    # None: chia chi phí cho c_max của từng institution; số: chia cho hằng số chung
+
+    def cost_norm(self, c_max: int) -> float:
+        return float(self.c_ref) if self.c_ref else float(c_max)
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -125,7 +134,7 @@ class ActionMap:
 def step_reward(r, prev_total: int, c_max: int, step_s: int, w: RewardWeights) -> float:
     """Reward của một bước (CT13). r là StepResult, prev_total là tổng số instance trước lệnh."""
     billed = r.inst_hours * 3600.0 / step_s
-    return -(w.w_v * r.V + w.w_c * billed / c_max + w.w_s * abs(r.target - prev_total))
+    return -(w.w_v * r.V + w.w_c * billed / w.cost_norm(c_max) + w.w_s * abs(r.target - prev_total))
 
 
 def episode_reward(run, w: RewardWeights) -> float:

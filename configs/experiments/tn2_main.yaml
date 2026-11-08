@@ -17,6 +17,9 @@ steps:
   - {id: dqn_tft, kind: train, spec: "dqn:fcast:tft_q", seeds: 5}
   - {id: a2c_tft, kind: train, spec: "a2c:fcast:tft_q", seeds: 5}
   - {id: ppo_lag_tft, kind: train, spec: "ppo_lag:fcast:tft_q", seeds: 5}
+  # action "hệ số an toàn" (env/observation.py): agent chọn m, đặt c = trần(m x P90 x b / (mu x rho_SLA))
+  - {id: ppo_tft_margin, kind: train, spec: "ppo:fcast:tft_q@margin", action: margin, seeds: 5}
+  - {id: ppo_base_margin, kind: train, spec: "ppo:base@margin", action: margin, seeds: 5}
   - id: test
     kind: evaluate
     split: test
@@ -24,4 +27,5 @@ steps:
     ref: hpa
     policies: [static, threshold, hpa, oracle, "fcast:tft_q", "fcast:lstm_q",
                "ppo:base", "ppo:fcast:tft_q", "ppo:fcast:lstm_q", "ppo:fcast:perfect",
-               "dqn:fcast:tft_q", "a2c:fcast:tft_q", "ppo_lag:fcast:tft_q"]
+               "dqn:fcast:tft_q", "a2c:fcast:tft_q", "ppo_lag:fcast:tft_q",
+               "ppo:fcast:tft_q@margin", "ppo:base@margin"]

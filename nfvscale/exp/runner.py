@@ -6,7 +6,7 @@ kind (loại việc) và tham số của loại đó:
   forecast_bench     models, split, series, every           dự báo, lưu cache, chấm điểm (bench_<split>.csv)
   forecast_explain   models, windows                        weight chọn biến và attention của TFT
   train              spec, seeds, w_v, w_c, timesteps,       train policy RL (bỏ qua seed đã train, trừ khi --force)
-                     action (delta | margin)
+                     action (delta | margin), c_ref
   evaluate           policies, split, series, seeds,        chạy policy rồi compare; sweep/variants để ghi đè
                      max_days, sweep | variants              tham số (startup_s, sla_ms, amplify, mu_scale)
 Ví dụ sweep: {startup_s: [0, 60, 300]} chạy 3 lần, mỗi lần một giá trị. variants: [{mu_scale: 0.8}, {amplify: 2}].
@@ -121,7 +121,7 @@ def step_train(st: dict, ctx: Context) -> dict:
     seeds = list(range(min(st.get("seeds", 5), QUICK["seeds"]) if ctx.quick else st.get("seeds", 5)))
     todo = seeds if ctx.force else [s for s in seeds if s not in spec.trained_seeds(ctx.scn.name)]
     if todo:
-        w = RewardWeights(**{k: float(st[k]) for k in ("w_v", "w_c", "w_s") if k in st})
+        w = RewardWeights(**{k: float(st[k]) for k in ("w_v", "w_c", "w_s", "c_ref") if k in st})
         cfg = TrainConfig.make(ctx.quick, timesteps=None if ctx.quick else st.get("timesteps"), weights=w,
                                action=st.get("action"))
         rep = train(ctx.scn, spec, todo, cfg, jobs=ctx.jobs, log=ctx.log)

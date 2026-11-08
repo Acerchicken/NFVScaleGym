@@ -86,6 +86,17 @@ def test_margin_action(fake_scn):
     assert d.target(run, 4) == run.sim.c_total + 2 and d.target(run, 0) == run.sim.c_total - 2
 
 
+def test_reward_common_cost_norm():
+    """c_ref chung: chi phí một instance như nhau ở mọi institution; không đặt thì chia cho c_max như cũ."""
+    from types import SimpleNamespace
+    from nfvscale.env.observation import step_reward
+    r = SimpleNamespace(V=0.1, inst_hours=10 * 600 / 3600, target=10)
+    old = RewardWeights()
+    assert step_reward(r, 10, 40, 600, old) == pytest.approx(-(1 + 10 / 40))
+    new = RewardWeights(c_ref=10)
+    assert step_reward(r, 10, 40, 600, new) == step_reward(r, 10, 3, 600, new) == pytest.approx(-(1 + 1))
+
+
 def test_train_margin_then_evaluate(fake_scn, rl_dirs):
     """Model train với action margin ghi action vào train_info, và RLPolicy dùng lại đúng kiểu action đó."""
     from nfvscale.rl.train import TrainConfig, train

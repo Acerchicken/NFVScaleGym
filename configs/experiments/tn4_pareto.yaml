@@ -1,5 +1,7 @@
 # TN4: đường Pareto chi phí - vi phạm. Mỗi phương pháp chạy 4-6 mức tham số:
-#   hpa: rho* 0,5-0,9 | fcast: quantile P50, P70, P90, P95 | PPO: weight của V trong reward w_v 2, 5, 10, 20, 50
+#   hpa: rho* 0,3-0,9 | fcast: quantile P50-P99 | PPO (action ±2 và action hệ số an toàn): w_v 2, 5, 10, 20, 50
+#   ppo:fcast:tft_q và ppo:fcast:tft_q@margin (w_v = 10) train ở TN2. hpa 0,3-0,4 và fcast P97, P99 để các đường
+#   xuống tới vùng vi phạm thấp của PPO.
 name: tn4_pareto
 title: "TN4: đánh đổi chi phí - vi phạm (Pareto)"
 scenario: A_fw_cesnet
@@ -9,11 +11,17 @@ steps:
   - {id: ppo_wv5, kind: train, spec: "ppo:fcast:tft_q@wv5", w_v: 5, seeds: 3}
   - {id: ppo_wv20, kind: train, spec: "ppo:fcast:tft_q@wv20", w_v: 20, seeds: 3}
   - {id: ppo_wv50, kind: train, spec: "ppo:fcast:tft_q@wv50", w_v: 50, seeds: 3}
+  - {id: margin_wv2, kind: train, spec: "ppo:fcast:tft_q@margin_wv2", action: margin, w_v: 2, seeds: 3}
+  - {id: margin_wv5, kind: train, spec: "ppo:fcast:tft_q@margin_wv5", action: margin, w_v: 5, seeds: 3}
+  - {id: margin_wv20, kind: train, spec: "ppo:fcast:tft_q@margin_wv20", action: margin, w_v: 20, seeds: 3}
   - id: levels
     kind: evaluate
     split: test
     seeds: 3
-    policies: ["hpa:0.5", "hpa:0.6", "hpa:0.7", "hpa:0.8", "hpa:0.9",
-               "fcast:tft_q:p50", "fcast:tft_q:p70", "fcast:tft_q:p90", "fcast:tft_q:p95",
+    policies: ["hpa:0.3", "hpa:0.4", "hpa:0.5", "hpa:0.6", "hpa:0.7", "hpa:0.8", "hpa:0.9",
+               "fcast:tft_q:p50", "fcast:tft_q:p70", "fcast:tft_q:p90", "fcast:tft_q:p95", "fcast:tft_q:p97",
+               "fcast:tft_q:p99",
+               "ppo:fcast:tft_q@margin_wv2", "ppo:fcast:tft_q@margin_wv5", "ppo:fcast:tft_q@margin",
+               "ppo:fcast:tft_q@margin_wv20",
                "ppo:fcast:tft_q@wv2", "ppo:fcast:tft_q@wv5", "ppo:fcast:tft_q", "ppo:fcast:tft_q@wv20",
                "ppo:fcast:tft_q@wv50", oracle]

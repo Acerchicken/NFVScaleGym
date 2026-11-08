@@ -29,6 +29,7 @@ def test_variants_and_family():
     assert v == [("base", {}), ("mu_scale=0.8,amplify=2", {"mu_scale": 0.8, "amplify": 2})]
     assert family("hpa:0.7") == "hpa" and family("fcast:tft_q:p70") == "fcast:tft_q"
     assert family("ppo:fcast:tft_q@wv20") == "ppo:fcast:tft_q" and family("oracle") == "oracle"
+    assert family("ppo:fcast:tft_q@margin_wv5") == family("ppo:fcast:tft_q@margin") == "ppo:fcast:tft_q@margin"
 
 
 def test_shipped_configs_parse():
