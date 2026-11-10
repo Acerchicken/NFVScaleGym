@@ -1,0 +1,1410 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Kế hoạch NFVScaleGym</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Literata:ital,opsz,wght@0,7..72,500;0,7..72,650;1,7..72,500&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~70ch) inside a 1100px frame; tables, code and diagrams scroll inside their own boxes.
+   Palette: same telecom-ops paper as the survey page (cool off-white, navy ink, signal teal); amber/green/red only for status. */
+:root{
+  --paper:#F4F7F8; --panel:#FFFFFF; --ink:#14222B; --muted:#55656E; --rule:#D2DCE1; --rule-strong:#9FB1BA;
+  --accent:#0B6A74; --accent-soft:#DFEEF0;
+  --warn:#8C5400; --warn-soft:#F8EDD8;
+  --good:#1C7044; --good-soft:#E1F1E7;
+  --bad:#9B3333; --bad-soft:#F6E3E3;
+  --code-bg:#EAF0F2;
+  --font-display:"Literata", Georgia, "Times New Roman", serif;
+  --font-body:"Be Vietnam Pro", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace;
+  --s-1:.8125rem; --s0:1rem; --s1:1.1875rem; --s2:1.5rem; --s3:2.25rem;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0D1418; --panel:#121C21; --ink:#E0E8EC; --muted:#93A3AC; --rule:#26343C; --rule-strong:#45575F;
+    --accent:#5DC1CA; --accent-soft:#0F2F37;
+    --warn:#E2A54A; --warn-soft:#2C2210;
+    --good:#5CC38B; --good-soft:#0F291C;
+    --bad:#E27B7B; --bad-soft:#2D1515;
+    --code-bg:#0A1115;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0D1418; --panel:#121C21; --ink:#E0E8EC; --muted:#93A3AC; --rule:#26343C; --rule-strong:#45575F;
+  --accent:#5DC1CA; --accent-soft:#0F2F37;
+  --warn:#E2A54A; --warn-soft:#2C2210;
+  --good:#5CC38B; --good-soft:#0F291C;
+  --bad:#E27B7B; --bad-soft:#2D1515;
+  --code-bg:#0A1115;
+  color-scheme:dark;
+}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:var(--s0);line-height:1.65}
+.wrap{max-width:1100px;margin:0 auto;padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:40px 72px}
+.prose{max-width:70ch}
+a{color:var(--accent);text-underline-offset:2px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+h1,h2,h3{font-family:var(--font-display);font-weight:650;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:var(--s3);letter-spacing:-.01em}
+h2{font-size:var(--s2)}
+h3{font-size:var(--s1)}
+h4{font-size:var(--s0);font-weight:700;margin:0}
+p{margin:0}
+ul,ol{margin:0}
+.eyebrow{font-family:var(--font-mono);font-size:var(--s-1);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.lead{font-size:var(--s1);max-width:62ch}
+.muted{color:var(--muted)}
+.small{font-size:.9rem}
+code{font-family:var(--font-mono);font-size:.86em;background:var(--accent-soft);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+var{font-family:var(--font-display);font-style:italic;font-weight:500}
+.tnum{font-variant-numeric:tabular-nums}
+
+header.top{display:flex;flex-direction:column;gap:14px;padding-bottom:28px;border-bottom:1px solid var(--rule)}
+nav.toc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:var(--s-1);padding-top:6px}
+nav.toc a{text-decoration:none;color:var(--muted)}
+nav.toc a:hover{color:var(--accent)}
+nav.toc .n{font-family:var(--font-mono);color:var(--accent);margin-right:4px}
+
+.scope{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border:1px solid var(--rule);border-radius:8px;background:var(--panel);overflow:hidden}
+.scope > div{padding:14px 16px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.scope > div + div{border-left:1px solid var(--rule)}
+.scope .k{font-family:var(--font-mono);font-size:var(--s-1);letter-spacing:.05em;text-transform:uppercase}
+.scope .drop .k{color:var(--bad)} .scope .keep .k{color:var(--good)} .scope .disk .k{color:var(--accent)}
+@media (max-width:760px){.scope{grid-template-columns:minmax(0,1fr)}.scope > div + div{border-left:0;border-top:1px solid var(--rule)}}
+
+section{display:flex;flex-direction:column;gap:16px;padding-top:48px}
+section > .head{display:flex;flex-direction:column;gap:6px}
+.sec-n{font-family:var(--font-mono);font-size:var(--s-1);color:var(--accent);letter-spacing:.04em}
+.sub{display:flex;flex-direction:column;gap:12px;padding-top:8px}
+
+ul.plain{padding-left:1.15em;display:flex;flex-direction:column;gap:8px}
+ul.plain li::marker{color:var(--accent)}
+ol.steps{padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
+ol.steps li::marker{font-family:var(--font-mono);color:var(--accent)}
+
+.findings{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+.finding{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,1fr);gap:20px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.finding h3{font-size:var(--s0);font-family:var(--font-body);font-weight:700;line-height:1.4}
+@media (max-width:720px){.finding{grid-template-columns:minmax(0,1fr);gap:6px}}
+
+.tablebox{overflow-x:auto;border:1px solid var(--rule);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+thead th{font-family:var(--font-mono);font-weight:500;font-size:var(--s-1);letter-spacing:.03em;color:var(--muted);text-transform:uppercase;background:var(--paper)}
+tbody tr:last-child td{border-bottom:0}
+td.name{font-weight:600;min-width:10rem}
+td.name .sub2{display:block;font-weight:400;color:var(--muted);font-size:.85em}
+td.wide{min-width:16rem}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.pill{display:inline-block;font-size:var(--s-1);padding:2px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--good-soft);color:var(--good)}
+.pill.mid{background:var(--warn-soft);color:var(--warn)}
+.pill.no{background:var(--bad-soft);color:var(--bad)}
+.pill.info{background:var(--accent-soft);color:var(--accent)}
+
+.note{background:var(--accent-soft);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.note .t{font-family:var(--font-mono);font-size:var(--s-1);letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.note.warn{background:var(--warn-soft)}
+.note.warn .t{color:var(--warn)}
+
+.flow{display:flex;flex-wrap:wrap;align-items:stretch;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px}
+.flow .step{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 12px}
+.flow .step + .step{border-left:1px dashed var(--rule)}
+.flow .k{font-family:var(--font-mono);font-size:var(--s-1);color:var(--accent);letter-spacing:.04em;text-transform:uppercase}
+.flow .v{font-weight:600;line-height:1.35}
+.flow .w{font-size:.9em;color:var(--muted);line-height:1.5}
+.flow .pill{margin-top:auto;width:fit-content}
+@media (max-width:760px){.flow .step + .step{border-left:0;border-top:1px dashed var(--rule)}}
+
+.scen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:940px){.scen{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card.main{border-color:var(--accent)}
+.card .tag{font-family:var(--font-mono);font-size:var(--s-1);letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.card dl{margin:0;display:grid;grid-template-columns:minmax(0,6.6rem) minmax(0,1fr);gap:6px 12px;font-size:.92em}
+.card dt{color:var(--muted)}
+.card dd{margin:0}
+
+/* formula cards */
+.fx{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.fx .fx-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.fx .fx-id{font-family:var(--font-mono);font-size:var(--s-1);color:var(--accent)}
+.fx .eq{font-family:var(--font-display);font-size:1.3rem;line-height:1.5;padding:10px 14px;background:var(--paper);border-radius:6px;overflow-x:auto;white-space:nowrap}
+.fx .eq + .eq{margin-top:-4px}
+.fx dl.sym{margin:0;display:grid;grid-template-columns:minmax(0,7.5rem) minmax(0,1fr);gap:6px 14px;font-size:.94em}
+.fx dl.sym dt{font-family:var(--font-display);font-style:italic;font-weight:500;white-space:nowrap}
+.fx dl.sym dd{margin:0}
+.fx .ex{border-left:3px solid var(--accent);padding:4px 0 4px 14px;display:flex;flex-direction:column;gap:6px;font-size:.95em}
+.fx .ex b.lab{font-family:var(--font-mono);font-weight:500;font-size:var(--s-1);letter-spacing:.05em;text-transform:uppercase;color:var(--accent)}
+.fxgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:900px){.fxgrid{grid-template-columns:minmax(0,1fr)}}
+
+/* code */
+.cmd{position:relative;background:var(--code-bg);border:1px solid var(--rule);border-radius:8px;min-width:0}
+.cmd pre{margin:0;padding:14px 16px;padding-right:76px;overflow-x:auto;font-family:var(--font-mono);font-size:.84rem;line-height:1.6}
+.cmd pre code{background:none;padding:0;font-size:inherit;overflow-wrap:normal}
+.cmd .cap{display:block;font-family:var(--font-mono);font-size:var(--s-1);color:var(--muted);padding:8px 16px 0}
+.cmd button.copy{position:absolute;top:8px;right:8px;font-family:var(--font-mono);font-size:var(--s-1);background:var(--panel);color:var(--ink);border:1px solid var(--rule-strong);border-radius:6px;padding:3px 10px;cursor:pointer}
+.cmd button.copy:hover{border-color:var(--accent);color:var(--accent)}
+.c-cm{color:var(--muted)}
+
+/* diagram */
+figure{margin:0;display:flex;flex-direction:column;gap:10px}
+.dgbox{overflow-x:auto;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:12px}
+.dgbox svg{display:block;width:100%;min-width:720px;height:auto;color:var(--ink)}
+.dgbox.small svg{min-width:320px;max-width:520px;margin:0 auto}
+figcaption{font-size:.9rem;color:var(--muted);max-width:75ch}
+svg .box{fill:var(--panel);stroke:var(--rule-strong);stroke-width:1.2}
+svg .box.core{stroke:var(--accent);stroke-width:2}
+svg .box.later{stroke-dasharray:5 4}
+svg .ln{stroke:currentColor;stroke-width:1.3;fill:none}
+svg .ln.acc{stroke:var(--accent)}
+svg .t{fill:currentColor;font-family:var(--font-body);font-size:13px}
+svg .t.b{font-weight:700}
+svg .t.m{fill:var(--muted);font-size:11.5px}
+svg .t.a{fill:var(--accent);font-weight:700}
+svg .t.lbl{fill:var(--muted);font-size:11.5px;font-family:var(--font-mono)}
+svg .dot{fill:var(--panel);stroke:currentColor;stroke-width:1.5}
+svg .dot.acc{stroke:var(--accent);fill:var(--accent)}
+svg .ah{fill:currentColor}
+svg .ah.acc{fill:var(--accent)}
+
+/* phases */
+.phases{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+.phase{display:grid;grid-template-columns:minmax(0,4.5rem) minmax(0,1fr);gap:18px;padding:22px 0;border-bottom:1px solid var(--rule)}
+.phase .pn{font-family:var(--font-display);font-size:2rem;color:var(--accent);line-height:1}
+.phase .pn small{display:block;font-family:var(--font-mono);font-size:var(--s-1);color:var(--muted);margin-top:8px;line-height:1.3}
+.phase .body{display:flex;flex-direction:column;gap:12px;min-width:0}
+.phase .meta{display:flex;flex-wrap:wrap;gap:8px}
+.phase .roles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:820px){.phase .roles{grid-template-columns:minmax(0,1fr)}}
+.phase .roles > div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.phase .roles h4{font-family:var(--font-mono);font-weight:500;font-size:var(--s-1);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.explain h4{font-family:var(--font-mono);font-weight:500;font-size:var(--s-1);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.explain .tw{overflow-x:auto}
+.cmdx{width:100%;border-collapse:collapse;font-size:.9rem}
+.cmdx th,.cmdx td{text-align:left;vertical-align:top;padding:6px 8px;border-bottom:1px solid var(--rule)}
+.cmdx td:first-child{width:30%;word-break:break-word}
+.cmdx td:first-child code{white-space:normal}
+@media (max-width:640px){.cmdx td:first-child{width:auto}}
+.pass{background:var(--good-soft);border-radius:6px;padding:10px 14px;font-size:.95em}
+.pass b{color:var(--good)}
+
+/* calculator */
+.calc{background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+@media (max-width:820px){.calc{grid-template-columns:minmax(0,1fr)}}
+.calc .ins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9rem);gap:10px 12px;align-items:center}
+.calc label{font-size:.92em}
+.calc input{font:inherit;font-family:var(--font-mono);font-size:.95rem;width:100%;padding:6px 8px;border:1px solid var(--rule-strong);border-radius:6px;background:var(--paper);color:var(--ink);box-sizing:border-box}
+.calc .outs{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-content:start;font-size:.95em}
+.calc .outs dt{color:var(--muted)}
+.calc .outs dd{margin:0;font-family:var(--font-mono);text-align:right}
+.calc .outwrap{display:flex;flex-direction:column;gap:12px;min-width:0}
+.calc .verdict{border-radius:6px;padding:8px 12px;font-weight:600}
+.calc .verdict.ok{background:var(--good-soft);color:var(--good)}
+.calc .verdict.no{background:var(--bad-soft);color:var(--bad)}
+
+/* decisions */
+.decs{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+.dec{display:grid;grid-template-columns:minmax(0,16rem) minmax(0,1fr);gap:20px;padding:16px 0;border-bottom:1px solid var(--rule)}
+.dec h3{font-size:var(--s0);font-family:var(--font-body);font-weight:700;line-height:1.4}
+.dec .rec{color:var(--good);font-weight:600}
+@media (max-width:720px){.dec{grid-template-columns:minmax(0,1fr);gap:6px}}
+
+.gloss{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+@media (max-width:820px){.gloss{grid-template-columns:minmax(0,1fr)}}
+.gloss div{padding:12px 0;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:3px;min-width:0}
+.gloss dt{font-weight:700}
+.gloss dd{margin:0;font-size:.95em}
+.gloss .exm{color:var(--muted);font-size:.92em}
+
+.sources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 32px;font-size:.9rem}
+@media (max-width:820px){.sources{grid-template-columns:minmax(0,1fr)}}
+.sources > div{display:flex;flex-direction:column;gap:8px;min-width:0}
+.sources h3{font-size:var(--s-1);font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:500}
+.sources ul{padding-left:1.1em;display:flex;flex-direction:column;gap:7px}
+.sources a{overflow-wrap:anywhere}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--rule);display:flex;flex-direction:column;gap:8px;font-size:.9rem;color:var(--muted)}
+</style>
+
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">Kế hoạch · 29/10/2026 · cập nhật 30/10: TFT làm forecaster chính · thay cho bản ScaleGym trên dữ liệu Huawei</div>
+  <h1>Kế hoạch NFVScaleGym</h1>
+  <p class="lead">Xây lại từ đầu môi trường mô phỏng (gym) để so sánh các thuật toán tự co giãn VNF, trong đó TFT (Temporal Fusion Transformer) dự báo và PPO quyết định; LSTM giữ lại làm mốc so sánh. Tải lấy từ lưu lượng mạng thật, năng lực VNF lấy từ số đo thật, phần chưa ai đo được thì quét nhiều mức.</p>
+  <div class="scope" role="list" aria-label="Phạm vi thay đổi">
+    <div class="drop" role="listitem"><span class="k">Bỏ đi</span><span>Toàn bộ code VNF Gym, dữ liệu SNDZoo, bản kế hoạch dựa trên Huawei FaaS. Repo mới không chép hay import dòng nào từ đó.</span></div>
+    <div class="keep" role="listitem"><span class="k">Giữ lại</span><span>Ý tưởng lớp dữ liệu cắm-rút của bản ScaleGym, và các bài học rút ra từ gym cũ (mục 11). Chỉ giữ ý tưởng, không giữ code.</span></div>
+    <div class="disk" role="listitem"><span class="k">Trên máy anh</span><span>Anh đã tự xoá <code>D:\Git_repo\VNF Gym</code> (29/10). Repo mới <code>D:\Git_repo\NFVScaleGym</code> đã có bước 0 và 1.</span></div>
+  </div>
+  <nav class="toc" aria-label="Mục lục">
+    <a href="#tom-tat"><span class="n">1</span>Tóm tắt</a>
+    <a href="#cau-hoi"><span class="n">2</span>Câu hỏi nghiên cứu</a>
+    <a href="#du-lieu"><span class="n">3</span>Dữ liệu và scenario</a>
+    <a href="#kien-truc"><span class="n">4</span>Kiến trúc</a>
+    <a href="#mo-hinh"><span class="n">5</span>Công thức simulator</a>
+    <a href="#moi-truong"><span class="n">6</span>Môi trường Gym</a>
+    <a href="#thuat-toan"><span class="n">7</span>Thuật toán</a>
+    <a href="#danh-gia"><span class="n">8</span>Đánh giá</a>
+    <a href="#lo-trinh"><span class="n">9</span>Lộ trình và lệnh chạy</a>
+    <a href="#doc-ket-qua"><span class="n">10</span>Đọc kết quả</a>
+    <a href="#bai-hoc"><span class="n">11</span>Bài học từ gym cũ</a>
+    <a href="#rui-ro"><span class="n">12</span>Rủi ro</a>
+    <a href="#quyet-dinh"><span class="n">13</span>Anh cần chốt</a>
+    <a href="#thuat-ngu"><span class="n">14</span>Thuật ngữ</a>
+    <a href="#nguon"><span class="n">15</span>Nguồn</a>
+    <a href="#viet-tat"><span class="n">16</span>Từ viết tắt</a>
+  </nav>
+</header>
+
+<!-- 1 -->
+<section id="tom-tat">
+  <div class="head"><span class="sec-n">1</span><h2>Tóm tắt</h2></div>
+  <div class="findings">
+    <div class="finding">
+      <h3>Repo mới, dữ liệu mới.</h3>
+      <p>Code ở <code>D:\Git_repo\NFVScaleGym</code> (gói Python tên <code>nfvscale</code>), dữ liệu ở <code>D:\Git_repo\NFVScaleGym\Data</code> (git bỏ qua thư mục này). Gym chạy bằng numpy thuần, bọc theo chuẩn Gymnasium để dùng được Stable-Baselines3.</p>
+    </div>
+    <div class="finding">
+      <h3>Tải thật gặp năng lực thật, không cần nhân hệ số.</h3>
+      <p>Scenario chính lấy số gói tin mỗi 10 phút của từng tổ chức trong mạng CESNET (40 tuần, 283 tổ chức), đổi ra gói/giây, rồi cho đi qua một firewall dạng container được cấp 1/4 vCPU, năng lực 3.250 gói/giây (suy ra từ số đo thật 13.000 gói/giây trên 1 vCPU của máy ảo AWS t2.micro). Hai con số cùng đơn vị, nên số instance cần ở mỗi thời điểm tính từ tải thật, không nhân hệ số. Bản t2.micro nguyên gốc giữ làm thí nghiệm kiểm tra phụ trên 7 institution lớn.</p>
+    </div>
+    <div class="finding">
+      <h3>Một thư viện tải được hết dữ liệu tải.</h3>
+      <p>Khi kiểm tra lại, tôi thấy thư viện <code>cesnet-tszoo</code> (cài bằng pip) tải được CESNET-TimeSeries24, CESNET-AGG23 (bước 1 phút), Telecom Italia Milan và bộ KPI của một nhà mạng ở Vigo có <b>số phiên client đang hoạt động</b>. Thư viện tự kiểm tra checksum, có nguồn dự phòng. Anh không cần tải tay từ Zenodo hay Harvard Dataverse như tài liệu trước hướng dẫn.</p>
+    </div>
+    <div class="finding">
+      <h3>Phần chưa ai đo được thì quét.</h3>
+      <p>Startup time VNF không có một con số chung. Mọi so sánh sẽ chạy lại ở nhiều mức: 0 đến 10 phút cho VNF dạng máy ảo, 0 đến 2 phút cho dạng container. 5G3E và bộ đầy đủ của 5GC-Bench, nếu xin được, chỉ dùng để kiểm chứng; kế hoạch không phụ thuộc vào chúng.</p>
+    </div>
+    <div class="finding">
+      <h3>Tôi viết code, anh chạy và đọc kết quả.</h3>
+      <p>8 giai đoạn (mục 9). Mỗi giai đoạn tôi viết code và chạy test nhanh trên dữ liệu nhỏ. Anh chạy các lệnh dài theo hướng dẫn. Mỗi giai đoạn có tiêu chí “đạt khi” để anh tự biết kết quả có hợp lý không trước khi đi tiếp.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section id="cau-hoi">
+  <div class="head"><span class="sec-n">2</span><h2>Câu hỏi nghiên cứu mà gym phải trả lời</h2></div>
+  <p class="prose">Gym được thiết kế ngược từ bốn câu hỏi này. Mỗi câu có một thí nghiệm (TN) ở mục 8 trả lời. Các câu này cũng là những câu hội đồng dễ hỏi nhất, theo <a href="https://claude.ai/artifact/4U1P7iwiUE9NnhvmPBB6k3">báo cáo khảo sát</a>.</p>
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Mã</th><th>Câu hỏi</th><th>Trả lời bằng</th></tr></thead>
+    <tbody>
+      <tr><td class="name">RQ1 · Dự báo</td><td class="wide">TFT dự báo quantile tải VNF tốt hơn LSTM cùng đầu vào và các cách đơn giản (lấy giá trị tuần trước, Holt-Winters) bao nhiêu, tính bằng đơn vị instance? Đầu vào nào (lịch, số luồng, số byte) giúp nhiều nhất?</td><td>TN1</td></tr>
+      <tr><td class="name">RQ2 · Điều khiển</td><td class="wide">PPO có cân bằng chi phí và vi phạm SLA tốt hơn HPA, luật ngưỡng và “dự báo + luật” không? Cho dự báo vào trạng thái của PPO thì PPO tốt lên bao nhiêu?</td><td>TN2, TN4</td></tr>
+      <tr><td class="name">RQ3 · Khởi động</td><td class="wide">Khi VNF khởi động chậm dần (container vài giây, máy ảo vài phút), lợi ích của dự báo tăng hay giảm, và từ mức nào thì dự báo bắt đầu đáng dùng?</td><td>TN3</td></tr>
+      <tr><td class="name">RQ4 · Tổng quát</td><td class="wide">Policy học trên một nhóm tổ chức còn dùng được cho tổ chức chưa thấy, giai đoạn khác, mạng khác không?</td><td>TN5</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="du-lieu">
+  <div class="head"><span class="sec-n">3</span><h2>Dữ liệu: ba lớp và ba scenario</h2></div>
+  <p class="prose">Không có bộ dữ liệu NFV công khai nào có đủ tải, năng lực, latency và log scale cùng lúc (đã kiểm tra ở thread dataset và trong báo cáo khảo sát). Gym ghép ba lớp. Lớp nào cũng có nguồn thật. Phần còn thiếu được ghi là giả định và quét độ nhạy.</p>
+
+  <div class="flow" role="list" aria-label="Các lớp dữ liệu của gym">
+    <div class="step" role="listitem"><span class="k">Lớp 1</span><span class="v">Tải thật theo thời gian</span><span class="w">Lưu lượng mạng đo trên mạng đang chạy: gói tin, byte, số phiên.</span><span class="pill ok">đo thật</span></div>
+    <div class="step" role="listitem"><span class="k">Lớp 2</span><span class="v">Năng lực một instance VNF</span><span class="w">Bao nhiêu gói/giây hoặc bao nhiêu phiên thì một instance đầy.</span><span class="pill ok">đo thật (benchmark)</span></div>
+    <div class="step" role="listitem"><span class="k">Lớp 3</span><span class="v">Startup time</span><span class="w">Từ lúc ra lệnh thêm instance đến lúc nó nhận tải.</span><span class="pill mid">số trong tài liệu + quét</span></div>
+    <div class="step" role="listitem"><span class="k">Lớp 4</span><span class="v">Kiểm chứng</span><span class="w">So simulator với số đo VNF thật, nếu xin được 5G3E hoặc 5GC-Bench đầy đủ.</span><span class="pill info">tùy chọn</span></div>
+  </div>
+
+  <div class="sub">
+    <h3>Nguồn dữ liệu đã kiểm tra lại hôm nay</h3>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Nguồn</th><th>Lớp</th><th>Có gì</th><th>Bước, thời lượng</th><th>Cách lấy</th><th>Trạng thái</th></tr></thead>
+      <tbody>
+        <tr><td class="name">CESNET-TimeSeries24<span class="sub2">mạng ISP học thuật Séc</span></td><td>Tải, chính</td><td class="wide">283 tổ chức, 548 subnet. Cột <code>n_packets</code>, <code>n_bytes</code>, <code>n_flows</code> và 10 chỉ số khác.</td><td class="num">10 phút, 40 tuần<br>9/10/2023–14/7/2024</td><td><code>cesnet-tszoo</code></td><td><span class="pill ok">tải ngay</span></td></tr>
+        <tr><td class="name">CESNET-AGG23<span class="sub2">toàn mạng CESNET2</span></td><td>Tải, bước mịn</td><td class="wide"><code>packet_rate</code>, <code>byte_rate</code>, số flow của cả mạng (một chuỗi).</td><td class="num">1 phút, gần 10 tuần<br>25/2–3/5/2023</td><td><code>cesnet-tszoo</code></td><td><span class="pill ok">tải ngay</span></td></tr>
+        <tr><td class="name">Vigo Network Operator KPIs<span class="sub2">nhà mạng ở Tây Ban Nha, CC BY 4.0</span></td><td>Tải, số phiên</td><td class="wide">21 chuỗi số phiên client đang hoạt động, 12 chuỗi downstream, 11 Internet, 11 VPN. Mỗi chuỗi đã bị chia tỉ lệ về 0–1000.</td><td class="num">5 phút, hơn 1 tháng</td><td><code>cesnet-tszoo</code></td><td><span class="pill ok">tải ngay</span></td></tr>
+        <tr><td class="name">Telecom Italia Milan<span class="sub2">mạng di động, ODbL</span></td><td>Tải, di động</td><td class="wide">Internet, SMS, cuộc gọi theo ô lưới. Đơn vị tương đối.</td><td class="num">10 phút, 2 tháng<br>11–12/2013</td><td><code>cesnet-tszoo</code></td><td><span class="pill ok">tải ngay</span></td></tr>
+        <tr><td class="name">Ghrada, Zhani, Elkhatib 2018<span class="sub2">VNF trên AWS EC2</span></td><td>Năng lực</td><td class="wide">Năng lực đỉnh trên t2.micro (1 vCPU): firewall Shorewall 13.000 gói/s, IDS Snort 13.000 gói/s, NAT 9.000 gói/s. NAT trên t2.xlarge (4 vCPU): 26.000 gói/s. Giá t2.micro 0,012 USD/giờ.</td><td class="num">không áp dụng</td><td>số trong bài báo</td><td><span class="pill ok">có số</span></td></tr>
+        <tr><td class="name">5GC-Bench 2025<span class="sub2">OAI 5G Core trên Docker</span></td><td>Năng lực UPF</td><td class="wide">CPU của UPF theo số phiên. Lưu lượng “mixed”: 100 phiên 225 millicore, 300 phiên 554, 500 phiên 752. Tải dựng từ Telecom Italia.</td><td class="num">đo mỗi 1 giây</td><td>số trong bài; bộ đầy đủ phải email</td><td><span class="pill ok">có số</span></td></tr>
+        <tr><td class="name">Startup time<span class="sub2">Sheoran 2016, Rahman 2018, AutoScale 2012, Orange 2024</span></td><td>Khởi động</td><td class="wide">Docker 4,8 s; máy ảo 12 s; máy ảo 100 s; máy chủ 260 s; máy ảo của EPC “vài phút”. Mỗi bài một kiểu đo, không gộp được.</td><td class="num">không áp dụng</td><td>số trong tài liệu</td><td><span class="pill mid">quét</span></td></tr>
+        <tr><td class="name">5G3E bản 2<span class="sub2">CNAM Paris, Open5GS + srsRAN trên Kubernetes</span></td><td>Kiểm chứng</td><td class="wide">Số đo theo từng container (CPU, RAM, mạng) và chỉ số của AMF, SMF, UPF, PCF, mỗi 300 ms, 14 ngày. Tải là trace thương mại thật phát lại. Khoảng 4 GiB mỗi ngày.</td><td class="num">300 ms, 14 ngày</td><td>email xin mật khẩu</td><td><span class="pill mid">phải xin</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="note">
+      <span class="t">Cách lấy dữ liệu tải</span>
+      <p>Cả bốn nguồn tải đều đi qua <code>cesnet-tszoo</code>. Thư viện tải file HDF5 từ kho của CESNET, nếu kho lỗi thì lấy bản sao trên Zenodo, rồi kiểm tra SHA-256. Anh chạy lệnh trên máy anh (máy có mạng). Lệnh cụ thể ở giai đoạn 1. Chỉ tải mức <b>tổ chức</b>, không tải mức địa chỉ IP: riêng mức IP của bản CESNET-TimeSeries26 đã là 87,6 GB.</p>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>Ba scenario</h3>
+    <p class="prose">Một scenario là một bộ ba: chuỗi tải nào, VNF nào, khởi động bao lâu. Code giống hệt nhau cho cả ba, chỉ khác file cấu hình.</p>
+    <div class="scen">
+      <article class="card main">
+        <span class="tag">A · chính</span>
+        <h3>Firewall/IDS trên lưu lượng CESNET</h3>
+        <dl>
+          <dt>Tải</dt><dd><code>n_packets</code> mỗi 10 phút của từng tổ chức, chia cho 600 thành gói/giây.</dd>
+          <dt>VNF</dt><dd>Firewall dạng container 1/4 vCPU, 3.250 gói/giây mỗi instance (profile <code>fw_cnf_quarter</code>), 26 institution. Kiểm tra phụ: t2.micro 13.000 gói/giây trên 7 institution lớn.</dd>
+          <dt>Bước</dt><dd>10 phút (bằng độ phân giải của dữ liệu).</dd>
+          <dt>Khởi động</dt><dd>Kiểu container: trung vị 30 giây, p90 60 giây, quét 5–120 giây. Bản kiểm tra t2.micro: máy ảo, trung vị 2 phút.</dd>
+          <dt>Thật</dt><dd>Tải tuyệt đối và năng lực. Không nhân hệ số.</dd>
+          <dt>Giả định</dt><dd>Ngưỡng SLA, trễ cơ bản, khởi động.</dd>
+          <dt>Chọn chuỗi</dt><dd>Tổ chức có đỉnh cần 3–40 instance và ít khoảng trống. Giai đoạn 1 sẽ đếm được bao nhiêu.</dd>
+        </dl>
+      </article>
+      <article class="card">
+        <span class="tag">B · 5G core</span>
+        <h3>UPF trên số phiên của nhà mạng</h3>
+        <dl>
+          <dt>Tải</dt><dd>Số phiên client đang hoạt động (Vigo KPIs, 21 chuỗi).</dd>
+          <dt>VNF</dt><dd>UPF của OAI 5G Core, khoảng 500 phiên mỗi instance 1 lõi (5GC-Bench: 500 phiên tốn 752 millicore).</dd>
+          <dt>Bước</dt><dd>5 phút.</dd>
+          <dt>Khởi động</dt><dd>Kiểu container. Mặc định 15 giây, quét 0, 15, 30, 60, 120 giây.</dd>
+          <dt>Thật</dt><dd>Hình dạng tải, năng lực UPF.</dd>
+          <dt>Giả định</dt><dd>Quy mô đỉnh (dữ liệu đã chia về 0–1000), SLA theo mức CPU.</dd>
+        </dl>
+      </article>
+      <article class="card">
+        <span class="tag">C · bước mịn</span>
+        <h3>Firewall trên CESNET-AGG23 theo phút</h3>
+        <dl>
+          <dt>Tải</dt><dd><code>packet_rate</code> mỗi phút của toàn mạng CESNET2.</dd>
+          <dt>VNF</dt><dd>Như A. Nhân một hệ số để đỉnh cần khoảng 30 instance.</dd>
+          <dt>Bước</dt><dd>1 phút. Khởi động 2 phút lúc này chiếm 2 bước, nên thấy rõ tác dụng của khởi động.</dd>
+          <dt>Khởi động</dt><dd>Quét 0, 1, 2, 5, 10 phút (dùng cho TN3).</dd>
+          <dt>Thật</dt><dd>Hình dạng tải theo từng phút.</dd>
+          <dt>Giả định</dt><dd>Hệ số nhân.</dd>
+        </dl>
+      </article>
+    </div>
+    <p class="prose muted small">Telecom Italia dùng ở TN5 để thử policy trên mạng di động, ghép với profile UPF theo đúng cách 5GC-Bench đã dựng tải từ bộ này.</p>
+  </div>
+
+  <div class="sub">
+    <h3>Bảng provenance tham số</h3>
+    <p class="prose">Lệnh <code>provenance</code> sinh bảng này cho mỗi scenario. Anh dán thẳng vào chương phương pháp của luận văn. Hàng nào ghi “giả định” thì có thí nghiệm độ nhạy đi kèm.</p>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Tham số</th><th>Giá trị ở scenario A</th><th>Lấy từ đâu</th><th>Loại</th></tr></thead>
+      <tbody>
+        <tr><td class="name">Tải <var>λ</var>(<var>t</var>)</td><td><code>n_packets</code> ÷ 600 của tổ chức đã chọn</td><td>CESNET-TimeSeries24</td><td><span class="pill ok">đo thật</span></td></tr>
+        <tr><td class="name">Năng lực <var>μ</var></td><td class="num">3.250 gói/giây mỗi instance (13.000 × 1/4 vCPU)</td><td>Ghrada và cs. 2018, hình 5 (đỉnh lúc CPU 90% hoặc mất 10% gói; hình 2(a) cho thấy bắt đầu packet loss từ khoảng 11.000, nên TN độ nhạy nhân μ với 0,85); giả định thông lượng tỉ lệ với phần CPU</td><td><span class="pill ok">đo thật</span> <span class="pill mid">suy ra</span></td></tr>
+        <tr><td class="name">Dao động trong 10 phút</td><td>Mẫu lấy từ dữ liệu 1 phút</td><td>CESNET-AGG23</td><td><span class="pill ok">đo thật</span> <span class="pill mid">mạng khác cấp</span></td></tr>
+        <tr><td class="name">Ngưỡng SLA <var>D</var></td><td class="num">p95 ≤ 6 ms (1,5 ms ở bản t2.micro); packet loss ≤ 0,1%</td><td>tự chọn; giữ μ × D = 19,5 để ρ<sub>SLA</sub> ≈ 0,84 như bản t2.micro (giữ 1,5 ms thì instance 1/4 vCPU chỉ được bận 38%)</td><td><span class="pill mid">giả định, quét</span></td></tr>
+        <tr><td class="name">Trễ cơ bản</td><td class="num">0,05 ms</td><td>tự chọn</td><td><span class="pill mid">giả định</span></td></tr>
+        <tr><td class="name">Khởi động <var>d</var></td><td class="num">trung vị 30 giây, p90 60 giây (container, bốc ngẫu nhiên); trung vị 2 phút, p90 4 phút khi kiểm tra bằng t2.micro</td><td>Rahman 2018 (máy ảo khoảng 100 s), Orange 2024</td><td><span class="pill mid">dẫn tài liệu, quét</span></td></tr>
+        <tr><td class="name">Giá một instance</td><td class="num">0,003 USD/giờ (1/4 của 0,012)</td><td>giá t2.micro trong bài của Ghrada</td><td><span class="pill info">dẫn tài liệu</span></td></tr>
+        <tr><td class="name"><var>c</var><sub>min</sub>, <var>c</var><sub>max</sub></td><td class="num">1 và 1,5 × số instance cần ở đỉnh train set</td><td>tính từ chuỗi</td><td><span class="pill mid">quy ước</span></td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="kien-truc">
+  <div class="head"><span class="sec-n">4</span><h2>Kiến trúc và cấu trúc code</h2></div>
+  <figure>
+    <div class="dgbox">
+      <svg viewBox="0 0 940 420" role="img" aria-label="Dữ liệu thô đi qua adapter thành bảng tải chung. Bảng tải cấp tải cho simulator và dữ liệu train cho forecaster. VNF profile cấp năng lực, khởi động và SLA cho simulator. Simulator nằm trong môi trường Gym, môi trường trao đổi quan sát và hành động với policy. Forecaster đưa P50, P90 cho policy. Bộ đánh giá ghi log từng bước.">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+          <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah acc" d="M0,0 L10,5 L0,10 z"/></marker>
+        </defs>
+        <!-- sources -->
+        <text class="t lbl" x="10" y="36">DỮ LIỆU THÔ</text>
+        <rect class="box" x="10" y="50" width="190" height="34" rx="6"/><text class="t" x="105" y="72" text-anchor="middle">CESNET-TimeSeries24</text>
+        <rect class="box" x="10" y="94" width="190" height="34" rx="6"/><text class="t" x="105" y="116" text-anchor="middle">CESNET-AGG23 · 1 phút</text>
+        <rect class="box" x="10" y="138" width="190" height="34" rx="6"/><text class="t" x="105" y="160" text-anchor="middle">Vigo KPIs nhà mạng</text>
+        <rect class="box" x="10" y="182" width="190" height="34" rx="6"/><text class="t" x="105" y="204" text-anchor="middle">Telecom Italia Milan</text>
+        <rect class="box later" x="10" y="226" width="190" height="34" rx="6"/><text class="t m" x="105" y="248" text-anchor="middle">5G3E · nếu xin được</text>
+        <!-- bus -->
+        <line class="ln" x1="200" y1="67" x2="226" y2="67"/>
+        <line class="ln" x1="200" y1="111" x2="226" y2="111"/>
+        <line class="ln" x1="200" y1="155" x2="226" y2="155"/>
+        <line class="ln" x1="200" y1="199" x2="226" y2="199"/>
+        <line class="ln" x1="200" y1="243" x2="226" y2="243" stroke-dasharray="4 3"/>
+        <line class="ln" x1="226" y1="67" x2="226" y2="243"/>
+        <line class="ln" x1="226" y1="156" x2="250" y2="156" marker-end="url(#ah)"/>
+        <text class="t lbl" x="226" y="280" text-anchor="middle">adapter</text>
+        <!-- load table -->
+        <rect class="box" x="252" y="124" width="170" height="64" rx="6"/>
+        <text class="t b" x="337" y="151" text-anchor="middle">Bảng tải chung</text>
+        <text class="t m" x="337" y="171" text-anchor="middle">parquet + meta.json</text>
+        <!-- forecaster -->
+        <line class="ln" x1="337" y1="188" x2="337" y2="280" marker-end="url(#ah)"/>
+        <text class="t lbl" x="345" y="240">train set</text>
+        <rect class="box" x="252" y="282" width="170" height="60" rx="6"/>
+        <text class="t b" x="337" y="307" text-anchor="middle">Forecaster</text>
+        <text class="t m" x="337" y="327" text-anchor="middle">naive … LSTM, TFT P10/50/90</text>
+        <!-- profile -->
+        <rect class="box" x="492" y="24" width="180" height="60" rx="6"/>
+        <text class="t b" x="582" y="49" text-anchor="middle">VNF profile + khởi động</text>
+        <text class="t m" x="582" y="69" text-anchor="middle">YAML, mỗi số có nguồn</text>
+        <line class="ln" x1="582" y1="84" x2="582" y2="122" marker-end="url(#ah)"/>
+        <text class="t lbl" x="590" y="108">μ, d, SLA</text>
+        <!-- simulator -->
+        <line class="ln" x1="422" y1="156" x2="490" y2="156" marker-end="url(#ah)"/>
+        <text class="t lbl" x="456" y="147" text-anchor="middle">tải λ(t)</text>
+        <rect class="box core" x="492" y="124" width="180" height="96" rx="6"/>
+        <text class="t a" x="582" y="150" text-anchor="middle">Simulator</text>
+        <text class="t m" x="582" y="172" text-anchor="middle">instance · khởi động</text>
+        <text class="t m" x="582" y="190" text-anchor="middle">hàng đợi · dao động</text>
+        <text class="t m" x="582" y="208" text-anchor="middle">→ trễ, vi phạm, chi phí</text>
+        <!-- env -->
+        <line class="ln acc" x1="672" y1="172" x2="740" y2="172" marker-end="url(#aha)"/>
+        <text class="t lbl" x="706" y="163" text-anchor="middle">kết quả</text>
+        <rect class="box" x="742" y="124" width="190" height="96" rx="6"/>
+        <text class="t b" x="837" y="150" text-anchor="middle">Môi trường Gym</text>
+        <text class="t m" x="837" y="172" text-anchor="middle">chuẩn Gymnasium</text>
+        <text class="t m" x="837" y="190" text-anchor="middle">quan sát, hành động,</text>
+        <text class="t m" x="837" y="208" text-anchor="middle">reward</text>
+        <!-- policies -->
+        <line class="ln" x1="806" y1="220" x2="806" y2="280" marker-end="url(#ah)"/>
+        <text class="t lbl" x="798" y="254" text-anchor="end">quan sát</text>
+        <line class="ln" x1="858" y1="282" x2="858" y2="222" marker-end="url(#ah)"/>
+        <text class="t lbl" x="866" y="254">hành động</text>
+        <rect class="box" x="742" y="282" width="190" height="60" rx="6"/>
+        <text class="t b" x="837" y="307" text-anchor="middle">Policy</text>
+        <text class="t m" x="837" y="327" text-anchor="middle">baseline · dự báo+luật · PPO</text>
+        <!-- forecast to policies -->
+        <line class="ln" x1="422" y1="312" x2="740" y2="312" marker-end="url(#ah)"/>
+        <text class="t lbl" x="582" y="304" text-anchor="middle">P50, P90 của H bước tới</text>
+        <!-- evaluator -->
+        <line class="ln" x1="837" y1="342" x2="837" y2="370" marker-end="url(#ah)"/>
+        <text class="t lbl" x="845" y="361">log từng bước</text>
+        <rect class="box" x="252" y="372" width="680" height="38" rx="6"/>
+        <text class="t" x="592" y="396" text-anchor="middle">Bộ đánh giá: nhiều seed → results\*.csv → bảng, đường Pareto, kiểm định</text>
+      </svg>
+    </div>
+    <figcaption>Dữ liệu chỉ đi một chiều: adapter đọc raw file một lần và ghi ra bảng chung; mọi phần phía sau chỉ đọc bảng chung. Đổi dataset không phải sửa simulator, đổi thuật toán không phải sửa môi trường. Forecaster chỉ học trên phần train, rồi đưa P50 và P90 cho policy (vào trạng thái của PPO, hoặc vào luật của baseline “dự báo + luật”).</figcaption>
+  </figure>
+
+  <div class="sub">
+    <h3>Các module và cách mở rộng</h3>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Thư mục</th><th>Làm gì</th><th>Thêm cái mới bằng cách</th></tr></thead>
+      <tbody>
+        <tr><td class="name"><code>nfvscale/data</code></td><td>Adapter: tải, chuyển về bảng chung, kiểm tra chất lượng</td><td>1 file adapter + 1 dòng đăng ký</td></tr>
+        <tr><td class="name"><code>nfvscale/profiles</code></td><td>VNF profile dạng YAML; mỗi con số có nguồn và loại (đo thật, dẫn tài liệu, giả định)</td><td>1 file YAML</td></tr>
+        <tr><td class="name"><code>nfvscale/sim</code></td><td>Vòng đời instance, khởi động, hàng đợi, intra-step fluctuation</td><td>Hiếm khi sửa</td></tr>
+        <tr><td class="name"><code>nfvscale/env</code></td><td>Môi trường Gymnasium; các khối quan sát bật/tắt bằng cấu hình</td><td>1 khối quan sát mới</td></tr>
+        <tr><td class="name"><code>nfvscale/forecast</code></td><td>Forecaster, chung giao diện <code>fit</code> và <code>predict</code></td><td>1 class</td></tr>
+        <tr><td class="name"><code>nfvscale/policies</code></td><td>Baseline, dự báo + luật, oracle, agent RL</td><td>1 class + 1 dòng đăng ký</td></tr>
+        <tr><td class="name"><code>nfvscale/eval</code></td><td>Chạy nhiều seed, tính chỉ số, kiểm định, vẽ hình</td><td>Hiếm khi sửa</td></tr>
+        <tr><td class="name"><code>configs/</code></td><td>Scenario (tải + VNF + khởi động + SLA) và thí nghiệm</td><td>1 file YAML</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <div class="cmd"><span class="cap">Cây thư mục dự kiến</span><button class="copy" type="button">Chép</button><pre><code>D:\Git_repo\NFVScaleGym\
+  nfvscale\
+    __main__.py          lệnh: download, prepare, validate, explore, provenance,
+                         check-sim, evaluate, forecast-bench, train, compare, report
+    data\                cesnet_ts24.py  cesnet_agg23.py  vigo_kpi.py  milan.py  g5_3e.py (sau)
+    profiles\            fw_cnf_quarter.yaml  fw_t2micro.yaml  ids_snort_t2micro.yaml  nat_t2micro.yaml  upf_oai_1core.yaml
+    sim\                 engine.py  startup.py  queueing.py  intrastep.py
+    env\                 scaling_env.py  obs_blocks.py
+    forecast\            naive.py  seasonal.py  holt_winters.py  lstm_quantile.py  tft.py  calendar.py
+    policies\            static.py  threshold.py  hpa.py  forecast_rule.py  oracle.py  sb3_agents.py
+    eval\                runner.py  metrics.py  stats.py  plots.py
+  configs\scenarios\     A_fw_cesnet.yaml  B_upf_vigo.yaml  C_fw_agg23.yaml
+  configs\experiments\   tn1_forecast.yaml … tn6_sensitivity.yaml
+  tests\
+  results\               (không đưa lên git)
+
+D:\Git_repo\NFVScaleGym\Data\   (git bỏ qua; đổi chỗ bằng biến NFV_DATA)
+  tszoo\                 cesnet-tszoo tự tải vào đây
+  raw\                   dữ liệu tải tay (5G3E, 5GC-Bench nếu xin được)
+  processed\&lt;dataset&gt;\   bảng chung .parquet + meta.json</code></pre></div>
+    <div class="fxgrid">
+      <div class="cmd"><span class="cap">Một scenario là một file cấu hình</span><button class="copy" type="button">Chép</button><pre><code><span class="c-cm"># configs/scenarios/A_fw_cesnet.yaml</span>
+name: A_fw_cesnet
+load:
+  dataset: cesnet_ts24       <span class="c-cm"># adapter nào</span>
+  metric: n_packets          <span class="c-cm"># cột tải</span>
+  to_rate: per_second        <span class="c-cm"># chia cho độ dài bước</span>
+  series: select_by_peak     <span class="c-cm"># đỉnh cần 3–40 instance</span>
+vnf: fw_cnf_quarter          <span class="c-cm"># profile trong profiles/</span>
+decision_step: 10min
+intra_step: {kind: bootstrap, source: cesnet_agg23}
+startup: {kind: lognormal, median: 30s, p90: 60s}
+sla: {p95_ms: 1.5, max_drop: 0.001}
+instances: {min: 1, max: auto}
+split_weeks: {train: [1, 28], val: [29, 32], test: [33, 40]}</code></pre></div>
+      <div class="cmd"><span class="cap">Một VNF profile ghi nguồn cho từng số</span><button class="copy" type="button">Chép</button><pre><code><span class="c-cm"># nfvscale/profiles/fw_t2micro.yaml</span>
+name: fw_t2micro
+vnf: Firewall Shorewall, AWS EC2 t2.micro (1 vCPU)
+unit: packets_per_second
+capacity:
+  value: 13000
+  kind: measured
+  source: Ghrada, Zhani, Elkhatib 2018,
+          arXiv:1804.08787, Fig. 5
+base_latency_ms:
+  value: 0.05
+  kind: assumed
+price_usd_per_hour:
+  value: 0.012
+  kind: cited
+  source: cùng bài báo</code></pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="mo-hinh">
+  <div class="head"><span class="sec-n">5</span><h2>Simulator: công thức, ký hiệu và ví dụ</h2></div>
+  <p class="prose">Mọi ví dụ trong mục này dùng chung một tình huống: một tổ chức có 54 triệu gói trong 10 phút, đi qua firewall t2.micro (<var>μ</var> = 13.000) cho dễ tính nhẩm. Scenario chính dùng cùng công thức, chỉ thay <var>μ</var> = 3.250. Anh có thể tự tính lại bằng máy tính bỏ túi, hoặc dùng ô “Thử nhanh” ở cuối mục.</p>
+
+  <div class="fxgrid">
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT1</span><h3>Đổi dữ liệu thành tải mỗi giây</h3></div>
+      <div class="eq"><var>λ</var>(<var>t</var>) = <var>N</var>(<var>t</var>) ÷ <var>Δ</var></div>
+      <dl class="sym">
+        <dt>λ(t)</dt><dd>tải trung bình trong bước <var>t</var>, đơn vị gói/giây</dd>
+        <dt>N(t)</dt><dd>số gói của tổ chức trong bước đó (cột <code>n_packets</code>)</dd>
+        <dt>Δ</dt><dd>độ dài một bước, 600 giây (10 phút)</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p><var>N</var> = 54.000.000 gói trong 10 phút. <var>λ</var> = 54.000.000 ÷ 600 = <b>90.000 gói/giây</b>.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT2</span><h3>Số instance cần</h3></div>
+      <div class="eq"><var>c</var><sub>cần</sub>(<var>t</var>) = ⌈ <var>λ</var>(<var>t</var>) ÷ (<var>μ</var> · <var>ρ</var><sub>max</sub>) ⌉</div>
+      <dl class="sym">
+        <dt>μ</dt><dd>năng lực một instance, gói/giây. Firewall t2.micro: 13.000</dd>
+        <dt>ρ<sub>max</sub></dt><dd>utilization tối đa cho phép mỗi instance, ví dụ 0,8 (80%)</dd>
+        <dt>⌈ x ⌉</dt><dd>làm tròn lên số nguyên gần nhất</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>90.000 ÷ (13.000 × 0,8) = 90.000 ÷ 10.400 = 8,65, làm tròn lên thành <b>9 instance</b>. Oracle và baseline “dự báo + luật” dùng công thức này. Ta cũng dùng nó để chọn tổ chức có đỉnh cần 3–40 instance.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT3</span><h3>Utilization của mỗi instance</h3></div>
+      <div class="eq"><var>ρ</var>(<var>t</var>) = <var>λ</var>(<var>t</var>) ÷ (<var>c</var>(<var>t</var>) · <var>μ</var>)</div>
+      <dl class="sym">
+        <dt>ρ(t)</dt><dd>utilization (utilization), từ 0 đến 1; bằng 1 là đầy</dd>
+        <dt>c(t)</dt><dd>số instance đang phục vụ ở bước <var>t</var></dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>Có 9 instance: 90.000 ÷ (9 × 13.000) = 90.000 ÷ 117.000 = <b>0,77</b>, tức mỗi instance bận 77%. Có 8 instance: 90.000 ÷ 104.000 = 0,87.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT4</span><h3>Latency mỗi gói</h3></div>
+      <div class="eq"><var>W</var> = 1 ÷ (<var>μ</var> − <var>λ</var>/<var>c</var>)</div>
+      <div class="eq"><var>p95</var> = ln(20) × <var>W</var> ≈ 3 × <var>W</var></div>
+      <dl class="sym">
+        <dt>W</dt><dd>thời gian trung bình một gói nằm trong VNF (chờ + xử lý), giây</dd>
+        <dt>λ/c</dt><dd>tải mỗi instance nhận được</dd>
+        <dt>p95</dt><dd>95% số gói có trễ nhỏ hơn mức này</dd>
+        <dt>ln(20)</dt><dd>hằng số ≈ 3,0, ra từ model hàng đợi M/M/1</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b>
+        <p>Bộ cân bằng tải chia luồng đều cho các instance (băm theo luồng, như ECMP hay RSS), nên mỗi instance là một hàng đợi riêng.</p>
+        <p>9 instance: mỗi cái nhận 10.000 gói/s; 13.000 − 10.000 = 3.000; <var>W</var> = 1/3.000 s = 0,33 ms; <b>p95 ≈ 1,0 ms</b>.</p>
+        <p>8 instance: mỗi cái nhận 11.250; 13.000 − 11.250 = 1.750; <var>W</var> = 0,57 ms; <b>p95 ≈ 1,7 ms</b>. Bớt một instance làm trễ gần gấp đôi.</p>
+      </div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT5</span><h3>SLA về trễ tương đương một ngưỡng utilization</h3></div>
+      <div class="eq"><var>p95</var> ≤ <var>D</var> &nbsp;⇔&nbsp; <var>ρ</var> ≤ 1 − ln(20) ÷ (<var>μ</var> · <var>D</var>)</div>
+      <dl class="sym">
+        <dt>D</dt><dd>ngưỡng trễ p95 trong SLA, đổi ra giây</dd>
+        <dt>ρ ≤ …</dt><dd>utilization tối đa mà vẫn giữ được SLA, gọi là <var>ρ</var><sub>SLA</sub></dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p><var>D</var> = 1,5 ms = 0,0015 s. <var>μ</var> · <var>D</var> = 13.000 × 0,0015 = 19,5. <var>ρ</var><sub>SLA</sub> = 1 − 3,0 ÷ 19,5 = <b>0,846</b>. Mỗi instance được bận tối đa 84,6%. Với 90.000 gói/s cần ít nhất ⌈90.000 ÷ (13.000 × 0,846)⌉ = ⌈8,18⌉ = 9 instance. Scenario chính có <var>μ</var> = 3.250 nên dùng <var>D</var> = 6 ms: 3.250 × 0,006 = 19,5, cùng <var>ρ</var><sub>SLA</sub> như trên.</p>
+      <p class="muted">Kết quả này đúng với mọi model hàng đợi, không phải lỗi: “vi phạm SLA” luôn quy về “instance quá bận”. Bài toán khó vì tải thay đổi, khởi động chậm và tải intra-step fluctuation, không phải vì công thức trễ.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT6</span><h3>Quá tải và packet loss</h3></div>
+      <div class="eq"><var>drop</var>(<var>t</var>) = max(0, <var>λ</var> − <var>c</var><sub>sẵn</sub> · <var>μ</var>) ÷ <var>λ</var></div>
+      <dl class="sym">
+        <dt>c<sub>sẵn</sub></dt><dd>số instance đã khởi động xong, đang nhận tải</dd>
+        <dt>drop(t)</dt><dd>tỉ lệ gói bị bỏ vì vượt năng lực</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>90.000 gói/s nhưng chỉ 6 instance sẵn sàng: năng lực 78.000. Phần vượt 12.000 bị bỏ: <var>drop</var> = 12.000 ÷ 90.000 = <b>13,3%</b>. Bước đó tính là vi phạm.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT7</span><h3>Khởi động: instance mới chỉ phục vụ phần còn lại của bước</h3></div>
+      <div class="eq"><var>c</var><sub>hiệu dụng</sub> = <var>c</var><sub>sẵn</sub> + Σ<sub><var>i</var></sub> max(0, <var>Δ</var> − <var>d<sub>i</sub></var>) ÷ <var>Δ</var></div>
+      <dl class="sym">
+        <dt>d<sub>i</sub></dt><dd>startup time của instance mới thứ <var>i</var>, bốc ngẫu nhiên từ một phân phối có trung vị cho trước</dd>
+        <dt>Σ<sub>i</sub></dt><dd>cộng cho mọi instance vừa được thêm ở đầu bước</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>Đang có 8 instance, ra lệnh +1, <var>d</var> = 2 phút, <var>Δ</var> = 10 phút. Instance mới phục vụ 8/10 bước: <var>c</var><sub>hiệu dụng</sub> = 8 + 0,8 = <b>8,8</b>. Nếu <var>d</var> = 12 phút thì bước này nó chưa phục vụ gì, sang bước sau mới phục vụ 8/10.</p>
+      <p>Instance bị tính tiền từ lúc ra lệnh, kể cả lúc đang khởi động, giống cloud thật. Khi bớt instance, nó ngừng nhận luồng mới ngay nhưng vẫn tính tiền thêm 30 giây để xử lý nốt.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT8</span><h3>Dao động bên trong một bước 10 phút</h3></div>
+      <div class="eq"><var>λ<sub>k</sub></var> = <var>λ̄</var> · <var>g<sub>k</sub></var>, &nbsp; <var>g<sub>k</sub></var> = <var>r<sub>k</sub></var> ÷ trung bình(<var>r</var><sub>1</sub> … <var>r</var><sub>10</sub>)</div>
+      <dl class="sym">
+        <dt>λ̄</dt><dd>tải trung bình của bước, lấy từ CESNET-TimeSeries24</dd>
+        <dt>r<sub>k</sub></dt><dd>tải đo được ở phút thứ <var>k</var> của một khung 10 phút bốc ngẫu nhiên trong CESNET-AGG23</dd>
+        <dt>g<sub>k</sub></dt><dd>hệ số dao động của phút <var>k</var>; trung bình 10 hệ số bằng 1</dd>
+        <dt>V(t)</dt><dd>tỉ lệ vi phạm của bước = số phút vi phạm ÷ 10</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>Khung bốc được: 95, 100, 98, 110, 120, 105, 97, 92, 90, 93 (nghìn gói/s), trung bình 100. Hệ số: 0,95; 1,00; 0,98; 1,10; 1,20; … Với <var>λ̄</var> = 90.000, phút thứ 5 có <var>λ</var><sub>5</sub> = 108.000. Nếu chỉ phút 4 và 5 vượt ngưỡng của CT5 thì <var>V</var> = 2 ÷ 10 = <b>0,2</b>.</p>
+      <p class="muted">Dữ liệu 10 phút chỉ cho trung bình, nên không có bước này thì “đủ instance cho trung bình” luôn được coi là an toàn. AGG23 là cả mạng nên dao động nhỏ hơn một tổ chức; TN6 phóng đại dao động lên 1,5 và 2 lần để kiểm tra.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT9</span><h3>Chi phí</h3></div>
+      <div class="eq"><var>Chi phí</var> = Σ<sub><var>t</var></sub> <var>c</var><sub>trả tiền</sub>(<var>t</var>) × <var>Δ</var> ÷ 3600 &nbsp; (instance-hours)</div>
+      <dl class="sym">
+        <dt>c<sub>trả tiền</sub>(t)</dt><dd>số instance bị tính tiền ở bước <var>t</var>, gồm cả instance đang khởi động hoặc đang rút</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>Giữ 9 instance suốt một ngày (144 bước × 10 phút): 9 × 24 = <b>216 instance-hours</b>. Theo giá t2.micro trong bài báo: 216 × 0,012 = 2,59 USD/ngày.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT10</span><h3>Năng lực UPF cho scenario B</h3></div>
+      <div class="eq"><var>μ</var><sub>UPF</sub> ≈ 500 phiên mỗi instance 1 lõi</div>
+      <dl class="sym">
+        <dt>millicore</dt><dd>một phần nghìn lõi CPU; 1.000 millicore = 1 lõi</dd>
+        <dt>phiên</dt><dd>một kết nối dữ liệu của người dùng đi qua UPF</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>5GC-Bench đo được: 500 phiên lưu lượng “mixed” tốn 752 millicore, tức 75% một lõi. Cho mỗi UPF 1 lõi và giữ dưới khoảng 75%, mỗi instance phục vụ khoảng 500 phiên. Tải đỉnh 10.000 phiên cần 10.000 ÷ 500 = 20 instance.</p>
+      <p class="muted">5GC-Bench không đo trễ của UPF, nên scenario B tính vi phạm khi CPU mỗi UPF vượt 90% và từ chối phiên khi vượt 100%. Bảng provenance ghi rõ đây là giả định.</p></div>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>Thử nhanh CT3, CT4, CT5</h3>
+    <form class="calc" id="calc" aria-label="Máy tính utilization và latency" onsubmit="return false">
+      <div class="ins">
+        <label for="calc-lam">Tải <var>λ</var> (gói/giây)</label><input id="calc-lam" type="number" min="0" step="1000" value="90000">
+        <label for="calc-mu">Năng lực <var>μ</var> mỗi instance (gói/giây)</label><input id="calc-mu" type="number" min="1" step="500" value="13000">
+        <label for="calc-c">Số instance <var>c</var></label><input id="calc-c" type="number" min="1" step="1" value="9">
+        <label for="calc-d">Ngưỡng SLA <var>D</var> (ms, p95)</label><input id="calc-d" type="number" min="0.01" step="0.1" value="1.5">
+      </div>
+      <div class="outwrap" aria-live="polite">
+        <dl class="outs">
+          <dt>Tải mỗi instance <var>λ</var>/<var>c</var></dt><dd id="o-li">-</dd>
+          <dt>Utilization <var>ρ</var> (CT3)</dt><dd id="o-rho">-</dd>
+          <dt>Trễ trung bình <var>W</var> (CT4)</dt><dd id="o-w">-</dd>
+          <dt>Trễ p95 (CT4)</dt><dd id="o-p95">-</dd>
+          <dt>Packet loss (CT6)</dt><dd id="o-drop">-</dd>
+          <dt>Utilization tối đa <var>ρ</var><sub>SLA</sub> (CT5)</dt><dd id="o-rsla">-</dd>
+          <dt>Số instance tối thiểu để giữ SLA</dt><dd id="o-cmin">-</dd>
+        </dl>
+        <p class="verdict" id="o-verdict">-</p>
+      </div>
+    </form>
+    <p class="muted small">Ô này chỉ tính trạng thái ổn định của một bước, chưa có khởi động và intra-step fluctuation (CT7, CT8), và chưa cộng trễ cơ bản 0,05 ms.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="moi-truong">
+  <div class="head"><span class="sec-n">6</span><h2>Môi trường Gym</h2></div>
+  <p class="prose">Mỗi bước, agent nhìn một vector quan sát, chọn thêm hoặc bớt instance, simulator chạy hết bước đó và trả lại reward. Mọi lượng tải được chia cho <var>μ</var>, tức đổi ra “số instance tương đương”. Nhờ vậy cùng một agent hiểu được cả firewall (gói/giây) lẫn UPF (phiên).</p>
+
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Khối quan sát</th><th>Nội dung</th><th>Ví dụ (đơn vị instance)</th><th>Bật/tắt</th></tr></thead>
+    <tbody>
+      <tr><td class="name">Tải gần đây</td><td>Tải 6 bước gần nhất ÷ <var>μ</var></td><td class="num">7,1 · 7,4 · 7,9 · 8,3 · 8,6 · 8,9</td><td>luôn bật</td></tr>
+      <tr><td class="name">Instance</td><td>Số đang phục vụ, số đang khởi động</td><td class="num">9 · 1</td><td>luôn bật</td></tr>
+      <tr><td class="name">Hậu quả bước trước</td><td>Utilization <var>ρ</var>, tỉ lệ vi phạm <var>V</var>, tỉ lệ packet loss</td><td class="num">0,77 · 0,0 · 0,0</td><td>luôn bật</td></tr>
+      <tr><td class="name">Lịch</td><td>Giờ trong ngày và thứ trong tuần, mã hoá sin và cos</td><td class="num">sin, cos của 14:20 thứ Ba</td><td>bật</td></tr>
+      <tr><td class="name">Dự báo</td><td>P50 và P90 của <var>H</var> bước tới ÷ <var>μ</var> (A: <var>H</var> = 3, tức 30 phút)</td><td class="num">P50 9,1 · 9,4 · 9,6<br>P90 9,9 · 10,3 · 10,6</td><td>tắt/bật để so sánh</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="prose muted small">Tất cả được chia tiếp cho <var>c</var><sub>max</sub> để nằm quanh khoảng 0 đến 1, điều neural network học tốt nhất.</p>
+
+  <div class="fxgrid">
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">Hành động</span><h3>Thêm, bớt hoặc giữ</h3></div>
+      <div class="eq"><var>a</var>(<var>t</var>) ∈ { −2, −1, 0, +1, +2 }</div>
+      <dl class="sym">
+        <dt>a(t)</dt><dd>số instance thêm (dương) hoặc bớt (âm) ở đầu bước</dd>
+        <dt>giới hạn</dt><dd>luôn giữ <var>c</var><sub>min</sub> ≤ <var>c</var> ≤ <var>c</var><sub>max</sub>; hành động vượt giới hạn bị cắt</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ghi chú</b><p>Chỉ scale ngang (horizontal) trong bản lõi. Scale dọc (đổi cỡ máy ảo t2.micro sang t2.xlarge) có số đo thật trong bài AWS nên có thể thêm ở phần mở rộng. Migration không có dữ liệu nào nên bỏ. Anh đã chốt phương án này ngày 29/10.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">Reward</span><h3>Phạt vi phạm, phạt chi phí, phạt đổi liên tục</h3></div>
+      <div class="eq"><var>r</var>(<var>t</var>) = −[ <var>w<sub>v</sub></var> · <var>V</var>(<var>t</var>) + <var>w<sub>c</sub></var> · <var>c</var>(<var>t</var>)/<var>c</var><sub>max</sub> + <var>w<sub>s</sub></var> · |<var>a</var>(<var>t</var>)| ]</div>
+      <dl class="sym">
+        <dt>V(t)</dt><dd>tỉ lệ vi phạm của bước (CT8), từ 0 đến 1</dd>
+        <dt>c(t)/c<sub>max</sub></dt><dd>chi phí của bước, quy về 0 đến 1</dd>
+        <dt>|a(t)|</dt><dd>độ lớn thay đổi, để agent không scale qua lại liên tục</dd>
+        <dt>w<sub>v</sub>, w<sub>c</sub>, w<sub>s</sub></dt><dd>weight, mặc định 10; 1; 0,05 (TN4 sẽ quét)</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p><var>V</var> = 0,2; <var>c</var> = 10; <var>c</var><sub>max</sub> = 40; <var>a</var> = +1: <var>r</var> = −(10 × 0,2 + 1 × 0,25 + 0,05 × 1) = −(2 + 0,25 + 0,05) = <b>−2,30</b>.</p>
+      <p>Thêm hai instance cho chắc: <var>V</var> = 0; <var>c</var> = 12: <var>r</var> = −(0 + 0,30 + 0,05) = <b>−0,35</b>. Agent sẽ học rằng hai instance dư rẻ hơn nhiều so với vi phạm. Tỉ số <var>w<sub>v</sub></var>/<var>w<sub>c</sub></var> = 10 nghĩa là một bước vi phạm trọn vẹn đắt bằng 10 bước chạy hết <var>c</var><sub>max</sub> instance.</p></div>
+    </div>
+  </div>
+
+  <ul class="plain prose">
+    <li><b>Một episode</b> là một ngày: 144 bước ở scenario A, 288 ở B, 1.440 ở C. Bắt đầu với số instance bằng <var>c</var><sub>cần</sub> của bước đầu.</li>
+    <li><b>Khi train</b>, mỗi episode bốc ngẫu nhiên một tổ chức và một ngày trong train set, đồng thời làm nhiễu tham số: <var>μ</var> nhân với một số trong khoảng 0,85–1,15, startup time bốc trong một khoảng rộng. Cách này (domain randomization) giúp policy không học thuộc một con số.</li>
+    <li><b>Khi test</b>, mọi policy chạy trên cùng danh sách (tổ chức, ngày) và cùng chuỗi startup time được bốc theo seed, nên so sánh công bằng.</li>
+  </ul>
+</section>
+
+<!-- 7 -->
+<section id="thuat-toan">
+  <div class="head"><span class="sec-n">7</span><h2>Các thuật toán được so sánh</h2></div>
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Tên trong code</th><th>Quyết định thế nào</th><th>Vì sao cần</th></tr></thead>
+    <tbody>
+      <tr><td class="name"><code>static</code><span class="sub2">tĩnh theo đỉnh</span></td><td class="wide">Luôn giữ <var>c</var><sub>cần</sub> của mức tải P99 train set</td><td>Cận chi phí cao nhất, gần như không vi phạm</td></tr>
+      <tr><td class="name"><code>threshold</code><span class="sub2">luật ngưỡng kiểu MANO</span></td><td class="wide"><var>ρ</var> &gt; 0,8 hai bước liền thì +1; <var>ρ</var> &lt; 0,4 hai bước liền thì −1; nghỉ 2 bước sau mỗi lần scale</td><td>Cách OSM, Tacker và nhiều nhà mạng đang làm</td></tr>
+      <tr><td class="name"><code>hpa</code><span class="sub2">Kubernetes HPA</span></td><td class="wide">Công thức CT11 dưới đây, dung sai 10%, chỉ giảm khi mọi khuyến nghị trong window ổn định (mặc định 5 phút, ít nhất 1 bước) đều thấp hơn</td><td>Chuẩn công nghiệp. PPO phải thắng cái này mới có ý nghĩa</td></tr>
+      <tr><td class="name"><code>fcast:&lt;model&gt;</code><span class="sub2">dự báo + luật</span></td><td class="wide"><var>c</var> = <var>c</var><sub>cần</sub>(lớn nhất của P90 dự báo trong khoảng <var>d</var> + <var>Δ</var> tới), với <var>ρ</var><sub>max</sub> = <var>ρ</var><sub>SLA</sub></td><td>Tách phần đóng góp của dự báo khỏi phần đóng góp của RL</td></tr>
+      <tr><td class="name"><code>oracle</code></td><td class="wide">Như dòng trên nhưng dùng tải thật của tương lai</td><td>Trần có thể đạt; đo khoảng cách của từng phương pháp tới trần</td></tr>
+      <tr><td class="name"><code>ppo:base</code></td><td class="wide">PPO, quan sát không có dự báo</td><td>RQ2</td></tr>
+      <tr><td class="name"><code>ppo:fcast:tft_q</code></td><td class="wide">PPO, quan sát có P50/P90 của TFT</td><td>Thiết kế chính của đề tài</td></tr>
+      <tr><td class="name"><code>ppo:fcast:lstm_q</code></td><td class="wide">PPO, quan sát có P50/P90 của LSTM</td><td>Cho biết thay LSTM bằng TFT có giúp PPO không</td></tr>
+      <tr><td class="name"><code>ppo:fcast:perfect</code></td><td class="wide">PPO, quan sát có tải tương lai thật</td><td>Cho biết dự báo tốt nhất có thể giúp PPO bao nhiêu</td></tr>
+      <tr><td class="name"><code>dqn</code>, <code>a2c</code></td><td class="wide">Stable-Baselines3, cùng quan sát với PPO</td><td>Cho thấy kết luận không phụ thuộc một thuật toán</td></tr>
+      <tr><td class="name"><code>ppo_lag</code><span class="sub2">phần mở rộng</span></td><td class="wide">PPO với ràng buộc “vi phạm ≤ 1%” (CT13)</td><td>Bỏ việc chọn tay weight <var>w<sub>v</sub></var></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="fxgrid">
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT11</span><h3>Công thức HPA của Kubernetes</h3></div>
+      <div class="eq"><var>c</var><sub>mới</sub> = ⌈ <var>c</var> × <var>ρ</var><sub>hiện tại</sub> ÷ <var>ρ</var>* ⌉</div>
+      <dl class="sym">
+        <dt>ρ<sub>hiện tại</sub></dt><dd>utilization đo được ở bước vừa xong</dd>
+        <dt>ρ*</dt><dd>utilization mục tiêu, ví dụ 0,6</dd>
+        <dt>dung sai</dt><dd>nếu <var>ρ</var><sub>hiện tại</sub> ÷ <var>ρ</var>* nằm trong 0,9–1,1 thì giữ nguyên</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p>4 instance, bận 90%, mục tiêu 60%: ⌈4 × 0,9 ÷ 0,6⌉ = ⌈6⌉ = <b>6 instance</b>. HPA chỉ phản ứng theo cái đã xảy ra, nên luôn chậm một bước cộng startup time.</p></div>
+    </div>
+
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT12</span><h3>Loss function quantile (pinball) để train TFT và LSTM</h3></div>
+      <div class="eq"><var>L<sub>q</sub></var> = <var>q</var> · (<var>y</var> − <var>ŷ</var>) &nbsp;nếu <var>y</var> ≥ <var>ŷ</var>; &nbsp; (1 − <var>q</var>) · (<var>ŷ</var> − <var>y</var>) &nbsp;nếu <var>y</var> &lt; <var>ŷ</var></div>
+      <dl class="sym">
+        <dt>y</dt><dd>tải thật</dd>
+        <dt>ŷ</dt><dd>tải dự báo ở quantile <var>q</var></dd>
+        <dt>q</dt><dd>quantile muốn dự báo: 0,1 · 0,5 · 0,9</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ</b><p><var>q</var> = 0,9; tải thật 100. Dự báo 90 (thấp hơn 10): mất 0,9 × 10 = <b>9</b>. Dự báo 110 (cao hơn 10): mất 0,1 × 10 = <b>1</b>. Dự báo thấp bị phạt gấp 9 lần, nên model học cách dự báo hơi cao. Với P90 đúng, khoảng 90% số bước có tải thật ≤ P90 (gọi là coverage).</p></div>
+    </div>
+  </div>
+
+  <div class="fx">
+    <div class="fx-h"><span class="fx-id">CT12b</span><h3>TFT “nhìn lại” quá khứ thế nào (attention)</h3></div>
+    <div class="eq"><var>α<sub>i</sub></var> = e<sup><var>s<sub>i</sub></var></sup> ÷ (e<sup><var>s</var><sub>1</sub></sup> + … + e<sup><var>s<sub>n</sub></var></sup>), &nbsp; <var>z</var> = <var>α</var><sub>1</sub>·<var>v</var><sub>1</sub> + … + <var>α<sub>n</sub></var>·<var>v<sub>n</sub></var></div>
+    <dl class="sym">
+      <dt>i, n</dt><dd>i là một bước trong quá khứ mà model được xem; n là số bước đó (A: 144 bước = 1 ngày)</dd>
+      <dt>s<sub>i</sub></dt><dd>điểm “liên quan”: bước i giống tình huống cần dự báo đến đâu. Model tự học cách chấm điểm</dd>
+      <dt>e</dt><dd>số e ≈ 2,718. Lấy e mũ để điểm nào cũng thành số dương</dd>
+      <dt>α<sub>i</sub></dt><dd>weight chú ý (attention) của bước i, từ 0 đến 1, tổng mọi α bằng 1. Phép chia này gọi là Softmax</dd>
+      <dt>v<sub>i</sub></dt><dd>thông tin mà LSTM bên trong TFT đã tóm tắt từ bước i</dd>
+      <dt>z</dt><dd>bản tổng hợp quá khứ đã đánh weight, dùng để tính P10, P50, P90</dd>
+    </dl>
+    <div class="ex"><b class="lab">Ví dụ</b><p>Chỉ xét 3 bước: 10 phút trước có <var>s</var> = 2, cùng giờ hôm qua <var>s</var> = 1, 3 giờ trước <var>s</var> = 0. Ta có e<sup>2</sup> = 7,39; e<sup>1</sup> = 2,72; e<sup>0</sup> = 1; tổng 11,11. Vậy <var>α</var> = 7,39 ÷ 11,11 = <b>0,67</b>; 2,72 ÷ 11,11 = <b>0,24</b>; 1 ÷ 11,11 = <b>0,09</b>. Model dựa 67% vào 10 phút trước, 24% vào cùng giờ hôm qua. Sau khi train, lệnh <code>forecast-explain</code> in các <var>α</var> này ra để xem TFT dựa vào đâu. LSTM không cho xem được điều này.</p></div>
+  </div>
+
+  <div class="sub">
+    <h3>Forecaster</h3>
+    <ul class="plain prose">
+      <li><b>Đơn giản:</b> giữ giá trị cuối (naive), cùng giờ hôm qua, cùng giờ tuần trước, trung bình trượt. Cùng giờ tuần trước thường rất khó thắng trên lưu lượng mạng; TFT và LSTM phải thắng nó mới đáng dùng.</li>
+      <li><b>Thống kê:</b> Holt-Winters có chu kỳ ngày (statsmodels).</li>
+      <li><b>LSTM quantile (mốc so sánh):</b> nhìn lại 1 ngày (144 bước ở A), cùng đầu vào với TFT, dự báo P10/P50/P90 cho <var>H</var> bước tới, train bằng CT12. Giữ lại để trả lời câu “TFT có hơn LSTM không”.</li>
+      <li><b>TFT quantile (forecaster chính):</b> Temporal Fusion Transformer của Lim và cs. (2021), dùng bản cài đặt trong thư viện pytorch-forecasting. Cùng window 144 bước, cùng 3 quantile, cùng CT12. Một model chung cho mọi tổ chức; tải của mỗi chuỗi chia cho trung vị của chính nó trên train set, để không rò rỉ thông tin từ test set.</li>
+      <li><b>Sau này nếu cần:</b> N-HiTS, để xem kết luận có phụ thuộc kiến trúc không.</li>
+    </ul>
+    <p class="prose">TFT gồm 4 khối, nói đơn giản:</p>
+    <ol class="steps prose">
+      <li><b>Chọn biến:</b> cho mỗi đầu vào một weight quan trọng, tổng bằng 1. Ví dụ: tải 0,55; giờ trong ngày 0,25; số luồng 0,12; thứ trong tuần 0,08. Biến vô ích bị gần như tắt.</li>
+      <li><b>LSTM đọc chuỗi:</b> bên trong TFT vẫn có một LSTM đọc quá khứ theo thứ tự thời gian. TFT là LSTM cộng thêm các khối khác, không phải thay hẳn LSTM.</li>
+      <li><b>Attention (CT12b):</b> nhìn lại cả window quá khứ và chọn bước nào đáng tin nhất cho từng bước dự báo.</li>
+      <li><b>Đầu ra quantile:</b> ra cùng lúc P10, P50, P90 cho <var>H</var> bước tới, học bằng pinball loss (CT12).</li>
+    </ol>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Loại đầu vào của TFT</th><th>Scenario A dùng gì</th><th>Ví dụ</th></tr></thead>
+      <tbody>
+        <tr><td class="name">Tĩnh<span class="sub2">không đổi theo thời gian</span></td><td class="wide">Mã tổ chức, đổi thành embedding (một dãy số model tự học để nhận ra “đây là trường nào”); nhóm quy mô theo số instance lúc cao điểm</td><td>inst_0000, nhóm “5–10 instance”</td></tr>
+        <tr><td class="name">Biết trước tương lai</td><td class="wide">Giờ trong ngày (sin, cos), thứ trong tuần, ngày lễ của Séc, kỳ nghỉ của trường đại học</td><td>thứ Hai 9:00, không phải ngày lễ</td></tr>
+        <tr><td class="name">Chỉ biết quá khứ</td><td class="wide">Tải (gói/giây), số luồng <code>n_flows</code>, số byte <code>n_bytes</code></td><td>14.300 pps, 1.200 luồng</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="prose">Đánh giá trước đây của dự án trên SNDZoo (chỉ 1 biến đầu vào, 3 chuỗi) thấy TFT không hơn LSTM, vì phần lớn khối của TFT không có gì để làm. CESNET có nhiều chuỗi, có lịch, có thêm số luồng và số byte, nên lần này TFT có đất dùng. Nếu TFT vẫn không hơn LSTM, đó là kết quả cần báo cáo đúng như nó là.</p>
+    <p class="prose">Forecaster được train trên mọi tổ chức có dữ liệu tốt (khoảng 229 chuỗi thiếu dưới 5%), không chỉ các chuỗi dùng cho RL, để TFT có đủ dữ liệu học. Chia theo thời gian giống RL: tuần 1–28 train, 29–32 validation, 33–40 test.</p>
+  </div>
+
+  <div class="fx">
+    <div class="fx-h"><span class="fx-id">CT13</span><h3>PPO có ràng buộc (PPO-Lagrangian), phần mở rộng</h3></div>
+    <div class="eq"><var>β</var> ← max(0, <var>β</var> + <var>η</var> · (<var>V̄</var> − <var>V</var><sub>max</sub>)), &nbsp; reward = −chi phí − <var>β</var> · <var>V</var></div>
+    <dl class="sym">
+      <dt>β</dt><dd>hệ số phạt vi phạm, tự điều chỉnh trong lúc train</dd>
+      <dt>η</dt><dd>tốc độ điều chỉnh, ví dụ 50</dd>
+      <dt>V̄</dt><dd>tỉ lệ vi phạm trung bình của lượt train vừa xong</dd>
+      <dt>V<sub>max</sub></dt><dd>mức vi phạm cho phép, ví dụ 1% = 0,01</dd>
+    </dl>
+    <div class="ex"><b class="lab">Ví dụ</b><p><var>β</var> = 5; lượt vừa rồi vi phạm 3%: <var>β</var> = 5 + 50 × (0,03 − 0,01) = <b>6</b>, phạt nặng hơn. Lượt sau còn 0,5%: <var>β</var> = 6 + 50 × (0,005 − 0,01) = <b>5,75</b>, nới bớt. Anh chỉ cần nói “vi phạm tối đa 1%”, không phải dò weight.</p></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="danh-gia">
+  <div class="head"><span class="sec-n">8</span><h2>Cách đánh giá</h2></div>
+
+  <div class="sub">
+    <h3>Chia dữ liệu theo thời gian</h3>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Scenario</th><th>Train</th><th>Validation</th><th>Test</th><th>Ghi chú</th></tr></thead>
+      <tbody>
+        <tr><td class="name">A · CESNET-TS24</td><td class="num">tuần 1–28<br>9/10/2023–21/4/2024</td><td class="num">tuần 29–32<br>22/4–19/5/2024</td><td class="num">tuần 33–40<br>20/5–14/7/2024</td><td>Thêm 20% số tổ chức không dùng khi train, để thử trên tổ chức chưa thấy. Mạng học thuật: test set trùng mùa thi và đầu hè nên tải khác thường; báo cáo riêng trước và sau 1/7.</td></tr>
+        <tr><td class="name">B · Vigo KPIs</td><td>70% đầu mỗi chuỗi</td><td>10% tiếp</td><td>20% cuối</td><td>21 chuỗi phiên; giữ 4 chuỗi làm “chưa thấy”.</td></tr>
+        <tr><td class="name">C · AGG23</td><td class="num">25/2–14/4/2023</td><td class="num">15/4–21/4</td><td class="num">22/4–3/5</td><td>Một chuỗi duy nhất.</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="prose muted small">Validation dùng để chọn tham số và checkpoint. test set chỉ chạy một lần cho bảng cuối, để kết quả không bị “chọn cho đẹp”.</p>
+  </div>
+
+  <div class="sub">
+    <h3>Chỉ số</h3>
+    <div class="fxgrid">
+      <div class="fx">
+        <div class="fx-h"><span class="fx-id">CT14</span><h3>Tỉ lệ vi phạm SLA</h3></div>
+        <div class="eq"><var>V̄</var> = (1/<var>T</var>) · Σ<sub><var>t</var></sub> <var>V</var>(<var>t</var>)</div>
+        <dl class="sym">
+          <dt>T</dt><dd>số bước được đánh giá</dd>
+          <dt>V(t)</dt><dd>tỉ lệ thời gian vi phạm trong bước <var>t</var> (CT8)</dd>
+        </dl>
+        <div class="ex"><b class="lab">Ví dụ</b><p>Một ngày 144 bước, cộng các <var>V</var>(<var>t</var>) được 2,9. <var>V̄</var> = 2,9 ÷ 144 = <b>2,0%</b> thời gian vi phạm.</p></div>
+      </div>
+      <div class="fx">
+        <div class="fx-h"><span class="fx-id">CT15</span><h3>Over-provisioning và under-provisioning</h3></div>
+        <div class="eq"><var>O</var> = Σ max(0, <var>c</var> − <var>c</var>*) ÷ Σ <var>c</var>*, &nbsp; <var>U</var> = Σ max(0, <var>c</var>* − <var>c</var>) ÷ Σ <var>c</var>*</div>
+        <dl class="sym">
+          <dt>c*</dt><dd>số instance oracle cần ở bước đó</dd>
+          <dt>O, U</dt><dd>phần trăm over-provisioning, under-provisioning so với nhu cầu thật</dd>
+        </dl>
+        <div class="ex"><b class="lab">Ví dụ</b><p>Bước 1: cần 10, cấp 12 (thừa 2). Bước 2: cần 10, cấp 9 (thiếu 1). <var>O</var> = 2 ÷ 20 = <b>10%</b>; <var>U</var> = 1 ÷ 20 = <b>5%</b>.</p></div>
+      </div>
+    </div>
+    <ul class="plain prose">
+      <li><b>Chất lượng:</b> <var>V̄</var>, trễ p95 (scenario A), tỉ lệ packet loss hoặc từ chối phiên.</li>
+      <li><b>Chi phí:</b> instance-hours (CT9), số instance trung bình, khoảng cách tới oracle = (chi phí − chi phí oracle) ÷ chi phí oracle.</li>
+      <li><b>Ổn định:</b> số lần scale mỗi ngày.</li>
+      <li><b>Dự báo:</b> MAE tính bằng instance (ví dụ “lệch trung bình 0,4 instance”, so được với con số 0,31–0,55 của Subramanya trong báo cáo khảo sát), pinball P90, coverage P90.</li>
+    </ul>
+  </div>
+
+  <div class="sub">
+    <h3>Nhiều seed và kiểm định Welch</h3>
+    <div class="fx">
+      <div class="fx-h"><span class="fx-id">CT16</span><h3>Hai phương pháp khác nhau thật hay do may rủi?</h3></div>
+      <div class="eq"><var>t</var> = (<var>m</var><sub>1</sub> − <var>m</var><sub>2</sub>) ÷ √( <var>s</var><sub>1</sub>²/<var>n</var><sub>1</sub> + <var>s</var><sub>2</sub>²/<var>n</var><sub>2</sub> )</div>
+      <dl class="sym">
+        <dt>m<sub>1</sub>, m<sub>2</sub></dt><dd>trung bình chỉ số của hai phương pháp qua các seed</dd>
+        <dt>s<sub>1</sub>, s<sub>2</sub></dt><dd>độ lệch chuẩn qua các seed (kết quả dao động bao nhiêu)</dd>
+        <dt>n<sub>1</sub>, n<sub>2</sub></dt><dd>số seed, ít nhất 5</dd>
+        <dt>p</dt><dd>xác suất thấy khác biệt lớn như vậy nếu hai phương pháp thật ra ngang nhau; lệnh <code>compare</code> tự tính</dd>
+      </dl>
+      <div class="ex"><b class="lab">Ví dụ (số minh họa)</b><p>PPO vi phạm 1,8; 2,1; 1,6; 2,0; 1,9% qua 5 seed: <var>m</var><sub>1</sub> = 1,88; <var>s</var><sub>1</sub> = 0,19. HPA: 3,0; 3,4; 2,9; 3,3; 3,1%: <var>m</var><sub>2</sub> = 3,14; <var>s</var><sub>2</sub> = 0,21.</p>
+      <p><var>t</var> = (1,88 − 3,14) ÷ √(0,037/5 + 0,043/5) = −1,26 ÷ 0,126 ≈ <b>−10</b>, cho <var>p</var> ≈ 0,00001. Vì <var>p</var> &lt; 0,05, ta được viết “PPO vi phạm ít hơn HPA một cách có ý nghĩa thống kê”. Nếu <var>p</var> = 0,2 thì chỉ được viết “chưa thấy khác biệt rõ”.</p></div>
+    </div>
+  </div>
+
+  <div class="sub">
+    <h3>Đường đánh đổi (Pareto)</h3>
+    <figure>
+      <div class="dgbox small">
+        <svg viewBox="0 0 440 260" role="img" aria-label="Sơ đồ minh họa đường đánh đổi: trục ngang là tỉ lệ vi phạm SLA, trục dọc là chi phí. Đường của phương pháp Y nằm dưới đường của phương pháp X ở mọi mức vi phạm, nên Y tốt hơn.">
+          <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+          <line class="ln" x1="60" y1="210" x2="420" y2="210" marker-end="url(#ah2)"/>
+          <line class="ln" x1="60" y1="210" x2="60" y2="20" marker-end="url(#ah2)"/>
+          <text class="t m" x="240" y="244" text-anchor="middle">tỉ lệ vi phạm SLA (%) →</text>
+          <text class="t m" x="20" y="120" text-anchor="middle" transform="rotate(-90 20 120)">chi phí (instance-hours) →</text>
+          <polyline class="ln" points="85,60 145,108 235,142 375,163"/>
+          <circle class="dot" cx="85" cy="60" r="4.5"/><circle class="dot" cx="145" cy="108" r="4.5"/><circle class="dot" cx="235" cy="142" r="4.5"/><circle class="dot" cx="375" cy="163" r="4.5"/>
+          <text class="t" x="385" y="158">X</text>
+          <polyline class="ln acc" points="85,92 135,138 225,166 365,183"/>
+          <circle class="dot acc" cx="85" cy="92" r="4.5"/><circle class="dot acc" cx="135" cy="138" r="4.5"/><circle class="dot acc" cx="225" cy="166" r="4.5"/><circle class="dot acc" cx="365" cy="183" r="4.5"/>
+          <text class="t a" x="375" y="196">Y</text>
+          <line class="ln" x1="290" y1="70" x2="240" y2="110" marker-end="url(#ah2)"/>
+          <text class="t m" x="294" y="64">tốt hơn: thấp và trái</text>
+        </svg>
+      </div>
+      <figcaption>Minh họa, không phải kết quả. Mỗi chấm là một lần chạy với một mức tham số (HPA đổi <var>ρ</var>*; dự báo + luật đổi P50, P70, P90, P95; PPO đổi <var>w<sub>v</sub></var>). Một phương pháp tốt hơn khi đường của nó nằm thấp hơn ở mọi mức vi phạm. Nhìn đường tránh được trường hợp “PPO rẻ hơn nhưng vi phạm nhiều hơn” mà không biết kết luận gì.</figcaption>
+    </figure>
+  </div>
+
+  <div class="sub">
+    <h3>Bộ thí nghiệm</h3>
+    <div class="tablebox">
+    <table>
+      <thead><tr><th>Mã</th><th>Câu hỏi</th><th>Chạy gì</th><th>Ra gì</th></tr></thead>
+      <tbody>
+        <tr><td class="name">TN1</td><td>Dự báo tốt đến đâu? (RQ1)</td><td class="wide">Các forecaster ở mục 7 (đơn giản, Holt-Winters, LSTM, TFT), thêm TFT bỏ đặc trưng lịch; scenario A, B, C</td><td>Bảng MAE theo instance, pinball P90, coverage; độ quan trọng biến và attention của TFT</td></tr>
+        <tr><td class="name">TN2</td><td>Ai điều khiển tốt nhất? (RQ2)</td><td class="wide">Mọi policy ở mục 7, 5 seed, scenario A và B, test set</td><td>Bảng chính của luận văn + so sánh từng cặp</td></tr>
+        <tr><td class="name">TN3</td><td>Khởi động chậm thì sao? (RQ3)</td><td class="wide">A: 0, 1, 2, 5, 10 phút. C: như vậy với bước 1 phút. B: 0, 15, 30, 60, 120 s</td><td>Hình “lợi ích của dự báo theo startup time”</td></tr>
+        <tr><td class="name">TN4</td><td>Đánh đổi chi phí và vi phạm (RQ2)</td><td class="wide">Mỗi phương pháp 4–6 mức tham số</td><td>Đường Pareto</td></tr>
+        <tr><td class="name">TN5</td><td>Tổng quát hóa (RQ4)</td><td class="wide">Tổ chức chưa thấy; chuỗi Vigo chưa thấy; Telecom Italia; tùy chọn: CESNET-TimeSeries26 giai đoạn 2024–2026</td><td>Bảng: kết quả giảm bao nhiêu khi ra ngoài train set</td></tr>
+        <tr><td class="name">TN6</td><td>Kết luận có bền không?</td><td class="wide"><var>μ</var> ±20%, intra-step fluctuation ×1,5 và ×2, <var>D</var> = 1 / 1,5 / 3 ms, weight reward</td><td>Bảng độ nhạy cho chương thảo luận</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section id="lo-trinh">
+  <div class="head"><span class="sec-n">9</span><h2>Lộ trình 8 giai đoạn và lệnh anh chạy</h2></div>
+  <p class="prose">Mỗi giai đoạn có bốn phần: <b>tôi làm</b> gì, <b>anh chạy</b> lệnh nào, <b>từng lệnh làm gì</b> (bảng giải thích, ghi cả file kết quả nằm ở đâu), và <b>đạt khi</b> nào. Lệnh viết cho PowerShell trên Windows, chạy trong thư mục repo sau khi đã kích hoạt môi trường ảo. Tên lệnh và tham số có thể đổi nhẹ khi viết code; tôi sẽ cập nhật README trong repo cho khớp. Thời gian là ước lượng thô, tính theo buổi làm việc.</p>
+
+  <div class="phases">
+    <div class="phase">
+      <div class="pn">0<small>1 buổi</small></div>
+      <div class="body">
+        <h3>Khởi tạo repo và môi trường Python</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p><b>Xong 29/10.</b> Trong <code>D:\Git_repo\NFVScaleGym</code>: <code>pyproject.toml</code>, <code>.gitignore</code> (bỏ qua <code>Data\</code>, <code>results\</code>), README tiếng Việt, lệnh <code>python -m nfvscale info</code>, test. Anh tự chạy <code>git init</code> (lệnh trong README).</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>cd "D:\Git_repo\NFVScaleGym"
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -U pip
+pip install -e ".[dev]"
+pytest -q
+python -m nfvscale info</code></pre></div>
+            <p class="muted small">Nếu PowerShell chặn <code>Activate.ps1</code>, chạy một lần <code>Set-ExecutionPolicy -Scope CurrentUser RemoteSigned</code>.</p>
+          </div>
+        </div>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>cd "D:\Git_repo\NFVScaleGym"</code></td><td>Vào thư mục repo. Mọi lệnh sau đều chạy ở đây.</td><td></td></tr><tr><td><code>py -3.13 -m venv .venv</code></td><td>Tạo một môi trường Python riêng trong thư mục <code>.venv</code>, để thư viện của đề tài không lẫn với các dự án khác trên máy. Chỉ làm một lần.</td><td>thư mục <code>.venv\</code></td></tr><tr><td><code>.\.venv\Scripts\Activate.ps1</code></td><td>Bật môi trường đó. Đầu dòng lệnh sẽ hiện <code>(.venv)</code>. Mỗi lần mở window PowerShell mới phải chạy lại.</td><td></td></tr><tr><td><code>python -m pip install -U pip</code></td><td>Nâng cấp pip (công cụ cài thư viện). Thư viện cesnet-tszoo cần pip mới mới cài được.</td><td></td></tr><tr><td><code>pip install -e ".[dev]"</code></td><td>Cài gói <code>nfvscale</code> của đề tài cùng các thư viện nó cần (numpy, pandas...). <code>-e</code> nghĩa là sửa code có tác dụng ngay, không phải cài lại; <code>[dev]</code> cài thêm pytest để chạy test.</td><td></td></tr><tr><td><code>pytest -q</code></td><td>Chạy mọi test tự động trong <code>tests\</code>. Test chạy trên dữ liệu giả nên không cần mạng. Mỗi dấu chấm là một test qua, chữ F là một test hỏng.</td><td>dòng cuối “N passed”</td></tr><tr><td><code>python -m nfvscale info</code></td><td>In phiên bản các thư viện, đường dẫn dữ liệu và kết quả, bộ dữ liệu nào đã chuẩn bị.</td><td></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> <code>pytest</code> in ra “16 passed”, không có “failed”; <code>info</code> không có dòng “CHƯA CÀI”.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">1<small>2–3 buổi</small></div>
+      <div class="body">
+        <h3>Tải dữ liệu và lớp dataset</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p><b>Xong 29/10</b> (Telecom Italia để sau). Adapter cho CESNET-TS24, CESNET-AGG23, Vigo KPIs. Bảng chung và <code>meta.json</code>. Lệnh <code>validate</code> kiểm tra: khoảng trống, giá trị âm, đoạn hằng số kéo dài, số 0 bị chèn hàng loạt, nhảy bậc bất thường. Lệnh <code>explore</code> vẽ tải và đếm số tổ chức hợp với scenario A.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>python -m nfvscale download cesnet_ts24
+python -m nfvscale download cesnet_agg23
+python -m nfvscale download vigo_kpi
+python -m nfvscale prepare cesnet_ts24
+python -m nfvscale validate cesnet_ts24
+python -m nfvscale explore cesnet_ts24 --vnf fw_t2micro</code></pre></div>
+          </div>
+        </div>
+        <p class="muted small">Đầu ra: <code>Data\processed\cesnet_ts24\</code> và báo cáo <code>results\explore\cesnet_ts24__fw_t2micro\report.html</code> có hình tải của các tổ chức, bảng “đỉnh cần bao nhiêu instance”. Dung lượng tải về sẽ được ghi lại ở bước này.</p>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>download cesnet_ts24</code></td><td>Tải raw file CESNET-TimeSeries24 (khoảng 810 MB, định dạng HDF5). Thư viện tự kiểm SHA-256 (mã kiểm tra file không hỏng); mạng đứt thì tự tải tiếp từ chỗ dừng.</td><td><code>Data\tszoo\databases\</code></td></tr><tr><td><code>download cesnet_agg23</code></td><td>Tải CESNET-AGG23: tải của cả mạng CESNET2, mỗi phút một điểm. Dùng ở bước 3 để tạo dao động bên trong mỗi 10 phút.</td><td>như trên</td></tr><tr><td><code>download vigo_kpi</code></td><td>Tải số phiên của nhà mạng Vigo (dùng cho scenario B, 5G UPF).</td><td>như trên</td></tr><tr><td><code>prepare cesnet_ts24</code></td><td>Đọc raw file, đổi n_packets thành gói/giây (chia 600), đặt mọi chuỗi lên lưới 10 phút đều, ô thiếu để trống. Mọi bước sau chỉ đọc bảng chuẩn này, không đọc lại raw file.</td><td><code>Data\processed\cesnet_ts24\series.parquet</code>, <code>meta.json</code></td></tr><tr><td><code>validate cesnet_ts24</code></td><td>Kiểm tra chất lượng từng chuỗi: trùng mốc thời gian, số âm (lỗi nặng), ô thiếu, số 0 lạc loài, đoạn đứng yên, nhảy bậc bất thường (cảnh báo).</td><td><code>validate_report.csv</code></td></tr><tr><td><code>explore cesnet_ts24 --vnf ...</code></td><td>Với một VNF profile, tính mỗi institution cần bao nhiêu instance lúc cao điểm (CT2), đánh dấu institution đủ điều kiện (3–40 instance, thiếu ≤ 5%), vẽ hình tải.</td><td><code>results\explore\...\report.html</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> <code>validate</code> không báo lỗi mức ERROR, và có ít nhất khoảng 30 tổ chức có đỉnh cần 3–40 instance. Nếu ít hơn, ta nới khoảng hoặc dùng subnet.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">2<small>1–2 buổi</small></div>
+      <div class="body">
+        <h3>VNF profile và bảng provenance</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p><b>Xong 30/10.</b> Các file profile: <code>fw_t2micro</code>, <code>ids_snort_t2micro</code>, <code>nat_t2micro</code>, <code>nat_t2xlarge</code>, <code>upf_oai_1core</code>. Mẫu khởi động cho container và máy ảo. Lệnh <code>provenance</code>. Soạn sẵn email tiếng Anh xin dữ liệu 5G3E và 5GC-Bench (<code>docs\emails\</code>). UPF: μ = 665 phiên (1 lõi bận 100%), tức khoảng 500 phiên ở utilization 75%.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>python -m nfvscale profiles
+python -m nfvscale provenance --scenario A_fw_cesnet</code></pre></div>
+            <p class="muted small">Tùy chọn: gửi hai email xin dữ liệu. Không gửi cũng không ảnh hưởng các giai đoạn sau.</p>
+          </div>
+        </div>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>profiles</code></td><td>In bảng các VNF profile: năng lực μ, startup time, giá, SLA, utilization tối đa ρ<sub>SLA</sub>, và mỗi số là đo thật, suy ra hay giả định.</td><td>màn hình</td></tr><tr><td><code>provenance --scenario A_fw_cesnet</code></td><td>In bảng “tham số, giá trị, lấy từ đâu, loại” của scenario A. Đây là bảng dán vào chương phương pháp của luận văn.</td><td><code>results\provenance\A_fw_cesnet.md</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> bảng provenance in ra đủ các hàng như ở mục 3, mỗi hàng có nguồn và loại.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">3<small>3–4 buổi</small></div>
+      <div class="body">
+        <h3>Simulator lõi và kiểm chứng</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p><b>Xong 30/10</b> (55 test qua; check-sim trên dữ liệu thật: lệch p95 dưới 3% ở utilization cố định, 98% số phút lệch dưới 10%). Các công thức CT1–CT10. Test tự động: tải phục vụ + tải bị bỏ = tải đến; trễ tăng khi tải tăng; cùng seed cho cùng kết quả; khớp công thức CT4 khi không có dao động. Kiểm chứng thêm bằng một mô phỏng từng gói tin trên vài khung 10 phút, so với công thức.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>python -m nfvscale prepare cesnet_agg23
+pytest -q
+python -m nfvscale check-sim --scenario A_fw_cesnet</code></pre></div>
+          </div>
+        </div>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>prepare cesnet_agg23</code></td><td>Như prepare ở bước 1, nhưng cho AGG23. Simulator bốc các khung 10 phút từ bảng này để làm tải lên xuống trong từng bước (CT8).</td><td><code>Data\processed\cesnet_agg23\</code></td></tr><tr><td><code>pytest -q</code></td><td>Chạy lại mọi test, giờ có thêm test của simulator (ví dụ số trong mục 5, bảo toàn tải, cùng seed cùng kết quả).</td><td></td></tr><tr><td><code>check-sim --scenario A_fw_cesnet</code></td><td>Kiểm chứng simulator bốn phần: (1) code ra đúng các ví dụ số trong mục 5; (2) mô phỏng từng gói tin ở utilization cố định, so trễ p95 với công thức; (3) như (2) trên 20 bước 10 phút thật; (4) bảo toàn tải, tất định theo seed.</td><td><code>results\check_sim\A_fw_cesnet\</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> mọi test qua, và <code>check-sim</code> báo p95 của mô phỏng từng gói lệch công thức dưới 10%. Nếu xin được 5G3E, thêm một bước: CPU mô phỏng so với CPU đo thật của từng container.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">4<small>2–3 buổi</small></div>
+      <div class="body">
+        <h3>Môi trường Gym, baseline và bộ đánh giá</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p><b>Xong 31/10</b> (nhánh dev, 64 test qua). Trên val set thật (588 ngày × 5 seed): oracle vi phạm 0,3% với 74 instance-hours/ngày; static 0,8% với 177; hpa 6,7% với 85; threshold 10,2% với 75. Môi trường Gymnasium với các khối quan sát; baseline <code>static</code>, <code>threshold</code>, <code>hpa</code>, <code>oracle</code>; lệnh <code>evaluate</code>, <code>compare</code>, <code>plot-day</code>.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>pip install -e ".[dev]"
+python -m nfvscale evaluate --scenario A_fw_cesnet --policies static threshold hpa oracle --split val
+python -m nfvscale compare results\A_fw_cesnet\val
+python -m nfvscale plot-day --run results\A_fw_cesnet\val --day 2024-05-02</code></pre></div>
+          </div>
+        </div>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>pip install -e ".[dev]"</code></td><td>Cài lại gói vì bước này thêm hai thư viện: gymnasium (chuẩn môi trường cho reinforcement learning) và scipy (kiểm định thống kê).</td><td></td></tr><tr><td><code>evaluate --scenario A_fw_cesnet --policies ... --split val</code></td><td>Với mỗi institution × mỗi ngày của val set (bỏ ngày thiếu quá 20%) × mỗi seed, cho từng policy điều khiển simulator suốt một ngày (144 bước). Cùng seed thì mọi policy gặp cùng tải, cùng dao động và cùng startup time, nên khác biệt chỉ do cách quyết định.</td><td><code>results\A_fw_cesnet\val\episodes.csv</code> (mỗi dòng một ngày), <code>steps.parquet</code> (từng bước, seed đầu), <code>meta.json</code></td></tr><tr><td><code>compare results\A_fw_cesnet\val</code></td><td>Gộp <code>episodes.csv</code> thành bảng trung bình ± độ lệch qua các seed; so từng ngày với hpa (tốt hơn bao nhiêu % số ngày, p-value); vẽ hình Pareto; tự kiểm tra thứ tự hợp lý ở ô “Đạt khi”.</td><td><code>summary_mean.csv</code>, <code>paired.csv</code>, <code>pareto.png</code></td></tr><tr><td><code>plot-day --run ... --day 2024-05-02</code></td><td>Vẽ một ngày của một institution (mặc định institution tải lớn nhất): tải quy ra instance, số instance thật sự cần, số instance mỗi policy cấp, và % vi phạm của từng bước. Dùng để nhìn tận mắt vì sao một policy vi phạm.</td><td><code>...\val\plots\day_2024-05-02_&lt;institution&gt;.png</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> (sửa 01/11) <code>oracle</code> vi phạm dưới 1% và không policy nào vừa rẻ hơn vừa ít vi phạm hơn nó; <code>static</code> vi phạm dưới 1% và đắt nhất; <code>hpa</code>, <code>threshold</code> rẻ hơn static nhưng vi phạm nhiều hơn oracle. Một policy được phép rẻ hơn oracle nếu nó under-provisioning: trên máy anh, threshold rẻ hơn oracle 4% nhưng vi phạm gấp 31 lần (10,4% so với 0,3%). Đó là đánh đổi, không phải lỗi. Bản cũ đòi “oracle rẻ nhất” là quá chặt.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">5<small>3–4 buổi</small></div>
+      <div class="body">
+        <h3>Forecaster</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p>Các forecaster ở mục 7: TFT qua pytorch-forecasting (cài thêm bằng <code>pip install -e ".[forecast]"</code>), LSTM quantile cùng đầu vào, các cách đơn giản. Lệnh <code>forecast-train</code>, <code>forecast-bench</code>, <code>forecast-explain</code> (in độ quan trọng biến và attention của TFT), baseline <code>fcast:&lt;model&gt;</code>.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code><span class="c-cm"># cài thêm thư viện cho TFT (một lần)</span>
+pip install -e ".[dev,forecast]"
+<span class="c-cm"># thử nhanh vài chục giây xem chạy được không</span>
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model tft_q --quick
+<span class="c-cm"># train thật (mỗi model khoảng 30–90 phút trên CPU)</span>
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model tft_q
+python -m nfvscale forecast-train --scenario A_fw_cesnet --model lstm_q
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models naive season_day season_week holt_winters lstm_q tft_q
+python -m nfvscale forecast-explain --scenario A_fw_cesnet --model tft_q
+python -m nfvscale evaluate --scenario A_fw_cesnet --policies hpa fcast:season_week fcast:tft_q oracle --split val --out results\A_fw_cesnet\val_fcast
+python -m nfvscale compare results\A_fw_cesnet\val_fcast
+<span class="c-cm"># cho bước 6: cache dự báo của train set và test</span>
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q season_week --split train
+python -m nfvscale forecast-bench --scenario A_fw_cesnet --models tft_q season_week --split test</code></pre></div>
+          </div>
+        </div>
+        <p class="muted small">Thời gian đo trên máy 4 CPU: bản <code>--quick</code> 10–20 giây; bản đầy đủ khoảng 2–3 phút mỗi epoch, tự dừng khi val không tốt lên 4 epoch liền. Cần khoảng 4–6 GB RAM trống; thiếu thì thêm <code>--max-series 80</code>.</p>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>pip install -e ".[dev,forecast]"</code></td><td>Cài thêm pytorch-forecasting (kéo theo torch và lightning, khoảng 1 GB). Trên Windows pip cài bản torch chạy CPU.</td><td></td></tr><tr><td><code>forecast-train --model tft_q --quick</code></td><td>Train TFT trên 20 institution, 2 epoch × 20 batch, chỉ để biết code chạy được trên máy anh.</td><td>bị bản đầy đủ ghi đè</td></tr><tr><td><code>forecast-train --model tft_q / lstm_q</code></td><td>Đọc 224 institution đủ dữ liệu (thiếu ≤ 5%), bỏ 5 institution unseen. Mỗi epoch bốc ngẫu nhiên 300 batch × 128 window (mỗi window: 144 bước nhìn lại + 6 bước cần đoán), tối đa 30 epoch; giữ model có sai số val thấp nhất.</td><td><code>runs\forecast\A_fw_cesnet\&lt;model&gt;\best.ckpt</code>, <code>train_info.json</code> (thời gian, số epoch), <code>log\</code> (sai số từng epoch)</td></tr><tr><td><code>forecast-bench --models ...</code></td><td>Cho từng model đoán P10, P50, P90 của 6 bước tới tại mọi bước 10 phút của val set, cho cả 26 institution; so với tải thật. Sai số đổi ra số instance (sai 2.746 pps = sai 1 instance). In bảng, tách nhóm train và unseen, và tự chấm điều kiện đạt.</td><td>màn hình; <code>results\forecast\A_fw_cesnet\bench_val.csv</code>; cache <code>...\&lt;model&gt;\pred_val.parquet</code> (dùng cho fcast và PPO)</td></tr><tr><td><code>forecast-explain --model tft_q</code></td><td>Lấy 4.000 window val ngẫu nhiên, đọc weight chọn biến (TFT dựa bao nhiêu % vào tải quá khứ, giờ, ngày lễ...) và attention theo lag (nhìn lại 10 phút trước hay cùng giờ hôm qua).</td><td><code>...\tft_q\explain.png</code>, <code>explain.json</code>, <code>explain_variables.csv</code></td></tr><tr><td><code>evaluate ... fcast:tft_q ... --out ...val_fcast</code></td><td>Chạy policy “dự báo + luật”: cấp đủ instance cho P90 dự báo (nhân hệ số đỉnh phút) trong khoảng tới khi instance mới kịp khởi động. Giống oracle nhưng dùng dự báo thay tải thật.</td><td><code>results\A_fw_cesnet\val_fcast\</code></td></tr><tr><td><code>compare results\A_fw_cesnet\val_fcast</code></td><td>Bảng so sánh, so từng ngày với hpa, hình Pareto, như bước 4.</td><td>màn hình, <code>pareto.png</code></td></tr><tr><td><code>forecast-bench ... --split train / test</code></td><td>Tạo cache dự báo cho train set (PPO học ở bước 6) và test (đánh giá cuối).</td><td><code>pred_train.parquet</code>, <code>pred_test.parquet</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> <code>tft_q</code> có MAE thấp hơn <code>season_week</code>, coverage P90 trong khoảng 85–95%, và <code>forecast-explain</code> cho thấy calendar feature có weight khác 0. So <code>tft_q</code> với <code>lstm_q</code>: hơn hay không đều ghi lại. Nếu TFT không thắng <code>season_week</code>, ta xem lại đầu vào trước khi sang RL.</p>
+        <p><b>Kết quả lần chạy đầu (02/11, tôi chạy trên máy 4 CPU, val set, 26 institution):</b> đạt cả ba điều kiện. Sai số P50 trung bình: <code>tft_q</code> 0,60 instance, <code>lstm_q</code> 0,62, <code>holt_winters</code> 0,71 (bộ đơn giản tốt nhất), <code>season_week</code> 0,97. Tải thật ≤ P90 ở 89,7% số lần với TFT. TFT hơn LSTM rõ nhất ở 5 institution unseen (0,55 so với 0,62; LSTM để khoảng P10–P90 quá rộng cho institution lạ). Calendar feature chiếm 25% weight phần nhìn lại; attention cao nhất ở khoảng 23 giờ trước, tức TFT dựa vào “cùng giờ hôm qua”. Khi đem dự báo đi co giãn (<code>fcast:tft_q</code>): vi phạm 4,4% so với 6,7% của hpa với chi phí gần bằng (+2%), nhưng còn xa oracle (0,3%): đó là chỗ PPO ở bước 6 phải lấp.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">6<small>3–5 buổi</small></div>
+      <div class="body">
+        <h3>Agent RL</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p>Bọc PPO, DQN, A2C của Stable-Baselines3; lệnh <code>train</code> có chế độ <code>--quick</code> để thử nhanh; ghi TensorBoard và checkpoint; chọn checkpoint theo tập validation.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code><span class="c-cm"># thử 5 phút xem chạy được không</span>
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs base --seed 0 --quick
+<span class="c-cm"># chạy thật, 5 seed mỗi cấu hình</span>
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs base --seeds 0 1 2 3 4
+python -m nfvscale train --scenario A_fw_cesnet --algo ppo --obs fcast:tft_q --seeds 0 1 2 3 4
+tensorboard --logdir runs</code></pre></div>
+          </div>
+        </div>
+        <p class="muted small">Trên TensorBoard, đường <code>ep_rew_mean</code> nên tăng rồi đi ngang; đường <code>val/violation</code> nên giảm. Đo trên máy 4 CPU: 500.000 bước mất khoảng 7 phút mỗi seed (torch phải dùng 1 luồng; code đã tự đặt). Cần cache dự báo tft_q của train set trước (<code>forecast-bench --split train</code>, khoảng 40 phút).</p>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>train --algo ppo --obs base --seed 0 --quick</code></td><td>Train PPO vài phút để kiểm tra code và đo tốc độ.</td><td>thời gian ước tính</td></tr><tr><td><code>train --obs base --seeds 0 1 2 3 4</code></td><td>Train 5 agent PPO (5 seed khác nhau), quan sát không có dự báo.</td><td><code>runs\</code>: model + nhật ký</td></tr><tr><td><code>train --obs fcast:tft_q --seeds ...</code></td><td>Như trên nhưng quan sát có P50/P90 của TFT. So hai nhóm này trả lời câu hỏi chính: dự báo có giúp RL không.</td><td>như trên</td></tr><tr><td><code>tensorboard --logdir runs</code></td><td>Mở trang web theo dõi đường học: reward trung bình và tỉ lệ vi phạm trên val set theo thời gian train.</td><td>trình duyệt, http://localhost:6006</td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> ít nhất 4 trên 5 seed hội tụ, và PPO trên validation không tệ hơn <code>threshold</code>.</p>
+        <p><b>Kết quả lần chạy đầu (07/11, máy 4 CPU, val set):</b> đạt. <code>ppo:base</code> 5/5 seed hội tụ, <code>ppo:fcast:tft_q</code> 4/5; reward val khoảng −85 so với threshold −186 và hpa −142. Khi evaluate, PPO vi phạm 1,4% (hpa 6,7%, oracle 0,3%) nhưng tốn hơn oracle 80%: reward tính chi phí theo c ÷ c_max của từng institution nên ở institution lớn một instance thừa rất rẻ với agent. TN4 (quét w_v) sẽ cho thấy đường đánh đổi. Code đã commit lên <code>dev</code> (fbf3467).</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">7<small>3–5 buổi</small></div>
+      <div class="body">
+        <h3>Thí nghiệm chính và báo cáo</h3>
+        <div class="roles">
+          <div><h4>Tôi làm</h4><p>File cấu hình cho TN1–TN6 (scenario B, C chưa có dữ liệu nên chưa có). Lệnh <code>run-exp</code> chạy từng thí nghiệm, bỏ qua bước đã xong, có <code>--quick</code> để thử. Lệnh <code>report</code> gom mọi kết quả thành bảng (CSV, Markdown) và hình PNG để đưa vào luận văn. Mỗi kết quả ghi kèm commit và cấu hình đã sinh ra nó.</p></div>
+          <div><h4>Anh chạy</h4>
+            <div class="cmd"><button class="copy" type="button">Chép</button><pre><code>python -m nfvscale run-exp configs\experiments\tn1_forecast.yaml
+python -m nfvscale run-exp configs\experiments\tn2_main.yaml
+python -m nfvscale run-exp configs\experiments\tn3_startup.yaml
+python -m nfvscale run-exp configs\experiments\tn4_pareto.yaml
+python -m nfvscale run-exp configs\experiments\tn5_generalize.yaml
+python -m nfvscale run-exp configs\experiments\tn6_sensitivity.yaml
+python -m nfvscale report --out reports\thesis</code></pre></div>
+          </div>
+        </div>
+        <div class="explain"><h4>Từng lệnh làm gì</h4><div class="tw"><table class="cmdx"><thead><tr><th>Lệnh</th><th>Làm gì</th><th>Ra gì, xem ở đâu</th></tr></thead><tbody><tr><td><code>run-exp configs\experiments\tnX.yaml</code></td><td>Chạy trọn một thí nghiệm (TN1–TN6) theo file cấu hình: policy nào, bao nhiêu seed, quét tham số gì.</td><td><code>results\</code></td></tr><tr><td><code>report --out reports\thesis</code></td><td>Gom kết quả mọi thí nghiệm thành bảng (CSV, Markdown) và hình PNG đưa thẳng vào luận văn.</td><td><code>reports\thesis\</code></td></tr></tbody></table></div></div>
+        <p class="pass"><b>Đạt khi</b> <code>reports\thesis</code> có đủ bảng và hình cho TN1–TN6, và mọi số trong luận văn lấy từ đó, không chép tay.</p>
+        <p><b>Trạng thái 07/11:</b> code xong và đã commit lên <code>dev</code> (051c216); tôi đã chạy thử trên dữ liệu thật với ít ngày, các bảng và hình ra đúng. Bản đầy đủ TN1–TN6 anh chạy trên máy anh, theo thứ tự TN1, TN2 (train các model RL), rồi TN3–TN6.</p>
+      </div>
+    </div>
+
+    <div class="phase">
+      <div class="pn">+<small>tùy thời gian</small></div>
+      <div class="body">
+        <h3>Mở rộng</h3>
+        <ul class="plain">
+          <li>PPO-Lagrangian (CT13).</li>
+          <li>Scale dọc: đổi t2.micro sang t2.xlarge, dùng số đo thật của bài AWS (NAT 9.000 lên 26.000 gói/s).</li>
+          <li>Chuỗi hai VNF (firewall rồi IDS), mỗi VNF một agent hoặc một agent chung.</li>
+          <li>Adapter 5G3E để kiểm chứng simulator bằng CPU đo thật, nếu xin được dữ liệu.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="doc-ket-qua">
+  <div class="head"><span class="sec-n">10</span><h2>Đọc và so sánh kết quả</h2></div>
+  <p class="prose">Lệnh <code>compare</code> in ra hai bảng như dưới đây. <b>Các số dưới đây là số bịa để tập đọc bảng, không phải kết quả.</b></p>
+  <div class="cmd"><span class="cap">Ví dụ đầu ra của compare (số minh họa)</span><button class="copy" type="button">Chép</button><pre><code>Scenario A_fw_cesnet · test set · 5 seed · khởi động 2 phút
+
+policy           vi phạm %    instance TB   instance-hours/ngày   packet loss %   scale/ngày
+static               0,0 ± 0,0    24,0          576                 0,00         0
+threshold            4,1 ± 0,3    11,2          269                 0,21        31
+hpa                  3,1 ± 0,2    11,8          283                 0,12        26
+fcast:tft_q          1,6 ± 0,1    12,4          298                 0,04        18
+ppo:base             2,4 ± 0,6    11,5          276                 0,08        40
+ppo:fcast:tft_q      1,2 ± 0,3    11,9          286                 0,03        22
+oracle               0,3 ± 0,0    10,6          254                 0,00        20
+
+So sánh từng cặp (Welch, chỉ số: vi phạm %)
+ppo:fcast:tft_q   vs hpa            −1,9 điểm   p = 0,0004   có ý nghĩa
+ppo:fcast:tft_q   vs ppo:base       −1,2 điểm   p = 0,011    có ý nghĩa
+ppo:fcast:tft_q   vs fcast:tft_q    −0,4 điểm   p = 0,07     chưa đủ chắc</code></pre></div>
+
+  <ol class="steps prose">
+    <li><b>Nhìn <code>oracle</code> và <code>static</code> trước.</b> Đó là trần và sàn. Mọi phương pháp khác phải nằm giữa; nếu không, nghi lỗi trước khi nghi thuật toán.</li>
+    <li><b>So từng phương pháp với <code>hpa</code> trên cả hai cột vi phạm và chi phí.</b> Thắng cả hai cột là thắng thật. Thắng một cột, thua một cột thì mở hình Pareto của TN4 mới kết luận được.</li>
+    <li><b>Chỉ viết “tốt hơn” khi <var>p</var> &lt; 0,05.</b> Ở ví dụ, PPO có dự báo vi phạm ít hơn HPA và ít hơn PPO không dự báo một cách chắc chắn.</li>
+    <li><b>So <code>ppo:fcast:tft_q</code> với <code>ppo:base</code></b> để trả lời “dự báo có giúp PPO không”. So thêm với <code>ppo:fcast:lstm_q</code> để biết TFT có đáng hơn LSTM khi đưa vào PPO không.</li>
+    <li><b>So <code>ppo:fcast:tft_q</code> với <code>fcast:tft_q</code></b> để trả lời “có cần RL không, hay dự báo + luật là đủ”. Ở ví dụ, <var>p</var> = 0,07 nên chưa thể nói PPO hơn. Đây là kiểu kết quả nên báo cáo đúng như nó là; báo cáo khảo sát cho thấy nhiều bài DRL chỉ hơn baseline mạnh vài phần trăm.</li>
+    <li><b>Mở hình một ngày</b> (<code>plot-day</code>) để hiểu vì sao: lúc tải tăng sáng thứ Hai, phương pháp nào tăng instance trước khi tải đến, phương pháp nào chạy theo sau.</li>
+  </ol>
+  <div class="note">
+    <span class="t">Cột “scale/ngày”</span>
+    <p>PPO không dự báo ở ví dụ scale 40 lần mỗi ngày, gần gấp đôi các phương pháp khác. Nếu thấy vậy trong kết quả thật, tăng <var>w<sub>s</sub></var> trong reward, hoặc ghi vào luận văn là điểm yếu. Nhà mạng không thích VNF bị bật tắt liên tục.</p>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="bai-hoc">
+  <div class="head"><span class="sec-n">11</span><h2>Bài học từ gym cũ và cách gym mới tránh</h2></div>
+  <p class="prose">Không dùng code cũ, nhưng giữ lại những gì bản rà soát ngày 26/10 đã phát hiện, để không lặp lại.</p>
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Vấn đề ở gym cũ</th><th>Gym mới làm gì</th></tr></thead>
+    <tbody>
+      <tr><td class="wide">Tải SNDZoo sinh bằng công thức bash có <code>$RANDOM</code></td><td class="wide">Tải từ lưu lượng mạng thật; nguồn ghi trong <code>meta.json</code></td></tr>
+      <tr><td class="wide">Mọi chỉ số là trung bình trượt 5 phút của Prometheus, làm mượt đột biến</td><td class="wide">Dùng số đếm thật của mỗi khung; dao động trong khung lấy từ dữ liệu 1 phút (CT8)</td></tr>
+      <tr><td class="wide">Script ép 08:00–10:00 về 0 mỗi ngày; ngày tháng bị đổi nhãn</td><td class="wide">Giữ nguyên thời gian gốc; <code>validate</code> báo khi có đoạn 0 hoặc hằng số kéo dài</td></tr>
+      <tr><td class="wide">Chuẩn hoá min-max theo cả file, lẫn thông tin của test set vào train</td><td class="wide">Mọi thống kê chuẩn hoá chỉ tính trên train set</td></tr>
+      <tr><td class="wide"><code>peak_instances</code> tự chọn, không khớp CPU thật (WEB đỉnh khoảng 2,1 lõi nhưng cấu hình 6 instance)</td><td class="wide">Số instance tính ra từ tải thật ÷ năng lực đo thật (CT2)</td></tr>
+      <tr><td class="wide">Một hàng đợi M/M/1 cho cả nhóm instance</td><td class="wide">Mỗi instance một hàng đợi (CT4); kiểm chứng bằng mô phỏng từng gói</td></tr>
+      <tr><td class="wide"><code>vertical_alpha</code> = 0,9 sai với VNF đơn luồng (Mosquitto, Snort 2)</td><td class="wide">Bản lõi chỉ scale ngang; scale dọc nếu làm thì dùng số đo t2.micro và t2.xlarge</td></tr>
+      <tr><td class="wide">Số MAE trong README đến từ cách chia dữ liệu cũ, lệch với config</td><td class="wide">Mọi bảng do lệnh <code>report</code> sinh ra, kèm commit và cấu hình</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 12 -->
+<section id="rui-ro">
+  <div class="head"><span class="sec-n">12</span><h2>Rủi ro và cách xử lý</h2></div>
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Rủi ro</th><th>Hậu quả</th><th>Cách xử lý</th></tr></thead>
+    <tbody>
+      <tr><td class="wide"><code>cesnet-tszoo</code> cài lỗi trên Windows hoặc kho CESNET không tải được</td><td>Chậm giai đoạn 1</td><td class="wide">Thư viện tự chuyển sang bản trên Zenodo. Nếu vẫn lỗi: tải tay file HDF5 từ Zenodo vào <code>Data\tszoo\databases\&lt;tên bộ&gt;\</code>, thư viện sẽ dùng file đó mà không tải lại.</td></tr>
+      <tr><td class="wide">Ít tổ chức có tải vừa với khoảng 3–40 firewall t2.micro</td><td>Ít chuỗi để train và test</td><td class="wide">Đã xảy ra (30/10): chỉ 7/283 tổ chức hợp với t2.micro. Đã chốt profile container 1/4 vCPU (3.250 pps) cho 26 chuỗi; t2.micro làm kiểm tra phụ trên 7 chuỗi lớn.</td></tr>
+      <tr><td class="wide">Bước 10 phút thô so với khởi động tính bằng giây</td><td>Không thấy tác dụng của khởi động</td><td class="wide">Scenario C (1 phút) và intra-step fluctuation (CT8) dành cho đúng việc này.</td></tr>
+      <tr><td class="wide">Không xin được 5G3E hay 5GC-Bench đầy đủ</td><td>Simulator chỉ kiểm chứng bằng công thức và mô phỏng từng gói</td><td class="wide">Ghi rõ trong luận văn; đây là mức kiểm chứng phổ biến trong các bài báo đã khảo sát.</td></tr>
+      <tr><td class="wide">PPO không thắng HPA hoặc dự báo + luật</td><td>Kết luận yếu hơn mong đợi</td><td class="wide">Vẫn là kết quả có giá trị nếu báo cáo đúng. Thử PPO-Lagrangian, điều chỉnh quan sát; TN3 có thể cho thấy PPO chỉ có lợi khi khởi động chậm.</td></tr>
+      <tr><td class="wide">Train RL lâu trên CPU</td><td>Chậm giai đoạn 6–7</td><td class="wide">Simulator thuần numpy nên một bước rất rẻ; episode 1 ngày; bắt đầu với 10–20 tổ chức.</td></tr>
+      <tr><td class="wide">TFT train lâu trên CPU, hoặc học thuộc khi ít chuỗi</td><td>Chậm giai đoạn 5</td><td class="wide">Train trên khoảng 229 chuỗi tốt thay vì chỉ chuỗi dùng cho RL; model nhỏ (kích thước ẩn 16–32), dropout, dừng sớm theo validation; đo thời gian bằng <code>--quick</code> trước.</td></tr>
+      <tr><td class="wide">Mạng học thuật có nghỉ lễ, nghỉ hè</td><td>test set khác train set</td><td class="wide">Báo cáo riêng theo giai đoạn; đó cũng là một bài kiểm tra độ bền.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="quyet-dinh">
+  <div class="head"><span class="sec-n">13</span><h2>Anh cần chốt</h2></div>
+  <div class="decs">
+    <div class="dec"><h3>Phạm vi hành động</h3><p>Chỉ scale ngang trong bản lõi, scale dọc để phần mở rộng, bỏ migration vì không có dữ liệu. <span class="pill ok">Anh đã chốt 29/10</span></p></div>
+    <div class="dec"><h3>Scenario chính</h3><p>A (firewall/IDS trên CESNET) làm scenario chính; B (UPF trên số phiên) làm scenario 5G core thứ hai; C (bước 1 phút) cho thí nghiệm khởi động. <span class="pill ok">Anh đã chốt 29/10</span></p></div>
+    <div class="dec"><h3>VNF profile của scenario A</h3><p>Container 1/4 vCPU (3.250 gói/giây) trên 26 institution: 21 để train, 5 giữ riêng làm institution chưa thấy. t2.micro làm kiểm tra phụ trên 7 institution lớn. Danh sách ở <code>configs\scenarios\</code>. <span class="pill ok">Anh đã chốt 30/10</span></p></div>
+    <div class="dec"><h3>Forecaster chính</h3><p>TFT làm forecaster chính, LSTM giữ lại làm mốc so sánh. <span class="pill ok">Anh đã chốt 30/10</span></p></div>
+    <div class="dec"><h3>Email xin dữ liệu</h3><p>Gửi email cho nhóm 5G3E (CNAM) và 5GC-Bench (Yale) xin dữ liệu đầy đủ. Tôi soạn sẵn bằng tiếng Anh; anh chỉ cần gửi. Không bắt buộc.</p></div>
+    <div class="dec"><h3>Tên và vị trí</h3><p>Code ở <code>D:\Git_repo\NFVScaleGym</code>, dữ liệu ở <code>D:\Git_repo\NFVScaleGym\Data</code> (git bỏ qua). <span class="pill ok">Anh đã chốt 29/10</span></p></div>
+    <div class="dec"><h3>Thư mục VNF Gym cũ</h3><p>Anh đã tự xoá. <span class="pill ok">Xong 29/10</span></p></div>
+  </div>
+</section>
+
+<!-- 14 -->
+<section id="thuat-ngu">
+  <div class="head"><span class="sec-n">14</span><h2>Thuật ngữ</h2></div>
+  <dl class="gloss">
+    <div><dt>VNF, CNF</dt><dd>Chức năng mạng chạy bằng phần mềm thay cho thiết bị riêng. VNF thường chạy trong máy ảo, CNF trong container.</dd><dd class="exm">Ví dụ: firewall Shorewall trong một máy ảo t2.micro.</dd></div>
+    <div><dt>Instance</dt><dd>Một bản chạy của VNF. Scale ngang là thêm hoặc bớt instance; scale dọc là cho mỗi instance nhiều CPU hơn.</dd></div>
+    <div><dt>MANO, OSM, Tacker</dt><dd>Hệ thống quản lý và điều phối VNF theo chuẩn ETSI; OSM và Tacker (OpenStack) là hai bản mã nguồn mở.</dd></div>
+    <div><dt>UPF</dt><dd>Chức năng mặt phẳng người dùng của 5G core: mọi gói dữ liệu của thuê bao đi qua nó.</dd></div>
+    <div><dt>Gói/giây (pps)</dt><dd>Số gói tin mỗi giây. Firewall và IDS thường bị giới hạn bởi số gói, không phải số byte.</dd></div>
+    <div><dt>Trace, adapter</dt><dd>Trace là dữ liệu đo thật theo thời gian. Adapter là đoạn code đọc một trace và chuyển về bảng chung của gym.</dd></div>
+    <div><dt>Parquet, HDF5</dt><dd>Định dạng file bảng nén, đọc nhanh hơn CSV nhiều lần. cesnet-tszoo tải về HDF5, gym chuyển sang parquet.</dd></div>
+    <div><dt>Gymnasium</dt><dd>Chuẩn giao diện môi trường cho RL: <code>reset()</code> bắt đầu, <code>step(a)</code> chạy một bước và trả quan sát, reward.</dd></div>
+    <div><dt>PPO, DQN, A2C</dt><dd>Ba thuật toán RL phổ biến trong Stable-Baselines3. PPO mỗi lần chỉ cho policy đổi một chút nên học ổn định.</dd></div>
+    <div><dt>Seed</dt><dd>Hạt giống ngẫu nhiên. Cùng code, khác seed cho kết quả hơi khác; vì vậy cần ít nhất 5 seed.</dd></div>
+    <div><dt>Baseline, oracle</dt><dd>Baseline là phương pháp mốc để so. Oracle là baseline biết trước tương lai, cho biết trần có thể đạt.</dd></div>
+    <div><dt>Quantile P50, P90</dt><dd>P90 là mức mà 90% thời gian tải thấp hơn. Dự báo P90 nghĩa là cố ý dự báo hơi cao cho an toàn.</dd><dd class="exm">Ví dụ: P50 = 9,1 instance, P90 = 9,9 instance.</dd></div>
+    <div><dt>p95 của latency</dt><dd>95% số gói nhanh hơn mức này. SLA hay viết “p95 ≤ 1,5 ms”.</dd></div>
+    <div><dt>SLA</dt><dd>Cam kết chất lượng dịch vụ, ở đây là ngưỡng trễ và ngưỡng packet loss.</dd></div>
+    <div><dt>Hàng đợi M/M/1</dt><dd>Model một máy phục vụ, yêu cầu đến ngẫu nhiên, thời gian xử lý ngẫu nhiên. Cho công thức trễ đơn giản ở CT4.</dd></div>
+    <div><dt>Log-normal</dt><dd>Phân phối hay dùng cho startup time: đa số lần nhanh, thỉnh thoảng có lần rất chậm.</dd><dd class="exm">Ví dụ: trung vị 2 phút, 90% số lần dưới 3 phút.</dd></div>
+    <div><dt>Domain randomization</dt><dd>Khi train, mỗi episode làm nhiễu tham số mô phỏng để policy không học thuộc một con số.</dd></div>
+    <div><dt>Pinball loss, coverage</dt><dd>Loss function để học quantile (CT12). Coverage là tỉ lệ bước có tải thật thấp hơn P90 dự báo, mong khoảng 90%.</dd></div>
+    <div><dt>LSTM</dt><dd>Neural network đọc chuỗi theo thứ tự thời gian và giữ một “bộ nhớ” tóm tắt những gì đã đọc.</dd></div>
+    <div><dt>TFT (Temporal Fusion Transformer)</dt><dd>Model dự báo của Google (Lim và cs., 2021): LSTM cộng thêm khối chọn biến và khối attention, ra nhiều quantile cùng lúc, và cho xem nó dựa vào biến nào, bước nào.</dd></div>
+    <div><dt>Attention, Softmax</dt><dd>Attention là cách model chia “sự chú ý” cho các bước quá khứ. Softmax là phép biến điểm số thành weight dương có tổng bằng 1 (CT12b).</dd><dd class="exm">Ví dụ: điểm 2, 1, 0 thành weight 0,67; 0,24; 0,09.</dd></div>
+    <div><dt>Embedding</dt><dd>Đổi một thứ không phải số (mã tổ chức) thành một dãy số mà model tự học, để các tổ chức giống nhau có dãy số gần nhau.</dd></div>
+    <div><dt>Đường Pareto</dt><dd>Vẽ chi phí theo vi phạm ở nhiều mức tham số; đường thấp hơn là tốt hơn.</dd></div>
+    <div><dt>Kiểm định Welch, p-value</dt><dd>Cách kiểm tra hai trung bình khác nhau thật hay do may rủi (CT16). <var>p</var> &lt; 0,05 thường được coi là khác thật.</dd></div>
+    <div><dt>TensorBoard</dt><dd>Công cụ xem đồ thị quá trình train trong trình duyệt.</dd></div>
+    <div><dt>Millicore</dt><dd>Một phần nghìn lõi CPU. 752 millicore = 0,752 lõi.</dd></div>
+  </dl>
+</section>
+
+<!-- 15 -->
+<section id="nguon">
+  <div class="head"><span class="sec-n">15</span><h2>Nguồn</h2></div>
+  <div class="sources">
+    <div>
+      <h3>Tài liệu trước của dự án</h3>
+      <ul>
+        <li><a href="https://claude.ai/artifact/4U1P7iwiUE9NnhvmPBB6k3">Bản đồ autoscaling NFV</a> (khảo sát, 29/10/2026)</li>
+        <li><a href="https://claude.ai/artifact/5wdnbmutp29y5ha6rvAHJ2">Dataset cho NFV thay cho Huawei FaaS</a></li>
+        <li><a href="https://claude.ai/artifact/Poex3aRDykeQRee49FhRj9">Kế hoạch xây gym mới trên dữ liệu Huawei</a> (đã thay bằng kế hoạch này)</li>
+        <li><a href="https://claude.ai/artifact/A13St7NpjgptJFxMxHogTT">Rà soát tính đúng đắn của đề tài</a> (nguồn của mục 11)</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Dữ liệu tải</h3>
+      <ul>
+        <li>CESNET-TimeSeries24: <a href="https://doi.org/10.1038/s41597-025-04603-x">bài trên Scientific Data 2025</a>, <a href="https://zenodo.org/records/13382427">Zenodo 13382427</a></li>
+        <li><a href="https://github.com/CESNET/cesnet-tszoo">CESNET/cesnet-tszoo</a> và <a href="https://cesnet.github.io/cesnet-tszoo/">tài liệu</a> (thư viện tải dữ liệu, BSD)</li>
+        <li>CESNET-AGG23: <a href="https://doi.org/10.23919/CNSM59352.2023.10327823">Beneš và cs., CNSM 2023</a>, <a href="https://zenodo.org/records/8053021">Zenodo 8053021</a></li>
+        <li>Network operator KPIs (Vigo): <a href="https://doi.org/10.5281/zenodo.8147768">Fondo-Ferreiro và cs., Zenodo 8147768</a></li>
+        <li>Telecom Italia Milan: <a href="https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/EGZHFV">Harvard Dataverse</a>, <a href="https://doi.org/10.1038/sdata.2015.55">Barlacchi và cs., Scientific Data 2015</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Năng lực VNF và kiểm chứng</h3>
+      <ul>
+        <li>Ghrada, Zhani, Elkhatib, <a href="https://arxiv.org/abs/1804.08787">Price and Performance of Cloud-hosted Virtual Network Functions</a> (arXiv 1804.08787)</li>
+        <li>Panitsas và cs., <a href="https://arxiv.org/abs/2509.18443">5GC-Bench</a> (arXiv 2509.18443), <a href="https://github.com/panitsasi/5GC-Bench">mã nguồn</a></li>
+        <li>Phung và cs., 6GNet 2022, <a href="https://github.com/cedric-cnam/5G3E-dataset">5G3E dataset</a> (bản 2 phát hành 8/12/2025)</li>
+        <li>Benchmark <a href="https://arxiv.org/abs/1904.10697">OSM và ONAP</a> (arXiv 1904.10697)</li>
+        <li>Số đo startup time (Sheoran 2016, Rahman 2018, AutoScale 2012, Orange 2024): xem mục 5 và mục Nguồn của báo cáo khảo sát</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Công cụ và baseline</h3>
+      <ul>
+        <li><a href="https://gymnasium.farama.org/">Gymnasium</a>, <a href="https://stable-baselines3.readthedocs.io/">Stable-Baselines3</a></li>
+        <li><a href="https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/">Kubernetes Horizontal Pod Autoscaler</a> (công thức CT11)</li>
+        <li>TFT: <a href="https://doi.org/10.1016/j.ijforecast.2021.03.012">Lim, Arık, Loeff, Pfister, International Journal of Forecasting 2021</a>; bản cài đặt <a href="https://pytorch-forecasting.readthedocs.io/">pytorch-forecasting</a></li>
+        <li>Gym tham khảo: <a href="https://github.com/adobe/gym-scaling">adobe/gym-scaling</a>, <a href="https://github.com/RealVNF/coord-sim">RealVNF/coord-sim</a>, <a href="https://github.com/jpedro1992/gym-hpa">gym-hpa</a></li>
+      </ul>
+    </div>
+  </div>
+  <footer>
+    <p>Cập nhật 07/11/2026: code giai đoạn 0–7 đã có trên nhánh <code>dev</code>. Cập nhật 31/10/2026: giai đoạn 0–4 đã có trong <code>D:\Git_repo\NFVScaleGym</code>; TFT thay LSTM làm forecaster chính. Số liệu nguồn được kiểm tra lại ngày 29/10/2026 từ README của các repo, tài liệu cesnet-tszoo và các bài báo đã dẫn. Các con số trong mục 10 và ví dụ CT16 là số minh họa.</p>
+  </footer>
+</section>
+
+<section id="viet-tat">
+  <div class="head"><span class="sec-n">16</span><h2>Từ viết tắt</h2></div>
+  <div class="tablebox">
+  <table>
+    <thead><tr><th>Viết tắt</th><th>Viết đầy đủ</th><th>Nghĩa trong đề tài</th></tr></thead>
+    <tbody><tr><td class="name">μ</td><td>mu</td><td class="wide">năng lực một instance, đơn vị pps</td></tr><tr><td class="name">ρ, ρ_SLA</td><td>rho</td><td class="wide">utilization; ρ_SLA là utilization lớn nhất mà vẫn giữ SLA (0,845 với fw_cnf_quarter)</td></tr><tr><td class="name">5GC</td><td>5G Core</td><td class="wide">mạng lõi 5G</td></tr><tr><td class="name">AGG23</td><td>CESNET-AGG23</td><td class="wide">bộ dữ liệu tải 1 phút, dùng cho intra-step fluctuation</td></tr><tr><td class="name">AWS</td><td>Amazon Web Services</td><td class="wide">dịch vụ đám mây của Amazon; giá t2.micro, t2.xlarge lấy từ đây</td></tr><tr><td class="name">CESNET</td><td>Czech Education and Scientific NETwork</td><td class="wide">mạng nghiên cứu quốc gia Séc, nguồn dữ liệu tải</td></tr><tr><td class="name">CNF</td><td>Cloud-native Network Function</td><td class="wide">VNF chạy trong container (Kubernetes) thay vì máy ảo; khởi động nhanh hơn</td></tr><tr><td class="name">CPU</td><td>Central Processing Unit</td><td class="wide">bộ xử lý</td></tr><tr><td class="name">CSV, YAML</td><td>Comma-Separated Values, YAML Ain&#x27;t Markup Language</td><td class="wide">định dạng file bảng và file cấu hình</td></tr><tr><td class="name">CT</td><td>công thức</td><td class="wide">công thức đánh số CT1, CT2... trong mục công thức</td></tr><tr><td class="name">DRL</td><td>Deep Reinforcement Learning</td><td class="wide">RL dùng mạng nơ-ron sâu</td></tr><tr><td class="name">FaaS</td><td>Function as a Service</td><td class="wide">điện toán dạng hàm (serverless); dữ liệu Huawei FaaS đã bị loại vì không phải NFV</td></tr><tr><td class="name">Gym</td><td>Gymnasium</td><td class="wide">chuẩn giao diện môi trường cho RL (reset, step); NFVScaleGym tuân theo chuẩn này</td></tr><tr><td class="name">HPA</td><td>Horizontal Pod Autoscaler</td><td class="wide">bộ tự co giãn của Kubernetes; một policy so sánh</td></tr><tr><td class="name">IDS</td><td>Intrusion Detection System</td><td class="wide">hệ thống phát hiện xâm nhập; một loại VNF trong các profile</td></tr><tr><td class="name">KPI</td><td>Key Performance Indicator</td><td class="wide">chỉ số đo hiệu năng</td></tr><tr><td class="name">LSTM</td><td>Long Short-Term Memory</td><td class="wide">một loại mạng nơ-ron hồi quy cho chuỗi thời gian; lstm_q là bản dự báo quantile</td></tr><tr><td class="name">M/M/1, M/D/1</td><td>Kendall notation</td><td class="wide">mô hình hàng đợi một máy phục vụ, thời gian xử lý ngẫu nhiên (M) hoặc cố định (D)</td></tr><tr><td class="name">MAE</td><td>Mean Absolute Error</td><td class="wide">sai số tuyệt đối trung bình</td></tr><tr><td class="name">MANO</td><td>Management and Orchestration</td><td class="wide">lớp quản lý và điều phối VNF theo chuẩn ETSI NFV</td></tr><tr><td class="name">NAT</td><td>Network Address Translation</td><td class="wide">đổi địa chỉ IP; một loại VNF trong các profile</td></tr><tr><td class="name">NFV</td><td>Network Functions Virtualization</td><td class="wide">chạy chức năng mạng (tường lửa, NAT...) bằng phần mềm trên máy chủ thường thay vì thiết bị chuyên dụng</td></tr><tr><td class="name">OSM</td><td>Open Source MANO</td><td class="wide">bản MANO mã nguồn mở của ETSI; luật ngưỡng của policy threshold lấy theo nó</td></tr><tr><td class="name">P10, P50, P90</td><td>10th / 50th / 90th percentile</td><td class="wide">quantile 10%, 50% (trung vị), 90% của dự báo</td></tr><tr><td class="name">p95, p99</td><td>95th / 99th percentile</td><td class="wide">phân vị 95%, 99%; p95 latency là mức latency mà 95% gói tin không vượt quá</td></tr><tr><td class="name">PPO</td><td>Proximal Policy Optimization</td><td class="wide">thuật toán RL dùng ở bước 6</td></tr><tr><td class="name">pps</td><td>packets per second</td><td class="wide">số gói tin mỗi giây; đơn vị tải của tường lửa. 2.747 pps là lượng một instance fw_cnf_quarter xử lý được mà vẫn giữ SLA</td></tr><tr><td class="name">RAM</td><td>Random Access Memory</td><td class="wide">bộ nhớ trong</td></tr><tr><td class="name">RL</td><td>Reinforcement Learning</td><td class="wide">học tăng cường: agent học cách ra quyết định qua thưởng/phạt</td></tr><tr><td class="name">RQ</td><td>Research Question</td><td class="wide">câu hỏi nghiên cứu (mục 2)</td></tr><tr><td class="name">SLA</td><td>Service Level Agreement</td><td class="wide">cam kết chất lượng; ở đây là p95 latency ≤ 6 ms và packet loss ≤ 0,1%</td></tr><tr><td class="name">SNDZoo</td><td>SNDZoo dataset</td><td class="wide">bộ dữ liệu của gym cũ (VNF Gym), đã bỏ vì tải giống tổng hợp</td></tr><tr><td class="name">TFT</td><td>Temporal Fusion Transformer</td><td class="wide">model dự báo chuỗi thời gian có attention và chọn biến (Lim et al. 2021); forecaster chính</td></tr><tr><td class="name">TN</td><td>thí nghiệm</td><td class="wide">thí nghiệm trả lời từng RQ (mục 8)</td></tr><tr><td class="name">TS24</td><td>CESNET-TimeSeries24</td><td class="wide">bộ dữ liệu chuỗi tải theo institution (scenario A)</td></tr><tr><td class="name">UPF</td><td>User Plane Function</td><td class="wide">thành phần chuyển dữ liệu người dùng trong mạng lõi 5G (scenario B)</td></tr><tr><td class="name">USD</td><td>US dollar</td><td class="wide">đô la Mỹ, đơn vị chi phí</td></tr><tr><td class="name">VNF</td><td>Virtualized Network Function</td><td class="wide">một chức năng mạng chạy bằng phần mềm, ví dụ một tường lửa</td></tr></tbody>
+  </table>
+  </div>
+</section>
+
+
+</div>
+
+<script>
+(function(){
+  // copy buttons
+  document.querySelectorAll('.cmd button.copy').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var code = btn.parentElement.querySelector('code');
+      var text = code ? code.innerText : '';
+      var done = function(label){ btn.textContent = label; setTimeout(function(){ btn.textContent = 'Chép'; }, 1600); };
+      var fallback = function(){
+        try{
+          var r = document.createRange(); r.selectNodeContents(code);
+          var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+          done('Đã chọn, nhấn Ctrl+C');
+        }catch(e){ done('Hãy chọn và chép tay'); }
+      };
+      try{
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(function(){ done('Đã chép'); }, fallback);
+        } else { fallback(); }
+      }catch(e){ fallback(); }
+    });
+  });
+
+  // calculator for CT3-CT6
+  var LN20 = Math.log(20);
+  var fmt = function(x, d){ return x.toLocaleString('vi-VN', {maximumFractionDigits: d, minimumFractionDigits: 0}); };
+  var $ = function(id){ return document.getElementById(id); };
+  function calc(){
+    var lam = parseFloat($('calc-lam').value), mu = parseFloat($('calc-mu').value),
+        c = Math.max(1, Math.round(parseFloat($('calc-c').value))), dms = parseFloat($('calc-d').value);
+    var v = $('o-verdict');
+    if(!(lam >= 0) || !(mu > 0) || !(c >= 1) || !(dms > 0)){
+      ['o-li','o-rho','o-w','o-p95','o-drop','o-rsla','o-cmin'].forEach(function(id){ $(id).textContent = '-'; });
+      v.className = 'verdict no'; v.textContent = 'Nhập số dương cho cả bốn ô.'; return;
+    }
+    var li = lam / c, rho = li / mu, D = dms / 1000;
+    $('o-li').textContent = fmt(li, 0) + ' gói/s';
+    $('o-rho').textContent = fmt(rho * 100, 1) + '%';
+    var rsla = 1 - LN20 / (mu * D);
+    var ok;
+    if(rho >= 1){
+      var drop = (lam - c * mu) / lam;
+      $('o-w').textContent = 'vô hạn';
+      $('o-p95').textContent = 'vô hạn';
+      $('o-drop').textContent = fmt(Math.max(0, drop) * 100, 1) + '%';
+      ok = false;
+    } else {
+      var W = 1 / (mu - li);
+      $('o-w').textContent = fmt(W * 1000, 3) + ' ms';
+      $('o-p95').textContent = fmt(LN20 * W * 1000, 3) + ' ms';
+      $('o-drop').textContent = '0%';
+      ok = (LN20 * W) <= D;
+    }
+    if(rsla > 0){
+      $('o-rsla').textContent = fmt(rsla * 100, 1) + '%';
+      $('o-cmin').textContent = fmt(Math.max(1, Math.ceil(lam / (mu * rsla) - 1e-9)), 0);
+    } else {
+      $('o-rsla').textContent = 'không đạt được';
+      $('o-cmin').textContent = 'D quá nhỏ so với thời gian xử lý';
+    }
+    v.className = 'verdict ' + (ok ? 'ok' : 'no');
+    v.textContent = ok ? 'Giữ được SLA ở bước này.' : 'Vi phạm SLA ở bước này.';
+  }
+  ['calc-lam','calc-mu','calc-c','calc-d'].forEach(function(id){ $(id).addEventListener('input', calc); });
+  calc();
+})();
+</script>
+
+</body></html>
