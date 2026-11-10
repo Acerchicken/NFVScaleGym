@@ -119,6 +119,14 @@ Cột của explore: `mean` tải trung bình (gói/giây), `p99` mức tải ch
 
 Số instance cần tính theo CT2: c = ⌈λ ÷ (μ × ρ)⌉, tức tải chia cho phần một instance được phép gánh. Ký hiệu ⌈x⌉ là làm tròn lên. explore dùng ρ = 0,8 (mức utilization mục tiêu khi lập kế hoạch). Ví dụ inst_0000 lúc P99: λ = 46.577 gói/s, μ × ρ = 3.250 × 0,8 = 2.600 gói/s, nên c = ⌈17,9⌉ = 18, đúng như cột `c_peak`. Simulator ở các bước sau dùng ρ_SLA = 0,845 nên cần ít hơn một chút (17).
 
+**μ = 3.250 lấy từ đâu, và vì sao không có trong bảng của inst_0000.** μ (capacity, số gói/giây một instance xử lý được) **không phải metric đo trên dữ liệu**, mà là một tham số của VNF profile `fw_cnf_quarter`, khai báo trong file `nfvscale\profiles\fw_cnf_quarter.yaml` (khóa `capacity`). Bảng explore chỉ có các cột đo từ tải của từng institution (mean, p99, c_mean, c_peak...). μ thì giống nhau cho cả 283 institution, vì mọi institution đều được giả định chạy cùng một loại firewall, nên nó không xuất hiện thành một cột. explore chỉ dùng μ ở bước chia để ra c_mean và c_peak. Con số được tính thế này:
+- Ghrada, Zhani, Elkhatib (2018), arXiv:1804.08787, hình 5, đo một firewall chạy trên máy AWS t2.micro (1 vCPU): xử lý được khoảng **13.000 gói/giây**. Đây là profile `fw_t2micro`.
+- Với tải CESNET, một máy t2.micro quá lớn: chỉ 7/283 institution cần 3–40 máy (mục explore ở trên). Nên ngày 30/10 anh chọn profile chính là firewall dạng container (CNF) được cấp **1/4 vCPU**.
+- Giả định thông lượng tỉ lệ với phần CPU được cấp: μ = 13.000 × 0,25 = **3.250 gói/giây**. Vì là phép suy ra từ số đo của paper chứ không phải số đo trực tiếp, profile ghi `kind: derived` (bảng provenance ở mục 4 ghi là "suy ra").
+- Đi kèm μ, SLA được nới từ 1,5 ms lên D = 6 ms. Lý do: instance chậm 4 lần thì mỗi gói xử lý lâu gấp 4. Giữ μ × D = 3.250 × 0,006 = 19,5, bằng bản t2.micro (13.000 × 0,0015 = 19,5), thì ρ_SLA vẫn là 1 − ln 20 ÷ (3.250 × (0,006 − 0,00005)) = 1 − 3,00 ÷ 19,34 ≈ **0,845** (CT5, mục 4). Nếu giữ D = 1,5 ms thì ρ_SLA chỉ còn khoảng 0,38, nghĩa là mỗi instance chỉ được chạy tới 38 % công suất.
+
+Muốn xem lại các số này trên máy anh: `python -m nfvscale profiles` in bảng các profile kèm μ, giá, startup, SLA và ρ_SLA của từng cái (in ra màn hình); `python -m nfvscale provenance --scenario A_fw_cesnet` in nguồn của từng tham số và ghi bản Markdown vào `results\provenance\A_fw_cesnet.md` (chính là bảng ở mục 4).
+
 ### Phân tích và ý nghĩa
 
 - **validate đạt** (không ERROR). Nhưng 277/283 chuỗi bị WARN, và trong 229 chuỗi thiếu ≤ 5 % thì 223 vẫn WARN, gần hết vì "điểm nhảy bất thường". Quy tắc hiện tại coi một điểm là nhảy nếu lớn gấp ≥ 10 lần (hoặc nhỏ hơn 1/10) so với trung vị 24 giờ quanh nó. Với một institution nhỏ, tải đêm thấp hơn ngày hơn 10 lần là bình thường, nên quy tắc này bắt nhầm dao động ngày đêm. Trung vị là 4 % số điểm của mỗi chuỗi bị gắn cờ. Cảnh báo này vì vậy không giúp phân biệt chuỗi tốt với chuỗi xấu. Nó không làm sai các bước sau (WARN chỉ để thông tin).
