@@ -1,0 +1,15 @@
+START 11/27/2026 12:26:57
+Thí nghiệm tn2_main: TN2: so sánh mọi policy trên test set
+
+[13/13] test (evaluate)
+  biến thể base
+A_fw_cesnet / test: 21 institution, 1155 ngày, 16 policy, 5 seed = 92,400 episode
+  seed 0 xong (1,503 s)
+  seed 1 xong (2,769 s)
+  seed 2 xong (3,948 s)
+  seed 3 xong (5,098 s)
+  seed 4 xong (6,235 s)
+
+Xong tn2_main. Kết quả: D:\Git_repo\NFVScaleGym\results\experiments\tn2_main
+Tiếp theo: python -m nfvscale report
+END 11/27/2026 14:11:15 exit=0 elapsed=01:44:17.9676808

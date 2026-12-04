@@ -1,0 +1,30 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\unnumberedchapter{Kết luận}
+
+\unnumberedsection{Kết quả đạt được}
+
+Khóa luận đã nghiên cứu ứng dụng học máy cho bài toán co giãn ngang VNF và đạt được các kết quả sau:
+\begin{itemize}
+\item Khảo sát các công trình NFV autoscaling bằng học máy, chỉ ra rằng chưa có bộ dữ liệu công khai có đủ tải thật, năng lực VNF, độ trễ và thời gian khởi động, từ đó chọn hướng mô phỏng lai theo vết dữ liệu.
+\item Xây dựng môi trường NFVScaleGym trên lưu lượng thật CESNET, với bảng nguồn gốc cho mọi tham số, simulator theo từng phút đã kiểm chứng (lệch không quá 1,5~\% so với mô phỏng từng gói tin), bộ baseline, bộ đánh giá và hơn 80 test tự động. Kết quả lặp lại được trên hai máy khác nhau.
+\item Huấn luyện và so sánh các mô hình dự báo phân vị: TFT có sai số thấp nhất trên tập test (MAE 0,40 instance, thấp hơn LSTM 7~\% và Holt-Winters 21~\%), P90 đáng tin cậy (cov90 khoảng 87–91~\%) và tổng quát hóa tốt cho institution chưa thấy. Phân tích trọng số của TFT cho thấy mô hình tự học được chu kỳ ngày. Foundation model TimesFM dùng zero-shot chỉ tốt hơn TFT 3~\% nhưng lớn hơn khoảng 2.000 lần.
+\item Chứng minh bằng số liệu rằng dự báo có ích cho co giãn: luật dùng P90 của TFT trội hơn HPA trên toàn bộ đường đánh đổi (ở cùng chi phí vi phạm ít hơn HPA 27–30~\%, ở cùng mức vi phạm HPA tốn thêm 6–16~\%), và lợi ích tăng khi thời gian khởi động dài hơn.
+\item Huấn luyện và so sánh 10 cấu hình học tăng cường (PPO, DQN, A2C, PPO-Lagrangian; có và không có dự báo; hai kiểu action), phân tích được hai nguyên nhân khiến agent cấp thừa (reward định giá vi phạm khác nhau giữa institution và action ±2 quá hẹp), đề xuất action hệ số an toàn giúp PPO rẻ hơn 17~\% và tận dụng được dự báo.
+\item Kiểm tra khả năng tổng quát hóa bằng cross-validation 5 lần trên các nhóm institution: không thấy policy kém đi trên institution chưa thấy.
+\end{itemize}
+
+\unnumberedsection{Đánh giá kết quả}
+
+Kết quả về dự báo và về giá trị của dự báo cho co giãn (RQ1, RQ3) đã rõ ràng và ổn định qua các tập dữ liệu. Kết quả về học tăng cường (RQ2) là một kết quả âm nhưng có giá trị: trên dữ liệu này, PPO chưa vượt được một baseline mạnh là luật dự báo TFT, nhưng có lợi thế ở vùng SLA rất chặt và khi mô hình VNF sai. Câu hỏi tổng quát hóa (RQ4) có câu trả lời tích cực qua 5 lần cross-validation, với hạn chế là bộ dự báo được huấn luyện chung cho các lần.
+
+\unnumberedsection{Hướng phát triển}
+\begin{itemize}
+\item Cho agent biết sai số dự báo gần đây và độ rộng P10–P90, để agent biết lúc nào nên tin dự báo; đây là thông tin luật cố định không dùng, nên là hướng có cơ sở nhất để học tăng cường vượt luật dựa trên dự báo.
+\item Hiệu chỉnh P90 trực tuyến bằng conformal prediction và thêm vòng phản hồi mức bận cho luật dự báo để bền hơn khi μ sai.
+\item Đo một firewall container thật (ví dụ nftables trong Docker giới hạn 0,25 CPU) để thay μ suy ra bằng μ đo được và kiểm chứng mô hình độ trễ.
+\item Huấn luyện lại bộ dự báo riêng cho từng lần cross-validation để kiểm tra RQ4 chặt hơn.
+\item Đánh giá với bước điều khiển 1 phút khi có dữ liệu; huấn luyện forecaster theo hướng học liên kết (federated learning) giữa các institution.
+\item Mở rộng từ một VNF sang chuỗi dịch vụ nhiều VNF và cho agent chọn cả co giãn ngang, co giãn dọc và di trú, theo các hướng nghiên cứu mở mà Hoang và cộng sự đề xuất \protect\cite{hoang}.
+\end{itemize}

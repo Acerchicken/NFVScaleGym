@@ -1,0 +1,19 @@
+# RQ4 cross-validation, fold 3 (fold 1 = tn5_generalize với scenario gốc)
+name: tn5_cv3
+title: "RQ4 cross-validation fold 3"
+scenario: A_fw_cesnet_cv3
+report: generalization
+steps:
+  - {id: ppo_margin, kind: train, spec: "ppo:fcast:tft_q@margin", action: margin, seeds: 3}
+  - id: train
+    kind: evaluate
+    split: test
+    series: train
+    seeds: 3
+    policies: &pols [threshold, hpa, oracle, "fcast:tft_q", "ppo:fcast:tft_q@margin"]
+  - id: unseen
+    kind: evaluate
+    split: test
+    series: unseen
+    seeds: 3
+    policies: *pols

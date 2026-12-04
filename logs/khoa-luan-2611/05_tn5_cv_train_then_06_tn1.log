@@ -1,0 +1,46 @@
+START 11/27/2026 12:29:17 :: tn5_cv2 tn5_cv3 tn5_cv4 tn5_cv5 --only ppo_margin --jobs 3
+Thí nghiệm tn5_cv2: RQ4 cross-validation fold 2
+
+[1/3] ppo_margin (train)
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 443, in cmd_run_exp
+    out = run_experiment(name, quick=args.quick, force=args.force, jobs=args.jobs, only=args.only)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\exp\runner.py", line 194, in run_experiment
+    res = STEPS[st["kind"]](st, Context(scn, out, quick, force, jobs, log))
+  File "D:\Git_repo\NFVScaleGym\nfvscale\exp\runner.py", line 127, in step_train
+    rep = train(ctx.scn, spec, todo, cfg, jobs=ctx.jobs, log=ctx.log)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\rl\train.py", line 290, in train
+    _require_cache(scn, spec.forecast)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\rl\train.py", line 208, in _require_cache
+    raise FileNotFoundError(
+    ...<2 lines>...
+                    for s in missing))
+FileNotFoundError: Quan sát fcast:tft_q cần cache dự báo của tập train và val. Chạy trước: python -m nfvscale forecast-bench --scenario A_fw_cesnet_cv2 --models tft_q --split train; python -m nfvscale forecast-bench --scenario A_fw_cesnet_cv2 --models tft_q --split val
+END 11/27/2026 12:29:22 exit=1 elapsed=00:00:04.8961105 :: tn5_cv2 tn5_cv3 tn5_cv4 tn5_cv5 --only ppo_margin --jobs 3
+START 11/27/2026 12:29:22 :: tn1_forecast --only train_tft_nocal
+Thí nghiệm tn1_forecast: TN1: so sánh forecaster
+
+[3/5] train_tft_nocal (forecast_train)
+Đọc 224 chuỗi để train tft_q_nocal (bỏ 5 institution 'unseen')...
+  6,288,800 window train, 902,048 window val; mỗi epoch dùng 300 batch x 128 window bốc ngẫu nhiên
+  Số tham số của model: 68,489
+D:\Git_repo\NFVScaleGym\.venv\Lib\site-packages\lightning\pytorch\utilities\_pytree.py:21: `isinstance(treespec, LeafSpec)` is deprecated, use `isinstance(treespec, TreeSpec) and treespec.is_leaf()` instead.
+Epoch 19/29 ---------------- 300/300 0:01:01 •       4.89it/s v_num: 0.000     
+                                     0:00:00                  train_loss_step: 
+                                                              0.224 val_loss:  
+                                                              0.228            
+                                                              train_loss_epoch:
+                                                              0.216            
+
+Xong tn1_forecast. Kết quả: D:\Git_repo\NFVScaleGym\results\experiments\tn1_forecast
+Tiếp theo: python -m nfvscale report
+END 11/27/2026 13:02:15 exit=0 elapsed=00:32:52.8180509 :: tn1_forecast --only train_tft_nocal

@@ -1,0 +1,171 @@
+== forecast-bench cv2 train 11/27/2026 12:29:40
+Đọc tải của 26 institution (21 train, 5 unseen)...
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 340, in cmd_forecast_bench
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 142, in bench
+    preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+                   ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 73, in predict_split
+    df, scales = build_frame(scn, ids, model_scales(scn, model))
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\neural.py", line 206, in model_scales
+    return load_scales(runs_dir(scn, model) / "scales.json")
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\features.py", line 162, in load_scales
+    return json.loads(path.read_text(encoding="utf-8"))
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Git_repo\\NFVScaleGym\\runs\\forecast\\A_fw_cesnet_cv2\\tft_q\\scales.json'
+== forecast-bench cv2 val 11/27/2026 12:29:43
+Đọc tải của 26 institution (21 train, 5 unseen)...
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 340, in cmd_forecast_bench
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 142, in bench
+    preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+                   ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 73, in predict_split
+    df, scales = build_frame(scn, ids, model_scales(scn, model))
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\neural.py", line 206, in model_scales
+    return load_scales(runs_dir(scn, model) / "scales.json")
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\features.py", line 162, in load_scales
+    return json.loads(path.read_text(encoding="utf-8"))
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Git_repo\\NFVScaleGym\\runs\\forecast\\A_fw_cesnet_cv2\\tft_q\\scales.json'
+== forecast-bench cv3 train 11/27/2026 12:29:45
+Đọc tải của 26 institution (21 train, 5 unseen)...
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 340, in cmd_forecast_bench
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 142, in bench
+    preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+                   ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 73, in predict_split
+    df, scales = build_frame(scn, ids, model_scales(scn, model))
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\neural.py", line 206, in model_scales
+    return load_scales(runs_dir(scn, model) / "scales.json")
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\features.py", line 162, in load_scales
+    return json.loads(path.read_text(encoding="utf-8"))
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Git_repo\\NFVScaleGym\\runs\\forecast\\A_fw_cesnet_cv3\\tft_q\\scales.json'
+== forecast-bench cv3 val 11/27/2026 12:29:47
+Đọc tải của 26 institution (21 train, 5 unseen)...
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 340, in cmd_forecast_bench
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 142, in bench
+    preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+                   ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 73, in predict_split
+    df, scales = build_frame(scn, ids, model_scales(scn, model))
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\neural.py", line 206, in model_scales
+    return load_scales(runs_dir(scn, model) / "scales.json")
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\features.py", line 162, in load_scales
+    return json.loads(path.read_text(encoding="utf-8"))
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Git_repo\\NFVScaleGym\\runs\\forecast\\A_fw_cesnet_cv3\\tft_q\\scales.json'
+== forecast-bench cv4 train 11/27/2026 12:29:49
+Đọc tải của 26 institution (21 train, 5 unseen)...
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 340, in cmd_forecast_bench
+    res = bench(scn, args.models, args.split, args.series, args.horizon, args.use_cache, args.every, args.context)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 142, in bench
+    preds[model] = predict_split(scn, model, split, H, frame=frame, every=every, context=context, log=log)
+                   ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\bench.py", line 73, in predict_split
+    df, scales = build_frame(scn, ids, model_scales(scn, model))
+                                       ~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\neural.py", line 206, in model_scales
+    return load_scales(runs_dir(scn, model) / "scales.json")
+  File "D:\Git_repo\NFVScaleGym\nfvscale\forecast\features.py", line 162, in load_scales
+    return json.loads(path.read_text(encoding="utf-8"))
+                      ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\pathlib\_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'D:\\Git_repo\\NFVScaleGym\\runs\\forecast\\A_fw_cesnet_cv4\\tft_q\\scales.json'
+== forecast-bench cv4 val 11/27/2026 12:29:52

@@ -1,0 +1,8 @@
+# PPO-Lagrangian (V_max = 1 %) với action hệ số an toàn, để so mọi phương pháp ở cùng mức vi phạm 1 %.
+# Model lưu chung chỗ với TN2 nên bước evaluate của tn2_main có thể thêm "ppo_lag:fcast:tft_q@margin".
+name: tn2_lag_margin
+title: "PPO-Lagrangian với action hệ số an toàn"
+scenario: A_fw_cesnet
+report: main
+steps:
+  - {id: ppo_lag_margin, kind: train, spec: "ppo_lag:fcast:tft_q@margin", action: margin, seeds: 5}

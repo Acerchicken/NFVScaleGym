@@ -17,3 +17,8 @@ dist/
 .ipynb_checkpoints/
 .vscode/
 .idea/
+
+# File tạm và shortcut Windows
+docs/khoa-luan/tmp/
+*.lnk
+~$*

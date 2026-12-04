@@ -1,0 +1,561 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\chapter{Kết quả thực nghiệm và đánh giá}
+
+Chương này trình bày kết quả của sáu thí nghiệm TN1–TN6 (Bảng 3.8), theo thứ tự của hệ thống: trước hết là chất lượng dự báo (bước 1), sau đó là chất lượng co giãn khi dùng dự báo theo luật và khi dùng học tăng cường (bước 2), cuối cùng là các thí nghiệm kiểm tra độ bền. Mỗi mục mở đầu bằng câu hỏi mà thí nghiệm trả lời, rồi đến cách làm, kết quả và kết luận.
+
+\section{Môi trường thực nghiệm và cách đọc kết quả}
+
+\subsection{Máy chạy thí nghiệm}
+
+Các thí nghiệm được chạy trên hai máy với cùng mã nguồn và cùng dữ liệu:
+\begin{itemize}
+\item \textbf{Máy 1} (máy cá nhân, Windows, AMD Ryzen 7 8845H 8 nhân/16 luồng, 28 GB RAM, không dùng GPU): huấn luyện TFT, LSTM và mọi agent học tăng cường chính; chạy TN1, TN2, TN4 và so sánh với TimesFM.
+\item \textbf{Máy 2} (máy ảo Linux, 4 CPU, 16 GB RAM, không có GPU): chạy lại toàn bộ quy trình để kiểm tra, chạy TN3, TN5, TN6 và cross-validation.
+\end{itemize}
+
+Các phương pháp không học (HPA, oracle...) cho kết quả trùng nhau trên hai máy, ví dụ oracle có \ensuremath{\bar{V}} = 0,33~\% và 78,2 instance-hours mỗi ngày trên tập val ở cả hai máy. Như vậy simulator cho cùng kết quả ở hai nơi. Các mô hình học (TFT, LSTM, agent) thì khác nhau một chút giữa hai máy, vì thứ tự tính toán số thực khác nhau; mỗi bảng vì vậy ghi rõ số lấy từ máy nào, và chỉ so các số cùng một máy. Trên máy 1, huấn luyện TFT mất 51 phút; huấn luyện 10 cấu hình học tăng cường của TN2 (50 lần huấn luyện, mỗi lần 500.000 bước) mất khoảng 3 giờ; đánh giá TN2 trên tập test (92.400 ngày mô phỏng) mất 1 giờ 44 phút.
+
+\subsection{Cách đọc các bảng kết quả}
+
+Các phương pháp được gọi theo tên ở Bảng 3.7; một số hình vẽ trực tiếp từ mã nguồn dùng tên mã nguồn ở cột thứ hai của bảng đó. Năm phương pháp xuất hiện nhiều nhất trong chương này là:
+\begin{itemize}
+\item \textbf{HPA}: cơ chế phản ứng kiểu Kubernetes, là mốc “cách đang dùng phổ biến”;
+\item \textbf{Oracle}: biết trước tải thật, là mốc “tốt nhất có thể”;
+\item \textbf{Luật dự báo TFT}: cấp instance theo P90 dự báo của TFT, không có học tăng cường;
+\item \textbf{PPO ±2 + TFT}: agent PPO có dự báo TFT, mỗi bước thêm hoặc bớt tối đa 2 instance;
+\item \textbf{PPO hệ số + TFT}: agent PPO có dự báo TFT, mỗi bước chọn biên dự phòng trên P90 (cấu hình học tăng cường chính).
+\end{itemize}
+
+Hai chỉ số chính là \textbf{tỉ lệ vi phạm \ensuremath{\bar{V}}} và \textbf{chi phí} (instance-hours mỗi ngày), cả hai đều càng nhỏ càng tốt (mục 3.9). Hai chỉ số này ngược nhau: muốn ít vi phạm thì phải chạy nhiều instance. Vì vậy khi đọc bảng, cần xem cả hai cột cùng lúc. Một phương pháp chỉ tốt hơn hẳn khi vừa ít vi phạm hơn vừa rẻ hơn; nếu chỉ hơn ở một mặt thì phải so trên đường đánh đổi ở mục 4.6. Ký hiệu “± x” sau một số là độ lệch chuẩn qua các seed, cho biết kết quả dao động bao nhiêu giữa các lần huấn luyện.
+
+\section{Kiểm tra các phương pháp không học}
+
+\textbf{Câu hỏi.} Simulator và các baseline có cho kết quả hợp lý không? Cơ chế phản ứng như HPA kém ở đâu?
+
+\textbf{Cách làm.} Chạy bốn baseline trên tập val: 21 institution, 588 ngày, 5 seed, tổng cộng 11.760 ngày mô phỏng.
+\begin{table}[H]{Kết quả các baseline trên tập validation}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1625\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1625\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1750\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Vi phạm \ensuremath{\bar{V}}} & \textbf{Mất gói} & \textbf{Chi phí (instance-hours/\allowbreak{}ngày)} & \textbf{Số lần scale/\allowbreak{}ngày} & \textbf{Chi phí so với oracle} \\ \hline
+Cố định & 0,82~\% & 1,25~\% & 177,1 & 0,95 & +127~\% \\ \hline
+Luật ngưỡng & 10,37~\% & 5,41~\% & 74,7 & 7,7 & −4~\% \\ \hline
+HPA & 6,77~\% & 4,27~\% & 85,0 & 47,0 & +9~\% \\ \hline
+Oracle & 0,33~\% & 0,52~\% & 78,2 & 33,5 & 0 \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Kết quả.} Thứ tự giữa các baseline đúng như mong đợi (9/9 điều kiện kiểm tra đạt): oracle vi phạm dưới 1~\% và không phương pháp nào vừa rẻ hơn vừa ít vi phạm hơn nó; cách cố định ít vi phạm nhưng tốn gấp đôi oracle; HPA và luật ngưỡng rẻ nhưng vi phạm nhiều. Luật ngưỡng rẻ hơn oracle 4~\% chỉ vì nó cấp thiếu: vi phạm gấp 31 lần oracle.
+
+Điểm quan trọng nhất là \textbf{HPA tốn gần bằng oracle (+9~\%) nhưng vi phạm gấp 20 lần} (6,77~\% so với 0,33~\%). Như vậy vấn đề của HPA không phải là cấp ít instance, mà là cấp \textbf{không đúng lúc}. Hình 4.1 cho thấy lý do: tải nhảy mạnh giữa hai bước 10 phút liền nhau, có lúc số instance cần tăng từ 10 lên 20 rồi về 10 trong nửa giờ. HPA chỉ thấy tải sau khi nó đã tăng, nên luôn chậm một bước, và mỗi lần chậm là một khoảng 10 phút vi phạm. Oracle vẫn có 0,52~\% mất gói vì dao động bên trong 10 phút và vì một số ngày tải vượt cả c\textsubscript{max}; đây là phần vi phạm không phương pháp nào tránh được.
+\begin{figure}[H]{Một ngày của institution lớn nhất (inst\_0000, 02/05/2024). Trên: tải (vùng xám), số instance cần (nét đứt) và số instance mỗi baseline cấp. Dưới: tỉ lệ vi phạm của từng bước}
+\centering
+\includegraphics[width=15.5cm]{figures/p4_day_inst0000.png}
+\end{figure}
+
+\textbf{Kết luận.} Simulator cho kết quả hợp lý. Nếu biết trước tải, có thể giảm vi phạm của HPA rất nhiều mà không cần tốn thêm; đây là khoảng trống mà dự báo và học tăng cường có thể lấp.
+
+\section{TN1: so sánh các mô hình dự báo}
+
+\textbf{Câu hỏi (RQ1).} TFT dự báo tải tốt hơn LSTM và các cách đơn giản bao nhiêu? Đầu vào nào giúp nhiều nhất?
+
+\textbf{Cách làm.} Mọi mô hình dự báo P10, P50 và P90 của tải cho 6 bước (1 giờ) tới. Sai số được đổi ra \textbf{số instance} (chia cho 2.746 gói/giây, tải tối đa của một instance), để biết ngay sai số có làm thiếu instance hay không. Các chỉ số (mục 3.7.3): \textbf{MAE} là sai số trung bình của P50; \textbf{pinball90} là sai số của P90; \textbf{cov90} là tỉ lệ số lần tải thật không vượt P90, nên gần 90~\% (chấp nhận 85–95~\%); \textbf{width} là độ rộng khoảng P10–P90, hẹp mà cov90 vẫn đạt là tốt. Các cách đơn giản làm mốc gồm: naive (lặp lại bước vừa rồi), season\_day (lặp lại cùng giờ hôm qua), season\_week (lặp lại cùng giờ tuần trước) và Holt-Winters.
+
+\subsection{Quá trình huấn luyện TFT}
+
+Hình 4.2 là loss của TFT qua các epoch (một epoch là một lượt học qua 300 batch dữ liệu). Loss trên tập val giảm từ 0,269 ở epoch 1 xuống 0,2216 ở epoch 20, là mức thấp nhất. Bốn epoch sau đó không tốt hơn nên quá trình huấn luyện tự dừng ở epoch 24 (early stopping), sau 51 phút. Phần lớn cải thiện nằm ở 6 epoch đầu. Loss trên tập val chỉ cao hơn trên tập train khoảng 4~\% và không tăng lên khi loss train tiếp tục giảm, tức mô hình không học thuộc lòng dữ liệu train (không overfitting). Loss được tính trên thang ly của công thức (3.5) nên không đọc trực tiếp ra gói/giây; các mục sau dùng đơn vị instance.
+\begin{figure}[H]{Train loss và val loss của TFT theo epoch}
+\centering
+\includegraphics[width=13cm]{figures/fig1_loss_curve.png}
+\end{figure}
+
+\subsection{Sai số dự báo trên tập validation}
+\begin{table}[H]{Sai số dự báo trên tập validation, 26 institution, đơn vị instance (máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.3247\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1688\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1688\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1688\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1688\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mô hình} & \textbf{MAE} & \textbf{pinball90} & \textbf{cov90} & \textbf{width} \\ \hline
+season\_\allowbreak{}week (lặp lại tuần trước) & 0,974 & 0,311 & 90,6~\% & 2,93 \\ \hline
+season\_\allowbreak{}day (lặp lại hôm qua) & 0,998 & 0,317 & 90,1~\% & 2,83 \\ \hline
+naive (lặp lại bước vừa rồi) & 0,783 & 0,237 & 89,7~\% & 2,09 \\ \hline
+Holt-Winters & 0,709 & 0,225 & 90,2~\% & 2,10 \\ \hline
+LSTM & \textbf{0,616} & 0,247 & 92,7~\% & 2,53 \\ \hline
+\textbf{TFT} & 0,620 & \textbf{0,214} & 87,1~\% & \textbf{1,62} \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]{So sánh các mô hình dự báo trên tập validation: MAE (trái), pinball90 (giữa) và cov90 (phải, vùng xanh là 85–95~\%)}
+\centering
+\includegraphics[width=15cm]{figures/fig2_models.png}
+\end{figure}
+
+Từ Bảng 4.2 và Hình 4.3:
+\begin{itemize}
+\item \textbf{Hai mô hình học sâu tốt hơn rõ các cách đơn giản}: MAE thấp hơn naive 21~\% và thấp hơn Holt-Winters 13~\%.
+\item \textbf{Về P50, TFT và LSTM ngang nhau} (MAE 0,620 so với 0,616).
+\item \textbf{Về P90, TFT tốt hơn LSTM}: pinball90 thấp hơn 13~\%, khoảng P10–P90 hẹp hơn 36~\% (1,62 so với 2,53 instance). Luật co giãn cấp instance theo P90, nên P90 sát hơn nghĩa là ít instance dư hơn.
+\item Lặp lại theo ngày hay theo tuần còn kém hơn lặp lại bước vừa rồi, vì lưu lượng CESNET ít lặp lại theo ngày (mục 3.2.3).
+\end{itemize}
+
+Một lần huấn luyện độc lập thứ hai trên máy 2 cho kết quả tương tự (TFT có MAE 0,604, cov90 89,7~\%, width 1,71; LSTM có MAE 0,621). Hai lần huấn luyện chênh nhau khoảng 3~\% MAE, nên kết luận không phụ thuộc vào một lần huấn luyện cụ thể.
+
+\subsection{Sai số theo khoảng dự báo và theo institution}
+\begin{table}[H]{Sai số theo khoảng dự báo trước (tập validation, máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.3000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2333\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2333\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2333\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Chỉ số} & \textbf{10 phút} & \textbf{30 phút} & \textbf{60 phút} \\ \hline
+MAE TFT & 0,590 & 0,615 & 0,651 \\ \hline
+MAE LSTM & 0,583 & 0,615 & 0,649 \\ \hline
+MAE naive & 0,711 & 0,778 & 0,837 \\ \hline
+cov90 TFT & 87,1~\% & 87,2~\% & 86,8~\% \\ \hline
+\end{tabular}
+\end{table}
+
+Khi dự báo xa hơn, từ 10 lên 60 phút, sai số của TFT chỉ tăng 10~\%, còn của naive tăng 18~\%. Dự báo càng xa thì mô hình học sâu càng có lợi so với cách đơn giản, và đây đúng là vùng cần cho co giãn vì instance mới cần thời gian khởi động. MAE của TFT và LSTM gần như trùng nhau ở mọi khoảng dự báo nên chỉ được ghi trong bảng. Hình 4.4 chỉ vẽ cov90, chỉ số mà hai mô hình khác nhau rõ: cov90 của TFT ổn định quanh 87~\% ở mọi khoảng dự báo, còn LSTM luôn trên 90~\% vì khoảng P10–P90 của nó rộng hơn.
+\begin{figure}[H]{Tỉ lệ cov90 theo khoảng dự báo trước (vùng xanh: 85–95~\%)}
+\centering
+\includegraphics[width=9cm]{figures/fig3_horizon_cov90.png}
+\end{figure}
+
+Hình 4.5 so sánh dự báo trước 60 phút với tải thật. TFT bắt đúng chu kỳ ngày đêm và mức tải thấp hơn vào cuối tuần. Vùng P10–P90 tự rộng ra vào ban ngày, khi tải dao động mạnh, và hẹp lại vào ban đêm; nói cách khác, mô hình “biết lúc nào mình không chắc”. Phần lớn các lần tải vượt P90 là các đỉnh ngắn đột ngột, kéo dài một hai bước 10 phút và không có dấu hiệu báo trước trong dữ liệu 10 phút. Đây là giới hạn của dự báo, và là lý do vẫn cần một lớp phản ứng hoặc một agent học tăng cường.
+\begin{figure}[H]{Dự báo trước 60 phút của TFT so với tải thật: institution lớn nhất trong tập train (trên) và institution unseen lớn nhất (dưới)}
+\centering
+\includegraphics[width=15.5cm]{figures/fig4_forecast_vs_actual.png}
+\end{figure}
+
+Hình 4.6 cho biết P90 của TFT đáng tin đến đâu ở từng institution: 22/26 institution có cov90 trong khoảng 85–95~\%, hai institution thấp nhất là 79~\% và 80~\%. Nhìn chung P90 của TFT hơi thấp: tải thật vượt P90 khoảng 13~\% số lần thay vì 10~\%. Điều này gợi ý nên cộng thêm một biên dự phòng trên P90 khi co giãn; khóa luận làm việc này bằng action hệ số an toàn (mục 4.6.2).
+\begin{figure}[H]{Tỉ lệ cov90 của TFT theo từng institution trên tập validation}
+\centering
+\includegraphics[width=14cm]{figures/fig5_cov90_per_institution.png}
+\end{figure}
+
+\subsection{Kết quả trên tập test và vai trò của biến lịch}
+
+TN1 chạy 7 mô hình trên tập test. Mô hình thứ bảy, “TFT không lịch”, là TFT bỏ hết biến lịch (giờ, thứ, ngày lễ, kỳ nghỉ), để đo xem các biến này giúp được bao nhiêu. Các cột “train” và “unseen” là sai số trên 21 institution dùng khi huấn luyện và trên 5 institution chưa từng thấy; cov10 là tỉ lệ tải thật không vượt P10, nên gần 10~\%.
+\begin{table}[H]{Sai số dự báo trên tập test, 26 institution, đơn vị instance (TN1, máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1790\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1173\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1173\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1296\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mô hình} & \textbf{MAE} & \textbf{MAE train} & \textbf{MAE unseen} & \textbf{pinball90} & \textbf{cov90} & \textbf{cov10} & \textbf{width} \\ \hline
+naive & 0,523 & 0,530 & 0,491 & 0,162 & 91,8~\% & 8,3~\% & 1,67 \\ \hline
+season\_\allowbreak{}day & 0,640 & 0,648 & 0,609 & 0,202 & 92,8~\% & 7,8~\% & 2,26 \\ \hline
+season\_\allowbreak{}week & 0,801 & 0,810 & 0,760 & 0,235 & 92,4~\% & 13,0~\% & 2,46 \\ \hline
+Holt-Winters & 0,504 & 0,514 & 0,466 & 0,158 & 92,3~\% & 9,4~\% & 1,67 \\ \hline
+LSTM & 0,426 & 0,417 & 0,463 & 0,176 & 92,1~\% & 5,5~\% & 1,83 \\ \hline
+\textbf{TFT} & \textbf{0,398} & \textbf{0,403} & 0,378 & \textbf{0,143} & 90,2~\% & 14,1~\% & \textbf{1,19} \\ \hline
+TFT không lịch & 0,401 & 0,408 & \textbf{0,371} & 0,163 & 93,8~\% & 5,1~\% & 1,74 \\ \hline
+\end{tabular}
+\end{table}
+
+Kết quả:
+\begin{itemize}
+\item \textbf{TFT tốt nhất trên tập test} về MAE, pinball90 và độ rộng khoảng P10–P90. Thứ tự các mô hình giống trên tập val, nên kết quả không phải do may mắn với một tập dữ liệu. Sai số trên test thấp hơn trên val ở mọi mô hình vì test rơi vào mùa hè, tải thấp hơn.
+\item \textbf{Biến lịch giúp chủ yếu cho P90, không phải cho P50.} Bỏ biến lịch, MAE gần như không đổi (0,398 lên 0,401), nhưng pinball90 tăng 14~\% (0,143 lên 0,163) và khoảng P10–P90 rộng thêm 46~\% (1,19 lên 1,74). Lý do: không có lịch, mô hình không biết lúc nào tải sắp tăng (sáng ngày làm việc) hay sắp giảm (đêm, cuối tuần), nên phải để khoảng dự báo rộng ở mọi thời điểm (cov90 93,8~\%, quá thận trọng). Có lịch, khoảng dự báo hẹp lại ở những giờ dễ đoán. Điều này quan trọng cho co giãn vì luật co giãn dùng P90.
+\item \textbf{LSTM kém trên institution chưa thấy}: MAE trên nhóm unseen là 0,463, so với 0,417 trên nhóm train, và khoảng P10–P90 rộng gấp đôi (3,64 trên nhóm unseen). TFT không gặp vấn đề này (mục 4.3.6).
+\item P10 của TFT hơi cao (cov10 14,1~\% thay vì 10~\%). Điều này không ảnh hưởng tới co giãn vì luật chỉ dùng P90.
+\end{itemize}
+
+Ghi chú: một lần chạy TN1 trước đó trên máy 2, với mô hình huấn luyện ở máy 2, cho cùng thứ tự các mô hình (TFT 0,394, LSTM 0,428). Nhưng ở lần đó, bỏ biến lịch làm MAE tăng 6~\% còn pinball90 không đổi. Như vậy tác dụng cụ thể của biến lịch thay đổi giữa các lần huấn luyện; điều chắc chắn ở cả hai lần là thêm biến lịch không làm mô hình kém đi.
+
+\textbf{So sánh với foundation model TimesFM.} TimesFM 2.5 \protect\cite{das} là một mô hình khoảng 200 triệu tham số, được Google huấn luyện sẵn trên rất nhiều chuỗi thời gian. Khóa luận dùng nó ở chế độ zero-shot: đưa thẳng 1.024 bước tải gần nhất (khoảng một tuần) vào mô hình để dự báo, không huấn luyện thêm trên CESNET. TimesFM chạy chậm trên CPU, nên phép so sánh chỉ chấm mỗi giờ một lần, tổng cộng 34.892 thời điểm, chung cho cả hai mô hình.
+\begin{table}[H]{TFT so với TimesFM (zero-shot) trên tập test, chấm mỗi giờ một lần, đơn vị instance (máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1605\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1173\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1173\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mô hình} & \textbf{MAE} & \textbf{MAE train} & \textbf{MAE unseen} & \textbf{pinball90} & \textbf{cov90} & \textbf{cov10} & \textbf{width} \\ \hline
+TFT & 0,398 & 0,403 & 0,377 & 0,142 & 90,2~\% & 14,1~\% & 1,19 \\ \hline
+TimesFM & \textbf{0,385} & \textbf{0,391} & \textbf{0,363} & \textbf{0,139} & 89,1~\% & 7,1~\% & \textbf{1,11} \\ \hline
+\end{tabular}
+\end{table}
+
+Kết quả:
+\begin{itemize}
+\item \textbf{TimesFM nhỉnh hơn TFT một chút}: MAE thấp hơn 3~\% (0,385 so với 0,398), pinball90 thấp hơn 2~\%, khoảng P10–P90 hẹp hơn. Mức hơn này nhỏ so với khoảng cách giữa TFT và các cách đơn giản (Holt-Winters 0,504, naive 0,523).
+\item \textbf{P90 của hai mô hình tin cậy như nhau} (cov90 89–90~\%), nên khi dùng để co giãn theo P90, hai mô hình gần như tương đương.
+\item \textbf{Khóa luận vẫn giữ TFT làm mô hình dự báo chính}, vì bốn lý do: TFT nhỏ hơn khoảng 2.000 lần (khoảng 91 nghìn tham số so với 200 triệu); TFT dự báo hàng triệu điểm trong vài phút trên CPU, còn TimesFM mất 44 phút cho 1/6 số điểm; TFT cho biết nó dựa vào biến nào (mục 4.3.5); và không rõ dữ liệu huấn luyện sẵn của TimesFM có chứa lưu lượng mạng giống CESNET hay không. TimesFM là lựa chọn tốt khi chưa có dữ liệu để huấn luyện mô hình riêng, ví dụ cho một mạng mới.
+\end{itemize}
+
+\subsection{TFT dựa vào thông tin gì}
+
+Hình 4.7 và Hình 4.8 cho biết TFT dựa vào thông tin nào, tính trung bình trên 4.000 window của tập val. Hình 4.7 là \textbf{trọng số chọn biến} (variable selection): ở mỗi phần của mô hình, TFT tự chia 100~\% “sự chú ý” cho các biến đầu vào; biến có trọng số cao là biến mô hình dựa vào nhiều.
+\begin{itemize}
+\item Thông tin cố định của institution (Hình 4.7a): mã institution 65~\%, cỡ institution 35~\%.
+\item Phần nhìn lại 24 giờ qua (Hình 4.7b): tải quá khứ chiếm 51~\%, số flow 22~\%, các biến lịch cộng lại 27~\%.
+\item Phần 6 bước tương lai (Hình 4.7c), nơi chỉ có biến lịch: thứ trong tuần và giờ trong ngày nặng nhất, rồi đến kỳ nghỉ học (18~\%) và ngày lễ (14~\%).
+\end{itemize}
+\begin{figure}[H]{Trọng số chọn biến của TFT: (a) biến tĩnh, (b) phần nhìn lại 24 giờ, (c) phần 6 bước tương lai}
+\centering
+\includegraphics[width=13cm]{figures/tft_variable_weights.png}
+\end{figure}
+
+Hình 4.8 là \textbf{trọng số attention theo độ trễ (lag)}. Khi dự báo, TFT nhìn lại 144 bước quá khứ và cho mỗi bước một trọng số; trục ngang là số bước 10 phút tính ngược từ thời điểm dự báo (lag 6 là 1 giờ trước, lag 144 là 24 giờ trước). Trọng số cao nhất ở lag khoảng 139, tức khoảng 23 giờ trước: TFT nhìn vào “khoảng cùng giờ hôm qua”, còn các bước khác được nhìn gần như đều nhau và rất ít.
+\begin{figure}[H]{Trọng số attention trung bình của TFT theo lag}
+\centering
+\includegraphics[width=14cm]{figures/tft_attention_lag.png}
+\end{figure}
+
+Như vậy mô hình tự học được một quy luật hợp lý: lưu lượng mạng đi theo chu kỳ ngày, nên “cùng giờ hôm qua” có ích, dù độ giống nhau giữa các ngày nói chung thấp. Khi bỏ biến lịch, đỉnh attention vẫn ở lag 139, tức thông tin chu kỳ ngày có thể lấy trực tiếp từ tải quá khứ. Cần lưu ý: biến lịch chiếm 27~\% trọng số, và trên tập test nó làm khoảng P10–P90 hẹp hơn rõ, nhưng gần như không đổi P50. Vì vậy \textbf{trọng số chỉ cho biết mô hình dựa vào biến nào, không cho biết biến đó cải thiện chỉ số nào}; muốn biết thì phải bỏ biến đó ra và đo lại như ở mục 4.3.4.
+
+\subsection{Institution chưa thấy}
+\begin{table}[H]{Sai số dự báo trên institution đã thấy và chưa thấy (tập validation, máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1795\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2051\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2051\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2051\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2051\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mô hình} & \textbf{MAE đã thấy} & \textbf{MAE chưa thấy} & \textbf{cov90 chưa thấy} & \textbf{width chưa thấy} \\ \hline
+LSTM & 0,614 & 0,627 & 98,9~\% & 5,10 \\ \hline
+TFT & 0,631 & \textbf{0,575} & 88,6~\% & \textbf{1,86} \\ \hline
+\end{tabular}
+\end{table}
+
+Trên 5 institution chưa từng thấy khi huấn luyện, TFT không kém đi (MAE còn thấp hơn) và khoảng P10–P90 vẫn hợp lý. LSTM thì để khoảng P10–P90 rộng gấp 2,7 lần TFT để chắc chắn phủ được tải thật (cov90 99~\%). Nguyên nhân có thể (chưa kiểm chứng riêng) là vector biểu diễn (embedding) của mã institution mới chưa được học: LSTM dựa nhiều vào embedding này, còn TFT có lớp chọn biến nên có thể dựa vào cỡ institution và tải quá khứ. Đây là lý do chính chọn TFT làm mô hình dự báo dù P50 của nó chỉ ngang LSTM.
+
+\textbf{Kết luận TN1 (RQ1, phần dự báo).} TFT tốt hơn các cách đơn giản 13–21~\% về MAE, ngang LSTM về P50 nhưng tốt hơn rõ về P90 và trên institution chưa thấy. Biến lịch giúp chủ yếu cho P90: bỏ biến lịch, pinball90 tăng 14~\% và khoảng P10–P90 rộng thêm 46~\%, còn MAE gần như không đổi.
+
+\section{Dùng dự báo để co giãn theo luật}
+
+\textbf{Câu hỏi.} Chỉ cần thay “phản ứng theo tải đo được” (HPA) bằng “cấp trước theo P90 dự báo” thì vi phạm giảm bao nhiêu, và tốn thêm bao nhiêu?
+
+\textbf{Cách làm.} So sánh luật dự báo TFT (công thức 3.6) với HPA và oracle trên tập val. Luật lặp tuần trước dùng cùng công thức, nhưng “dự báo” chỉ là tải cùng giờ tuần trước.
+\begin{table}[H]{Luật dự báo so với HPA trên tập validation}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2250\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1875\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Vi phạm \ensuremath{\bar{V}}} & \textbf{Chi phí (instance-hours/\allowbreak{}ngày)} & \textbf{Số lần scale/\allowbreak{}ngày} & \textbf{Chi phí so với oracle} \\ \hline
+HPA & 6,77~\% & 85,0 & 47,0 & +9~\% \\ \hline
+Luật lặp tuần trước & 2,67~\% & 124,2 & 42,3 & +59~\% \\ \hline
+\textbf{Luật dự báo TFT} & \textbf{3,85~\%} & \textbf{90,5} & \textbf{17,7} & \textbf{+16~\%} \\ \hline
+Oracle & 0,33~\% & 78,2 & 33,5 & 0 \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Kết quả.} Luật dự báo TFT giảm vi phạm 43~\% so với HPA (từ 6,77~\% xuống 3,85~\%), chỉ tốn thêm 6,5~\%, và số lần scale giảm gần 3 lần. So sánh từng ngày: luật dự báo TFT ít vi phạm hơn HPA ở 70~\% số ngày, kém hơn ở 12~\% số ngày; kiểm định cặp theo ngày cho p = 2,3 × 10\textsuperscript{−49}, tức khác biệt này gần như chắc chắn không phải ngẫu nhiên. Lợi ích lớn nhất ở institution lớn: vi phạm giảm từ 14,5~\% xuống 6,2~\%. Luật lặp tuần trước ít vi phạm hơn chỉ vì “dự báo” của nó quá rộng, nên tốn hơn oracle tới 59~\%.
+
+Khoảng cách tới oracle vẫn lớn (3,85~\% so với 0,33~\%), vì ba lý do: sai số dự báo còn khoảng 0,6 instance mỗi bước; cấp theo P90 nghĩa là khoảng 10~\% số bước tải thật vượt mức đã chuẩn bị; và luật cố định không biết lúc nào nên dè dặt hơn. Lý do thứ ba là phần học tăng cường được kỳ vọng lấp.
+
+\textbf{Kết luận.} Dự báo có ích rõ rệt khi được dùng trong một luật co giãn đơn giản: ít vi phạm hơn nhiều, tốn thêm ít, và ít dao động hơn.
+
+\section{TN2: so sánh mọi phương pháp co giãn}
+
+\textbf{Câu hỏi (RQ2).} Agent học tăng cường có cân bằng chi phí và vi phạm tốt hơn HPA, luật ngưỡng và luật dự báo không? Đưa dự báo vào quan sát của agent thì tốt lên bao nhiêu?
+
+\subsection{Huấn luyện agent với action ±2}
+
+Hai cấu hình đầu tiên dùng action ±2: PPO ±2 (không có dự báo) và PPO ±2 + TFT (có P50 và P90 của TFT trong quan sát). Mỗi cấu hình có 4/5 seed hội tụ. Phần thưởng trung bình trên tập val là −84,4 và −85,8, tốt hơn hẳn luật ngưỡng (−188,4) và HPA (−143,5) trên cùng 63 ngày val (phần thưởng càng gần 0 càng tốt, mục 3.5.2). Seed chưa hội tụ là do phần thưởng vẫn đang tăng ở bước 500.000 (ví dụ từ −89,6 lên −84,6, tăng 5,8~\%, vượt ngưỡng 5~\%), tức agent chưa học xong chứ không phải học hỏng.
+\begin{table}[H]{Agent PPO với action ±2 trên tập validation (5 seed)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2169\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1566\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1807\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1446\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1566\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1446\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Vi phạm \ensuremath{\bar{V}}} & \textbf{Chi phí (instance-hours/\allowbreak{}ngày)} & \textbf{Số lần scale/\allowbreak{}ngày} & \textbf{Cấp thừa O} & \textbf{Chi phí so với oracle} \\ \hline
+HPA & 6,77~\% & 85,0 & 47,0 & 21~\% & +9~\% \\ \hline
+Luật dự báo TFT & 3,85~\% & 90,5 & 17,7 & 26~\% & +16~\% \\ \hline
+PPO ±2 & 1,46 ± 0,13~\% & 131,9 ± 5,4 & 15,4 & 78~\% & +69~\% \\ \hline
+PPO ±2 + TFT & 1,35 ± 0,12~\% & 136,6 ± 3,9 & 23,5 & 82~\% & +75~\% \\ \hline
+Oracle & 0,33~\% & 78,2 & 33,5 & 10~\% & 0 \\ \hline
+\end{tabular}
+\end{table}
+
+Hai agent PPO vi phạm ít hơn luật dự báo gần 3 lần, nhưng cấp thừa tới 78–82~\% (cột O), nên tốn hơn oracle 69–75~\%. Nguyên nhân được phân tích ở mục 4.5.4.
+
+\subsection{Kết quả trên tập test}
+
+TN2 chạy 16 phương pháp trên tập test: 21 institution, 1.155 ngày, 5 seed. Mỗi cấu hình học tăng cường được huấn luyện 5 seed, mỗi seed được đánh giá với 5 seed của simulator. Ngoài các agent ở mục 4.5.1, TN2 có thêm: PPO với dự báo LSTM; PPO với dự báo hoàn hảo (biết tải thật tương lai, chỉ để biết giới hạn trên); hai thuật toán khác là DQN và A2C; PPO-Lagrangian với mục tiêu vi phạm ≤ 1~\%; và ba cấu hình dùng action hệ số an toàn (mục 3.6.3).
+\begin{table}[H]{So sánh mọi phương pháp trên tập test (TN2, 21 institution, 1.155 ngày, 5 seed, máy 1)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2824\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1235\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1706\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1353\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1647\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Vi phạm \ensuremath{\bar{V}}} & \textbf{Mất gói} & \textbf{Chi phí (instance-hours/\allowbreak{}ngày)} & \textbf{Số lần scale/\allowbreak{}ngày} & \textbf{Chi phí so với oracle} \\ \hline
+\textit{Không học} &  &  &  &  &  \\ \hline
+Cố định & 1,40~\% & 1,28~\% & 177,1 & 1,0 & +215~\% \\ \hline
+Luật ngưỡng & 8,39~\% & 5,04~\% & 53,4 & 5,4 & −5~\% \\ \hline
+HPA & 5,90~\% & 4,23~\% & 60,0 & 36,1 & +7~\% \\ \hline
+Oracle & 0,68~\% & 0,27~\% & 56,2 & 25,1 & 0 \\ \hline
+\textit{Luật dự báo} &  &  &  &  &  \\ \hline
+Luật dự báo TFT & 3,61~\% & 3,68~\% & 63,4 & 11,8 & +13~\% \\ \hline
+Luật dự báo LSTM & 3,07~\% & 3,54~\% & 68,4 & 14,9 & +22~\% \\ \hline
+\textit{Học tăng cường, action ±2} &  &  &  &  &  \\ \hline
+PPO ±2 & 1,41~\% & 2,24~\% & 106,7 & 16,5 & +90~\% \\ \hline
+PPO ±2 + TFT & 1,56~\% & 2,40~\% & 100,4 & 20,7 & +79~\% \\ \hline
+PPO ±2 + LSTM & 1,52~\% & 2,38~\% & 101,3 & 17,7 & +80~\% \\ \hline
+PPO ±2 + dự báo hoàn hảo & 0,92~\% & 0,38~\% & 82,2 & 20,5 & +46~\% \\ \hline
+DQN ±2 + TFT & 2,17~\% & 2,82~\% & 97,8 & 36,5 & +74~\% \\ \hline
+A2C ±2 + TFT & 1,83~\% & 2,78~\% & 92,5 & 11,5 & +65~\% \\ \hline
+PPO-Lag ±2 + TFT & 1,26~\% & 2,06~\% & 117,8 & 24,1 & +110~\% \\ \hline
+\textit{Học tăng cường, action hệ số an toàn} &  &  &  &  &  \\ \hline
+PPO hệ số & 1,81~\% & 2,57~\% & 98,3 & 29,3 & +75~\% \\ \hline
+\textbf{PPO hệ số + TFT} & 2,07~\% & 2,97~\% & \textbf{82,8} & 18,2 & +47~\% \\ \hline
+PPO-Lag hệ số + TFT & 1,38~\% & 2,38~\% & 108,0 & 22,5 & +92~\% \\ \hline
+\end{tabular}
+\end{table}
+
+Kiểm định Welch qua 5 seed (mục 2.4.2) cho thấy mọi cấu hình học tăng cường đều ít vi phạm hơn HPA và tốn hơn HPA, với p < 0,02 ở cả hai chỉ số.
+
+Kết quả:
+\begin{itemize}
+\item \textbf{Mọi agent học tăng cường ít vi phạm hơn hẳn các luật} (1,3–2,2~\%, so với 5,90~\% của HPA và 3,61~\% của luật dự báo TFT), \textbf{nhưng đều tốn hơn} (hơn oracle 47–110~\%, trong khi HPA chỉ hơn 7~\%). Tức là học tăng cường nằm ở một chỗ khác trên đường đánh đổi, chứ không tốt hơn HPA ở cả hai mặt. Muốn so công bằng phải xem cả đường đánh đổi (TN4, mục 4.6).
+\item \textbf{Giữa các thuật toán}, PPO-Lagrangian ít vi phạm nhất (1,26~\%) nhưng tốn nhất. A2C và DQN rẻ hơn PPO một chút nhưng vi phạm nhiều hơn; DQN thay đổi số instance nhiều gấp đôi (36,5 lần mỗi ngày). Không thuật toán nào tốt hơn PPO ở cả hai mặt.
+\item \textbf{Với action ±2, dự báo không giúp PPO rõ rệt}: PPO ±2 + TFT rẻ hơn PPO ±2 không dự báo 6~\% nhưng vi phạm nhiều hơn 0,15 điểm phần trăm; dùng LSTM thay TFT cho kết quả gần như nhau. Nhưng \textbf{dự báo hoàn hảo giúp rất nhiều}: 0,92~\% vi phạm và 82,2 instance-hours, tốt hơn PPO ±2 + TFT ở cả hai mặt. Như vậy lợi ích của dự báo đối với agent bị chặn bởi độ chính xác của dự báo, chứ không phải agent không biết dùng dự báo.
+\item \textbf{Action hệ số an toàn là thay đổi có tác dụng lớn nhất}: PPO hệ số + TFT là agent rẻ nhất (82,8 instance-hours, rẻ hơn PPO ±2 + TFT 17~\%), gần bằng PPO với dự báo hoàn hảo về chi phí. Với action này, dự báo giúp PPO rõ: rẻ hơn PPO hệ số không dự báo 16~\% (82,8 so với 98,3), đổi lại vi phạm cao hơn 0,26 điểm phần trăm.
+\item \textbf{PPO-Lagrangian với action hệ số an toàn} vi phạm 1,38~\%, gần mục tiêu 1~\%, và rẻ hơn PPO-Lagrangian với action ±2 8~\% (108,0 so với 117,8).
+\item Trên tập test, luật dự báo TFT vẫn giảm vi phạm của HPA 39~\% (từ 5,90~\% xuống 3,61~\%) mà chỉ tốn thêm 6~\%.
+\end{itemize}
+
+\subsection{Kết quả theo cỡ institution}
+\begin{table}[H]{Kết quả theo cỡ institution trên tập test (vi phạm \ensuremath{\bar{V}} / chi phí so với oracle; máy 2)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2250\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1938\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1938\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2250\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1625\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Cỡ (c\textsubscript{max})} & \textbf{HPA} & \textbf{Luật dự báo TFT} & \textbf{PPO ±2 + TFT} & \textbf{Oracle (\ensuremath{\bar{V}})} \\ \hline
+nhỏ (≤ 6, 11 institution) & 3,24~\% / 0~\% & 2,89~\% / 0~\% & 2,12~\% / +30~\% & 1,23~\% \\ \hline
+vừa (7–15, 6 institution) & 6,17~\% / +6~\% & 2,71~\% / +20~\% & 0,66~\% / +102~\% & 0,09~\% \\ \hline
+lớn (> 15, 4 institution) & 12,80~\% / +11~\% & 4,62~\% / +26~\% & 0,86~\% / +107~\% & 0,04~\% \\ \hline
+\end{tabular}
+\end{table}
+
+Mỗi ô ghi hai số: tỉ lệ vi phạm, và chi phí hơn oracle bao nhiêu phần trăm. Khác biệt giữa các phương pháp tập trung ở institution vừa và lớn: ở institution lớn, luật dự báo TFT giảm vi phạm của HPA từ 12,8~\% xuống 4,6~\%. Ở institution nhỏ, gần như luôn chỉ cần 1 instance nên các phương pháp khác nhau ít. Trung bình chung vì vậy che mất phần lớn khác biệt.
+
+\subsection{Vì sao PPO cấp thừa}
+
+Khóa luận xác định hai nguyên nhân.
+
+\textbf{Nguyên nhân thứ nhất: phần thưởng định giá vi phạm khác nhau giữa các institution.} Theo (3.2), một phút vi phạm (V\textsubscript{t} = 0,1 trong một bước) bị phạt w\textsubscript{v} × 0,1 = 1, còn thêm một instance trong một bước tốn w\textsubscript{c} / c\textsubscript{max}, ví dụ 1/25 = 0,04 khi c\textsubscript{max} = 25. Vậy để tránh một phút vi phạm, agent sẵn lòng trả tới 1 / 0,04 = 25 instance-bước, tức khoảng 4,2 instance-hours. Ở institution có c\textsubscript{max} = 3, mức giá chấp nhận chỉ là 0,5 instance-hours. Agent vì vậy để dư nhiều, nhất là ở institution lớn.
+
+\textbf{Nguyên nhân thứ hai: action ±2 quá hẹp.} Agent chỉ thêm hoặc bớt tối đa 2 instance mỗi bước, trong khi ở các institution lớn, số instance cần thật thay đổi nhiều hơn 2 trong một bước ở một tỉ lệ đáng kể số bước (Bảng 4.11). Để không vi phạm mỗi khi tải nhảy, agent buộc phải để dư sẵn. HPA, luật dự báo và oracle không bị giới hạn này vì chúng đặt thẳng số instance.
+\begin{table}[H]{Tỉ lệ số bước mà số instance cần thay đổi nhiều hơn 2 và nhiều hơn 4 (tập train)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2922\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1623\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2727\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2727\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Institution} & \textbf{c\textsubscript{max}} & \textbf{\% bước cần đổi > 2} & \textbf{\% bước cần đổi > 4} \\ \hline
+nhỏ (11 institution) & ≤ 6 & 0–1,2~\% & 0–0,1~\% \\ \hline
+inst\_\allowbreak{}0061 & 15 & 7,2~\% & 2,7~\% \\ \hline
+inst\_\allowbreak{}0048 & 23 & 16,5~\% & 5,4~\% \\ \hline
+inst\_\allowbreak{}0000 & 27 & 11,0~\% & 2,0~\% \\ \hline
+inst\_\allowbreak{}0002 & 36 & 42,2~\% & 19,9~\% \\ \hline
+inst\_\allowbreak{}0049 & 39 & 28,4~\% & 14,0~\% \\ \hline
+\end{tabular}
+\end{table}
+
+Nguyên nhân thứ hai cũng giải thích vì sao dự báo không giúp PPO ±2: biết trước tải sắp tăng thêm 10 instance cũng vô ích nếu mỗi bước chỉ thêm được 2. Từ phân tích này, khóa luận đề xuất action hệ số an toàn (mục 3.6.3) cho nguyên nhân thứ hai, và thử phần thưởng chuẩn hóa chi phí chung (mục 4.6.3) cho nguyên nhân thứ nhất.
+
+\textbf{Kết luận TN2.} Mọi agent học tăng cường ít vi phạm hơn các luật nhưng tốn hơn. Action hệ số an toàn làm PPO rẻ hơn 17~\% và giúp PPO tận dụng được dự báo.
+
+\section{TN4: đường đánh đổi chi phí và vi phạm}
+
+\textbf{Câu hỏi.} Vì mỗi phương pháp nằm ở một chỗ khác nhau trên hai trục chi phí và vi phạm, phương pháp nào thực sự tốt hơn khi so ở cùng mức chi phí hoặc cùng mức vi phạm?
+
+\textbf{Cách làm.} Mỗi phương pháp có một tham số điều khiển mức dè dặt. Đổi tham số này cho ra nhiều điểm (chi phí, vi phạm), nối lại thành một \textbf{đường đánh đổi}. Đường nào nằm thấp hơn và lệch trái hơn (gần góc dưới bên trái) là tốt hơn. TN4 quét mức bận mục tiêu ρ\textsuperscript{*} của HPA (0,9 xuống 0,3), phân vị dự báo của luật dự báo TFT (P50 lên P99) và trọng số vi phạm w\textsubscript{v} của PPO (2 lên 50, mỗi mức huấn luyện 3 seed), rồi đánh giá trên tập test với 3 seed.
+
+\subsection{Luật dự báo so với HPA và PPO ±2}
+\begin{table}[H]{Các điểm trên đường đánh đổi (tập test, 3 seed, máy 1; vi phạm \ensuremath{\bar{V}} / chi phí instance-hours mỗi ngày)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2195\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3415\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.4390\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Tham số} & \textbf{\ensuremath{\bar{V}} / chi phí} \\ \hline
+Oracle &  & 0,68~\% / 56,2 \\ \hline
+HPA & ρ\textsuperscript{*} = 0,9; 0,7; 0,5; 0,4; 0,3 & 15,96 / 45,8; 8,59 / 53,9; 3,99 / 68,6; 2,73 / 81,4; 1,87 / 102,1 \\ \hline
+Luật dự báo TFT & P50; P70; P90; P95; P97; P99 & 12,77 / 45,4; 7,02 / 52,6; 3,61 / 63,4; 2,90 / 68,6; 2,56 / 72,1; 2,12 / 78,7 \\ \hline
+PPO ±2 + TFT & w\textsubscript{v} = 2; 5; 10; 20; 50 & 3,02 / 73,0; 1,90 / 89,0; 1,51 / 103,8; 1,16 / 134,5; 0,90 / 175,6 \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]{Đường đánh đổi chi phí và vi phạm trên tập test: (a) ba phương pháp; (b) ở cùng chi phí, luật dự báo TFT vi phạm ít hơn HPA bao nhiêu; (c) ở cùng mức vi phạm, HPA tốn thêm bao nhiêu}
+\centering
+\includegraphics[width=14.5cm]{figures/tn4_pareto_m1_v3.png}
+\end{figure}
+
+Kết quả (Hình 4.9):
+\begin{itemize}
+\item \textbf{Đường của luật dự báo TFT nằm dưới đường HPA ở mọi mức.} Hai đường khá sát nhau ở Hình 4.9a, nên Hình 4.9b và 4.9c so sánh chúng trực tiếp, bằng cách nội suy tuyến tính giữa hai điểm liền nhau trên mỗi đường. \textbf{Ở cùng chi phí, luật dự báo TFT vi phạm ít hơn HPA 27–30~\%}, ở mọi phân vị từ P70 tới P99. \textbf{Ở cùng mức vi phạm, HPA tốn thêm 6–16~\%}, và khoảng cách tăng khi yêu cầu vi phạm thấp hơn (+7~\% quanh mức 6~\%, +16~\% quanh mức 2,7~\%). Ví dụ trực tiếp: luật dự báo (P97) vi phạm 2,56~\% và tốn 72,1 instance-hours mỗi ngày, còn HPA (ρ\textsuperscript{*} = 0,4) vi phạm nhiều hơn (2,73~\%) mà tốn 81,4, tức tốn hơn 13~\%. Chỉ HPA với ρ\textsuperscript{*} = 0,3 xuống được dưới mức thấp nhất của luật dự báo (1,87~\% so với 2,12~\% của P99), nhưng phải tốn 102,1, nhiều hơn 30~\%. Đây là bằng chứng rõ nhất cho thấy dự báo có ích cho co giãn.
+\item \textbf{Đường PPO ±2 nằm dưới HPA nhưng phần lớn nằm trên luật dự báo.} Quanh mức 3~\%, PPO (w\textsubscript{v} = 2: 3,02~\%, 73,0) thua luật dự báo P95 (2,90~\%, 68,6) ở cả hai mặt. Quanh mức 2~\%, PPO (w\textsubscript{v} = 5) ít vi phạm hơn luật dự báo P99 (1,90~\% so với 2,12~\%) nhưng tốn hơn 13~\%.
+\item PPO là phương pháp duy nhất xuống được vùng vi phạm rất thấp (0,9–1,5~\%), nhưng phải tốn gấp 1,8–3,1 lần oracle.
+\item Giảm w\textsubscript{v} từ 10 xuống 2 làm chi phí của PPO giảm từ 103,8 xuống 73,0, nhưng vẫn hơn oracle 30~\%. Nếu nguyên nhân cấp thừa chỉ là phần thưởng thì ở w\textsubscript{v} = 2 agent phải rẻ gần bằng HPA; điều này xác nhận có nguyên nhân thứ hai là action quá hẹp.
+\end{itemize}
+
+\subsection{Action hệ số an toàn}
+
+Với action hệ số an toàn, PPO hệ số + TFT đạt phần thưởng val tốt nhất trong các cấu hình đã thử (−83,5 trên máy 2, 4/5 seed hội tụ); cấu hình không có dự báo chỉ đạt −92,5. Bảng 4.13 đặt hai kiểu action cạnh nhau ở cùng w\textsubscript{v}, kèm điểm của luật dự báo TFT có mức vi phạm gần nhất.
+\begin{table}[H]{PPO với action hệ số an toàn so với action ±2 và luật dự báo (tập test, 3 seed, máy 1; \ensuremath{\bar{V}} / chi phí)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3500\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{w\textsubscript{v}} & \textbf{PPO hệ số + TFT} & \textbf{PPO ±2 + TFT} & \textbf{Luật dự báo TFT ở mức vi phạm gần nhất} \\ \hline
+2 & 3,01~\% / 68,1 & 3,02~\% / 73,0 & P95: 2,90~\% / 68,6 \\ \hline
+5 & 2,53~\% / 74,7 & 1,90~\% / 89,0 & P97: 2,56~\% / 72,1 \\ \hline
+10 & 2,20~\% / 80,2 & 1,51~\% / 103,8 & P99: 2,12~\% / 78,7 \\ \hline
+20 & 1,41~\% / 106,7 & 1,16~\% / 134,5 & (luật dự báo không xuống được mức này) \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]{PPO với action hệ số an toàn trên tập test: (a) phóng to vùng vi phạm 1–4~\%; (b) ở cùng mức vi phạm, PPO tốn hơn luật dự báo TFT bao nhiêu}
+\centering
+\includegraphics[width=13cm]{figures/tn4_pareto_margin_m1_v3.png}
+\end{figure}
+
+Kết quả (Bảng 4.13, Hình 4.10):
+\begin{itemize}
+\item \textbf{Đường PPO hạ xuống} so với action ±2 ở vùng vi phạm 2–3~\%: quanh 3~\%, action hệ số an toàn tốn 68,1 instance-hours so với 73,0 của action ±2 (rẻ hơn 7~\%) ở cùng mức vi phạm. Giới hạn ±2 đúng là một nguyên nhân làm PPO tốn kém. Ở vùng vi phạm khoảng 1,4–1,5~\%, hai kiểu action tốn gần như nhau (106,7 so với 103,8).
+\item \textbf{Dự báo giúp PPO rõ rệt khi có action hệ số an toàn}: trong TN2 (5 seed), cấu hình có dự báo rẻ hơn cấu hình không có dự báo 16~\% (82,8 so với 98,3 instance-hours), với vi phạm chỉ cao hơn 0,26 điểm phần trăm. Với action ±2, dự báo không giúp rõ. Tức là \textbf{dự báo giúp agent khi agent có cách dùng nó}.
+\item \textbf{Nhưng đường PPO mới trùng với đường của luật dự báo TFT, chưa nằm dưới.} Hình 4.10b so ở cùng mức vi phạm: PPO hệ số + TFT tốn hơn luật dự báo 0,4~\%, 2,9~\% và 3,5~\% ở w\textsubscript{v} = 2, 5, 10, đều trong vùng ±4~\% được coi là ngang nhau; còn PPO ±2 + TFT (w\textsubscript{v} = 2) tốn hơn 7,8~\%. Thống kê action trên 15 ngày val (máy 2) cho thấy agent chọn m = 1,5 ở 64~\% số bước, m = 1,25 ở 25~\%, m = 0,9 ở 7~\% và m = 1,1 ở 4~\%. Nói cách khác, agent học được gần đúng luật “P90 nhân một hệ số gần cố định”, và chỉ đổi hệ số theo tình huống một chút.
+\item \textbf{So ở cùng mức vi phạm khoảng 1,3–1,4~\%}: PPO-Lag hệ số + TFT (mục tiêu 1~\%) đạt 1,38~\% và 108,0 instance-hours (TN2), gần với PPO hệ số + TFT ở w\textsubscript{v} = 20 (1,41~\%, 106,7). Như vậy đặt mục tiêu vi phạm trực tiếp (PPO-Lagrangian) hay chỉnh w\textsubscript{v} bằng tay cho cùng một điểm trên đường đánh đổi; PPO-Lagrangian có lợi là không phải thử nhiều giá trị w\textsubscript{v}. Không phương pháp thực tế nào đạt đúng 1~\%: luật dự báo chỉ xuống tới 2,1~\%, còn PPO cần khoảng 107 instance-hours, gần gấp đôi oracle, để xuống 1,4~\%.
+\end{itemize}
+
+\subsection{Phần thưởng với chuẩn hóa chi phí chung}
+
+Để xử lý nguyên nhân thứ nhất ở mục 4.5.4, khóa luận thử (trên máy 2) thay c\textsubscript{max} trong (3.2) bằng một hằng số chung c\textsubscript{ref} = 10. Khi đó tránh một phút vi phạm “đáng giá” 1,7 instance-hours ở mọi institution.
+\begin{table}[H]{PPO hệ số + TFT khi phần thưởng chuẩn hóa chi phí theo c\textsubscript{max} và theo c\textsubscript{ref} = 10 (tập test, 3 seed, máy 2; \ensuremath{\bar{V}} / chi phí)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3500\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{w\textsubscript{v}} & \textbf{Chuẩn hóa theo c\textsubscript{max} (mặc định)} & \textbf{Chuẩn hóa theo c\textsubscript{ref} = 10} & \textbf{Luật dự báo TFT ở mức vi phạm gần nhất} \\ \hline
+2 & 3,09~\% / 67,6 & 3,54~\% / 65,5 & P90: 3,17~\% / 66,5 \\ \hline
+5 & 2,23~\% / 78,3 & 2,44~\% / 76,0 & P97: 2,32~\% / 75,8 \\ \hline
+10 & 1,93~\% / 85,4 & 2,01~\% / 84,0 & P99: 1,92~\% / 82,9 \\ \hline
+20 & 1,49~\% / 104,1 & 1,79~\% / 89,5 & (luật dự báo không xuống được mức này) \\ \hline
+\end{tabular}
+\end{table}
+
+Chuẩn hóa theo c\textsubscript{ref} rẻ hơn một chút nhưng vi phạm nhiều hơn tương ứng, nên các điểm vẫn nằm trên cùng đường với chuẩn hóa mặc định và với luật dự báo; đường PPO không hạ xuống. Hơn nữa, \textbf{không seed nào hội tụ} (0/3 ở cả 4 mức): với c\textsubscript{ref} chung, phần thưởng của institution lớn lớn hơn nhiều so với institution nhỏ, nên phần thưởng giữa các episode dao động mạnh. Chuẩn hóa theo c\textsubscript{max} hóa ra có tác dụng phụ có ích là cân bằng đóng góp của các institution. Khóa luận vì vậy giữ chuẩn hóa theo c\textsubscript{max} và chọn \textbf{PPO hệ số + TFT làm cấu hình học tăng cường chính}.
+
+\textbf{Kết luận TN4.} Trên đường đánh đổi, luật dự báo TFT tốt hơn HPA rõ ràng. PPO với action hệ số an toàn ngang bằng luật dự báo, chưa vượt, nhưng là cách duy nhất xuống được vùng vi phạm dưới 2~\%.
+
+\section{TN3: lợi ích của dự báo theo thời gian khởi động}
+
+\textbf{Câu hỏi (RQ3).} Khi instance khởi động chậm hơn, dự báo có ích nhiều hơn hay ít hơn?
+
+\textbf{Cách làm.} Chạy lại các phương pháp chính trên tập test (5 seed, máy 2) với trung vị thời gian khởi động 0; 1; 2; 5 và 10 phút. Cột cuối của bảng là hiệu số vi phạm của HPA trừ luật dự báo TFT.
+\begin{table}[H]{Tỉ lệ vi phạm theo trung vị thời gian khởi động (tập test, 5 seed, máy 2)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1875\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2125\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Khởi động (phút)} & \textbf{HPA} & \textbf{Luật dự báo TFT} & \textbf{PPO ±2 + TFT} & \textbf{Oracle} & \textbf{HPA − luật dự báo (điểm \%)} \\ \hline
+0 & 5,84~\% & 3,21~\% & 1,46~\% & 0,68~\% & 2,63 \\ \hline
+1 & 6,01~\% & 3,18~\% & 1,47~\% & 0,68~\% & 2,83 \\ \hline
+2 & 6,20~\% & 3,20~\% & 1,48~\% & 0,68~\% & 3,00 \\ \hline
+5 & 6,73~\% & 3,26~\% & 1,51~\% & 0,94~\% & 3,47 \\ \hline
+10 & 7,46~\% & 3,31~\% & 1,53~\% & 1,03~\% & 4,15 \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]{TN3 theo trung vị thời gian khởi động: (a) tỉ lệ vi phạm của từng phương pháp; (b) mức giảm vi phạm của luật dự báo TFT so với HPA}
+\centering
+\includegraphics[width=13cm]{figures/tn3_startup_v3.png}
+\end{figure}
+
+\textbf{Kết quả.} Khi thời gian khởi động tăng từ 0 lên 10 phút, vi phạm của HPA tăng từ 5,84~\% lên 7,46~\%, còn vi phạm của luật dự báo gần như không đổi (3,21~\% lên 3,31~\%). Lợi thế của luật dự báo vì vậy tăng từ 2,6 lên 4,2 điểm phần trăm, tức từ giảm 45~\% lên giảm 56~\% vi phạm so với HPA (Hình 4.11b). Chi phí gần như không đổi (HPA từ 59,9 lên 60,9, luật dự báo từ 66,1 lên 66,7 instance-hours). Lý do: HPA chỉ thêm instance sau khi tải đã tăng nên phải chờ thêm thời gian khởi động, còn luật dự báo thêm từ trước. Mức tăng còn nhỏ vì bước điều khiển đã dài 10 phút, nên khởi động 5 phút mới bằng nửa bước. Với máy ảo khởi động vài phút, hoặc với bước điều khiển ngắn hơn, lợi ích của dự báo được kỳ vọng lớn hơn. PPO gần như không bị ảnh hưởng (1,46 lên 1,53~\%), nhưng chủ yếu vì nó để dư nhiều (mục 4.5.4) chứ không phải vì dự đoán giỏi hơn.
+
+\textbf{Kết luận TN3 (RQ3).} Instance khởi động càng chậm, dự báo càng có ích.
+
+\section{TN5: institution chưa thấy}
+
+\textbf{Câu hỏi (RQ4).} Phương pháp học trên một nhóm institution có dùng được cho institution chưa từng thấy khi huấn luyện không?
+
+\subsection{Năm institution unseen}
+
+\textbf{Cách làm.} Đánh giá các phương pháp trên tập test của 5 institution unseen, so với 21 institution dùng khi huấn luyện (máy 2). Mỗi ô ghi giá trị trên nhóm train rồi đến giá trị trên nhóm unseen.
+\begin{table}[H]{Kết quả trên institution đã thấy và chưa thấy (tập test, máy 2; nhóm train → nhóm unseen)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2625\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.4000\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp} & \textbf{Vi phạm \ensuremath{\bar{V}}} & \textbf{Chi phí (instance-hours/\allowbreak{}ngày)} \\ \hline
+Luật ngưỡng & 8,39 → 11,63~\% & 53,4 → 52,9 \\ \hline
+HPA & 5,90 → 6,90~\% & 60,0 → 60,6 \\ \hline
+Oracle & 0,68 → 0,05~\% & 56,2 → 56,0 \\ \hline
+Luật dự báo TFT & 3,17 → 2,96~\% & 66,5 → 67,1 \\ \hline
+PPO ±2 & 1,48 → 0,74~\% & 102,9 → 106,7 \\ \hline
+PPO ±2 + TFT & 1,46 → 0,68~\% & 104,6 → 108,3 \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Kết quả.} Không thấy phương pháp học nào kém đi trên institution chưa thấy: luật dự báo và PPO vi phạm bằng hoặc ít hơn, với chi phí tương đương. Điều này khớp với việc TFT có sai số trên nhóm unseen thấp hơn nhóm train (mục 4.3.6). Tuy nhiên bằng chứng này còn yếu: chỉ có 5 institution, và oracle gần như không vi phạm trên nhóm này (0,05~\%), tức nhóm unseen “dễ” hơn nhóm train.
+
+\subsection{Cross-validation 5 lần}
+
+\textbf{Cách làm.} Để có bằng chứng chắc hơn, 26 institution được chia thành 5 nhóm, mỗi nhóm 5–6 institution, rải đều theo quy mô (nhóm 1 là nhóm unseen ở mục 4.8.1). Ở mỗi lần, một nhóm được giữ ra làm “unseen”; agent PPO hệ số + TFT được huấn luyện lại (3 seed) trên 20–21 institution còn lại; rồi mọi phương pháp được đánh giá trên tập test của cả hai nhóm. Bảng 4.17 ghi \textbf{chênh lệch “nhóm unseen trừ nhóm train”} của từng lần: số dương nghĩa là phương pháp kém đi trên institution chưa thấy. Cột cuối là trung bình ± độ lệch chuẩn qua 5 lần. Chênh lệch chi phí tính bằng điểm phần trăm của cột “chi phí so với oracle”.
+\begin{table}[H]{Chênh lệch giữa institution chưa thấy và đã thấy qua 5 lần cross-validation (tập test, nhóm unseen trừ nhóm train)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2639\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1111\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1806\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Phương pháp, chỉ số} & \textbf{Lần 1} & \textbf{Lần 2} & \textbf{Lần 3} & \textbf{Lần 4} & \textbf{Lần 5} & \textbf{Trung bình ± SD} \\ \hline
+HPA, \ensuremath{\bar{V}} (điểm \%) & +1,00 & +0,61 & −0,80 & −1,95 & +1,01 & −0,03 ± 1,31 \\ \hline
+Luật dự báo TFT, \ensuremath{\bar{V}} (điểm \%) & −0,91 & +2,23 & −0,19 & −0,93 & −0,18 & 0,00 ± 1,30 \\ \hline
+PPO hệ số + TFT, \ensuremath{\bar{V}} (điểm \%) & −1,00 & +2,79 & −0,47 & −1,05 & −0,23 & +0,01 ± 1,59 \\ \hline
+Oracle, \ensuremath{\bar{V}} (điểm \%) & −0,63 & +2,53 & −0,64 & −0,67 & −0,52 & +0,01 ± 1,41 \\ \hline
+Luật dự báo TFT, chi phí so với oracle (điểm \%) & +10,6 & −8,3 & −5,1 & −4,3 & +3,5 & −0,7 ± 7,7 \\ \hline
+PPO hệ số + TFT, chi phí so với oracle (điểm \%) & +17,0 & −20,8 & −8,7 & −3,9 & +7,2 & −1,8 ± 14,5 \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Kết quả.}
+\begin{itemize}
+\item \textbf{Tính trung bình qua 5 lần, không phương pháp nào kém đi trên institution chưa thấy}: chênh lệch vi phạm của PPO là +0,01 ± 1,59 điểm phần trăm, của luật dự báo là 0,00 ± 1,30, tức bằng 0 trong phạm vi dao động giữa các lần.
+\item \textbf{Dao động giữa các lần chủ yếu do bản thân nhóm institution, không do agent}. Ở lần 2, cả oracle (chỉ phụ thuộc vào tải) cũng vi phạm nhiều hơn 2,5 điểm trên nhóm unseen, và mọi phương pháp cùng kém đi một mức tương tự. Nhóm này có inst\_0061, một institution khá lớn mà tải ít lặp lại giữa các ngày (độ giống nhau giữa các ngày chỉ 0,13), nên khó với mọi phương pháp.
+\item PPO hệ số + TFT giữ mức vi phạm thấp nhất trong mọi lần (0,8–3,9~\% trên nhóm unseen) nhưng tốn hơn oracle 40–77~\%, giống kết quả trên nhóm train.
+\item Hạn chế: mô hình TFT được huấn luyện một lần, chỉ bỏ ra 5 institution của lần 1. Ở các lần 2–5, TFT đã thấy dữ liệu train (tuần 1–28) của 5 institution được giữ ra, trong tổng số khoảng 220 chuỗi dùng để huấn luyện nó; agent thì không thấy các institution này. Lần 1 sạch hoàn toàn và cho cùng kết luận.
+\end{itemize}
+
+\textbf{Kết luận TN5 (RQ4).} Phương pháp học trên một nhóm institution dùng được cho institution chưa thấy; qua 5 lần cross-validation không thấy suy giảm có hệ thống.
+
+\section{TN6: độ nhạy theo các giả định}
+
+\textbf{Câu hỏi.} Một số tham số của môi trường là giả định (mục 3.3). Nếu giả định sai thì kết luận có đổi không?
+
+\textbf{Cách làm.} Chạy lại các phương pháp chính trên tập test (3 seed) trong sáu “thế giới” mà một giả định bị thay đổi, trong khi các phương pháp vẫn dùng giá trị gốc: năng lực thật μ chỉ bằng 0,8 lần hoặc bằng 1,2 lần giá trị khai báo; dao động trong bước lớn gấp 1,5 hoặc 2 lần; ngưỡng SLA chặt hơn (4 ms) hoặc lỏng hơn (12 ms).
+\begin{table}[H]{Kết quả trong các “thế giới” có giả định khác nhau (tập test, 3 seed; \ensuremath{\bar{V}} / chi phí instance-hours mỗi ngày)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1852\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1605\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1605\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1605\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1667\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1667\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Thế giới} & \textbf{Luật ngưỡng} & \textbf{HPA} & \textbf{Oracle} & \textbf{Luật dự báo TFT} & \textbf{PPO ±2 + TFT} \\ \hline
+gốc & 8,39 / 53,4 & 5,90 / 60,0 & 0,68 / 56,2 & 3,17 / 66,5 & 1,43 / 104,9 \\ \hline
+μ thật × 0,8 & 11,94 / 62,0 & 8,38 / 70,7 & \textbf{18,04} / 56,2 & 7,61 / 66,5 & 2,55 / 114,3 \\ \hline
+μ thật × 1,2 & 6,18 / 47,5 & 4,32 / 52,9 & 0,13 / 56,2 & 1,50 / 66,5 & 0,69 / 98,3 \\ \hline
+dao động × 1,5 & 8,46 / 53,4 & 5,97 / 60,0 & 0,68 / 57,5 & 3,06 / 67,6 & 1,44 / 105,0 \\ \hline
+dao động × 2 & 8,57 / 53,4 & 6,06 / 60,0 & 0,68 / 58,8 & 2,96 / 68,9 & 1,45 / 105,1 \\ \hline
+SLA 4 ms & 11,74 / 53,6 & 8,27 / 60,0 & 0,97 / 60,2 & 3,65 / 71,6 & 1,93 / 107,7 \\ \hline
+SLA 12 ms & 6,11 / 53,2 & 4,34 / 59,9 & 0,40 / 52,9 & 2,78 / 62,2 & 1,05 / 102,2 \\ \hline
+\end{tabular}
+\end{table}
+\begin{figure}[H]{Tỉ lệ vi phạm của các phương pháp trong các thế giới của TN6}
+\centering
+\includegraphics[width=15cm]{figures/tn6_sensitivity_v4.png}
+\end{figure}
+
+\textbf{Kết quả} (Bảng 4.18, Hình 4.12):
+\begin{itemize}
+\item \textbf{Thứ tự giữa các phương pháp giữ nguyên} trong mọi thế giới: luật ngưỡng vi phạm nhiều nhất, rồi HPA, luật dự báo, PPO. Ngoại lệ duy nhất là oracle khi μ thật thấp hơn khai báo. Kết luận chính vì vậy không phụ thuộc vào các giả định về μ, D và dao động trong bước.
+\item \textbf{Khi μ thật chỉ bằng 0,8 lần μ khai báo}, oracle vi phạm tới 18~\% và luật dự báo 7,6~\%, vì cả hai tính số instance từ μ khai báo, nên cấp thiếu đúng 20~\% mà không có cơ chế nhận ra. HPA và luật ngưỡng đo mức bận thật nên tự sửa được một phần. \textbf{PPO bền nhất (2,55~\%)}, nhờ để dư và nhờ được huấn luyện với μ thay đổi ngẫu nhiên ±15~\%. Đây là luận điểm mạnh nhất cho học tăng cường: phương pháp học được bền hơn khi mô hình VNF sai.
+\item Dao động trong bước gần như không ảnh hưởng (gấp đôi dao động chỉ làm vi phạm của HPA tăng 0,16 điểm phần trăm). Tuy nhiên có thể vì dữ liệu AGG23 là tải của cả mạng nên khá mượt; dao động thật của một institution chắc chắn lớn hơn.
+\item SLA chặt hơn (4 ms) làm mọi phương pháp vi phạm nhiều hơn, nhưng luật dự báo và PPO tăng ít hơn HPA.
+\end{itemize}
+
+\textbf{Kết luận TN6.} Kết luận chính bền với các giả định. Khi năng lực thật của VNF thấp hơn khai báo, PPO là phương pháp bền nhất.
+
+\section{Thảo luận}
+
+\subsection{Trả lời các câu hỏi nghiên cứu}
+\begin{table}[H]{Tóm tắt câu trả lời cho các câu hỏi nghiên cứu}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.8875\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Câu hỏi} & \textbf{Câu trả lời} \\ \hline
+RQ1 & TFT có sai số thấp nhất trong các mô hình được huấn luyện (MAE 0,40 instance trên tập test) và P90 tốt nhất; TimesFM dùng zero-shot chỉ tốt hơn 3~\%. Dùng P90 của TFT trong luật co giãn giảm 39~\% vi phạm so với HPA; trên đường đánh đổi, ở cùng chi phí luật này vi phạm ít hơn HPA 27–30~\%, ở cùng mức vi phạm HPA tốn thêm 6–16~\%. Dự báo giúp PPO khi dùng action hệ số an toàn (rẻ hơn 16~\%), nhưng không giúp rõ khi dùng action ±2. \\ \hline
+RQ2 & Cả 10 cấu hình học tăng cường (PPO, DQN, A2C, PPO-Lagrangian) đều ít vi phạm hơn HPA và luật dự báo nhưng tốn hơn. Cấu hình chính PPO hệ số + TFT là agent rẻ nhất và ngang bằng luật dự báo TFT trên đường đánh đổi, chưa vượt. Học tăng cường là cách duy nhất xuống được vùng vi phạm 1–1,5~\% và bền hơn khi μ sai. \\ \hline
+RQ3 & Lợi ích của dự báo so với HPA tăng từ 2,6 lên 4,2 điểm phần trăm (từ giảm 45~\% lên giảm 56~\% vi phạm) khi thời gian khởi động tăng từ 0 lên 10 phút. \\ \hline
+RQ4 & Qua 5 lần cross-validation, các phương pháp không kém đi trên institution chưa thấy (chênh lệch vi phạm của PPO hệ số + TFT là +0,01 ± 1,59 điểm phần trăm). \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Ý nghĩa của kết quả}
+
+Với bài toán và dữ liệu này, một mô hình dự báo tốt kết hợp một luật đơn giản (cấp theo P90) đã nằm sát đường đánh đổi tốt nhất mà PPO tìm được. Học tăng cường có ba lợi thế: xuống được vùng vi phạm rất thấp (dưới 2~\%); bền khi năng lực thật của VNF khác với khai báo; và không phải chọn tay phân vị cho từng mức đánh đổi. Nhiều công trình chỉ so sánh học tăng cường với HPA hoặc luật ngưỡng, nên thấy học tăng cường thắng lớn. Khóa luận so sánh thêm với một baseline mạnh là luật dự báo, và cho thấy khoảng cách thật nhỏ hơn nhiều.
+
+\subsection{Hạn chế}
+\begin{itemize}
+\item Simulator mới được kiểm chứng với chính mô hình hàng đợi của nó, chưa so với firewall thật. Mô hình M/M/1 là bảo thủ, nên số vi phạm trong các bảng là cận trên.
+\item Năng lực μ là số suy ra (13.000 × 1/4), không phải số đo trực tiếp trên container 1/4 vCPU. TN6 cho thấy kết luận chính vẫn đúng khi μ sai ±20~\%.
+\item Dao động trong bước lấy từ tải của toàn mạng CESNET2, mượt hơn tải của từng institution.
+\item Chỉ có 26 institution phù hợp, trong đó 11 institution gần như luôn chỉ cần 1 instance; chỉ có 5 institution unseen.
+\item Bước điều khiển 1 phút chưa được đánh giá vì chưa có dữ liệu phù hợp.
+\item Khóa luận chỉ xét co giãn ngang cho một VNF đơn lẻ. Co giãn dọc, di trú, chuỗi nhiều VNF (SFC) và lỗi trong lúc vận hành chưa được xét; đây là các hướng mà bài tổng quan \protect\cite{hoang} chỉ ra là còn ít được nghiên cứu.
+\end{itemize}
+
+\section{Kết luận chương}
+
+Chương 4 đã trình bày kết quả của sáu thí nghiệm. TFT là mô hình dự báo tốt nhất, đặc biệt về P90. Luật co giãn dựa trên P90 của TFT tốt hơn HPA trên toàn bộ đường đánh đổi, và lợi ích của dự báo tăng theo thời gian khởi động. Agent PPO, sau khi chuyển sang action hệ số an toàn, tận dụng được dự báo và ngang bằng luật dự báo, đồng thời bền hơn khi mô hình VNF sai, nhưng chưa vượt được luật này về chi phí ở cùng mức vi phạm. Các phương pháp học trên một nhóm institution dùng được cho institution chưa thấy.

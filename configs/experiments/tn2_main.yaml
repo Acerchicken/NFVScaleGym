@@ -28,4 +28,4 @@ steps:
     policies: [static, threshold, hpa, oracle, "fcast:tft_q", "fcast:lstm_q",
                "ppo:base", "ppo:fcast:tft_q", "ppo:fcast:lstm_q", "ppo:fcast:perfect",
                "dqn:fcast:tft_q", "a2c:fcast:tft_q", "ppo_lag:fcast:tft_q",
-               "ppo:fcast:tft_q@margin", "ppo:base@margin"]
+               "ppo:fcast:tft_q@margin", "ppo:base@margin", "ppo_lag:fcast:tft_q@margin"]
