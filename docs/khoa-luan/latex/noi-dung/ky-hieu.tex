@@ -14,7 +14,7 @@ CPU & Central Processing Unit & Bộ xử lý trung tâm \\ \hline
 DQN & Deep Q-Network & Mạng Q sâu \\ \hline
 DRL & Deep Reinforcement Learning & Học tăng cường sâu \\ \hline
 ETSI & European Telecommunications Standards Institute & Viện Tiêu chuẩn Viễn thông châu Âu \\ \hline
-GRN & Gated Residual Network & Khối mạng dư có cổng (trong TFT) \\ \hline
+GRN & Gated Residual Network & Khối mạng GRN (trong TFT) \\ \hline
 HPA & Horizontal Pod Autoscaler & Bộ co giãn ngang của Kubernetes \\ \hline
 LSTM & Long Short-Term Memory & Mạng bộ nhớ dài-ngắn hạn \\ \hline
 MAE & Mean Absolute Error & Sai số tuyệt đối trung bình \\ \hline
@@ -23,7 +23,7 @@ MDP & Markov Decision Process & Quá trình quyết định Markov \\ \hline
 NFV & Network Functions Virtualization & Ảo hóa chức năng mạng \\ \hline
 NFVI & NFV Infrastructure & Hạ tầng ảo hóa chức năng mạng \\ \hline
 NFVO & NFV Orchestrator & Bộ điều phối NFV \\ \hline
-PPO & Proximal Policy Optimization & Thuật toán tối ưu policy cận kề \\ \hline
+PPO & Proximal Policy Optimization & Thuật toán tối ưu chính sách PPO \\ \hline
 pps & packets per second & Số gói tin mỗi giây \\ \hline
 RL & Reinforcement Learning & Học tăng cường \\ \hline
 RNN & Recurrent Neural Network & Mạng nơ-ron hồi quy \\ \hline
@@ -43,10 +43,10 @@ VNFM & VNF Manager & Bộ quản lý VNF \\ \hline
 λ & tải của VNF (gói/giây) \\ \hline
 λ\textsubscript{i} & tải của một instance \\ \hline
 μ & năng lực xử lý của một instance (gói/giây) \\ \hline
-ρ & mức bận (utilization) của một instance \\ \hline
-ρ\textsubscript{SLA} & mức bận tối đa để giữ SLA \\ \hline
+ρ & mức sử dụng tài nguyên (utilization) của một instance \\ \hline
+ρ\textsubscript{SLA} & mức sử dụng tài nguyên (utilization) tối đa để giữ SLA \\ \hline
 D & ngưỡng độ trễ p95 của SLA \\ \hline
-d\textsubscript{0} & trễ cơ bản \\ \hline
+d\textsubscript{0} & độ trễ nền (base latency) \\ \hline
 T\textsubscript{95} & độ trễ phân vị 95~\% \\ \hline
 c, c\textsubscript{min}, c\textsubscript{max} & số instance; số nhỏ nhất và lớn nhất cho phép \\ \hline
 V, \ensuremath{\bar{V}} & tỉ lệ phút vi phạm SLA trong một bước; trung bình qua các ngày \\ \hline
@@ -56,6 +56,6 @@ w\textsubscript{v}, w\textsubscript{c}, w\textsubscript{s} & trọng số của 
 m & hệ số an toàn (action margin) \\ \hline
 γ & hệ số chiết khấu trong học tăng cường \\ \hline
 ε & ngưỡng cắt của PPO \\ \hline
-β & giá phạt vi phạm trong PPO-Lagrangian \\ \hline
+β & nhân tử Lagrange (Lagrange multiplier) trong PPO-Lagrangian \\ \hline
 \end{longtable}}
 \end{contentlistingsection}

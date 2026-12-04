@@ -7,7 +7,7 @@ Chương này trình bày ba nhóm kiến thức nền: mô hình hàng đợi d
 
 \section{Mô hình hàng đợi cho một instance VNF}
 
-\subsection{Tải, năng lực và mức bận}
+\subsection{Tải, năng lực và mức sử dụng tài nguyên}
 
 Tải của VNF được đo bằng số gói tin mỗi giây (packets per second, pps). Dữ liệu CESNET cho biết tổng số gói trong mỗi khoảng 10 phút, nên tải trung bình của khoảng đó là:
 \begin{equation*}
@@ -16,43 +16,43 @@ Tải của VNF được đo bằng số gói tin mỗi giây (packets per secon
 
 Trong đó λ (lambda) là tải (gói/giây), n\textsubscript{packets} là số gói tin trong 10 phút, và 600 là số giây trong 10 phút. Ví dụ: một institution có 6.000.000 gói trong 10 phút thì λ = 6.000.000 / 600 = 10.000 gói/giây.
 
-Năng lực μ (mu) của một instance là số gói tối đa nó xử lý được mỗi giây. Nếu có c instance và tải được chia đều, mỗi instance nhận λ\textsubscript{i} = λ / c. Mức bận (utilization) của một instance là:
+Năng lực μ (mu) của một instance là số gói tối đa nó xử lý được mỗi giây. Nếu có c instance và tải được chia đều, mỗi instance nhận λ\textsubscript{i} = λ / c. Mức sử dụng tài nguyên (utilization) của một instance là:
 \begin{equation*}
 \rho = \frac{\lambda_{i}}{\mu} \tag{2.2}
 \end{equation*}
 
-Ví dụ: λ = 10.000 gói/giây, c = 4 instance, μ = 3.250 gói/giây thì λ\textsubscript{i} = 2.500 và ρ = 2.500 / 3.250 ≈ 0,77, tức mỗi instance bận 77~\%.
+Ví dụ: λ = 10.000 gói/giây, c = 4 instance, μ = 3.250 gói/giây thì λ\textsubscript{i} = 2.500 và ρ = 2.500 / 3.250 ≈ 0,77, tức mỗi instance hoạt động ở mức 77~\% công suất.
 
 \subsection{Hàng đợi M/M/1 và độ trễ p95}
 
-Mỗi instance được mô hình hóa là một hàng đợi \textbf{M/M/1} \protect\cite{kleinrock}: chữ M thứ nhất nghĩa là gói đến theo quá trình Poisson (thời điểm đến ngẫu nhiên, độc lập), chữ M thứ hai nghĩa là thời gian xử lý mỗi gói ngẫu nhiên theo phân phối mũ, và số 1 nghĩa là có một bộ xử lý. Trong M/M/1, thời gian một gói ở trong hệ thống (chờ cộng xử lý) có phân phối mũ với tham số μ − λ\textsubscript{i}. Từ đó, độ trễ mà 95~\% số gói không vượt quá (p95) là:
+Mỗi instance được mô hình hóa là một hàng đợi \textbf{M/M/1} \protect\cite{kleinrock} (trong đó chữ M viết tắt của Markovian — tính chất không nhớ): chữ M thứ nhất chỉ gói tin đến theo quá trình Poisson (thời gian giữa hai gói đến liên tiếp tuân theo phân phối mũ, độc lập), chữ M thứ hai chỉ thời gian xử lý mỗi gói tuân theo phân phối mũ, và số 1 chỉ hệ thống có một bộ xử lý. Trong M/M/1, thời gian một gói ở trong hệ thống (chờ cộng xử lý) có phân phối mũ với tham số μ − λ\textsubscript{i}. Từ đó, độ trễ mà 95~\% số gói không vượt quá (p95) là:
 \begin{equation*}
 T_{95} = \frac{\ln 20}{\mu - \lambda_{i}} + d_{0} \tag{2.3}
 \end{equation*}
 
 Trong đó:
 \begin{itemize}
-\item μ − λ\textsubscript{i}: phần năng lực còn trống của instance (gói/giây);
-\item ln(20) ≈ 3,0: hằng số để lấy phân vị 95~\% của phân phối mũ (vì chỉ 1/20 = 5~\% số gói chờ lâu hơn mức này);
-\item d\textsubscript{0}: trễ cơ bản không phụ thuộc tải (khóa luận lấy 0,05 ms).
+\item μ − λ\textsubscript{i}: năng lực xử lý dư (residual capacity) của instance (gói/giây);
+\item ln(20) ≈ 2,996: hằng số để lấy phân vị 95~\% của phân phối mũ (vì chỉ 1/20 = 5~\% số gói chờ lâu hơn mức này);
+\item d\textsubscript{0}: độ trễ nền (base latency) không phụ thuộc tải (khóa luận lấy 0,05 ms).
 \end{itemize}
 
 T\textsubscript{95} vì vậy là độ trễ \textbf{một chiều của một gói khi đi qua một instance}, gồm trễ hàng đợi (queueing delay: thời gian chờ các gói đến trước được xử lý xong) và trễ xử lý (processing delay: thời gian instance kiểm tra chính gói đó), cộng d\textsubscript{0}. Nó không phải thời gian khứ hồi (RTT) đo bằng ping và không phải độ trễ đầu cuối (end-to-end), vì không gồm trễ truyền và trễ lan truyền trên đường truyền, cũng như trễ của các thiết bị khác trên đường đi.
 
-Ví dụ: μ = 3.250, λ\textsubscript{i} = 2.746 gói/giây thì μ − λ\textsubscript{i} = 504, T\textsubscript{95} = 3,0 / 504 giây ≈ 5,95 ms, cộng 0,05 ms được 6,0 ms. Nếu tải tăng lên λ\textsubscript{i} = 3.100 thì μ − λ\textsubscript{i} = 150 và T\textsubscript{95} ≈ 20 ms: chỉ tăng tải 13~\% nhưng độ trễ tăng hơn 3 lần. Hình 2.1 cho thấy độ trễ tăng vọt khi mức bận tiến tới 100~\%. Đây là lý do mọi hệ thống phải để dư năng lực.
-\begin{figure}[H]{Độ trễ p95 theo mức bận của một instance trong mô hình M/M/1 với μ = 3.250 gói/giây}
+Ví dụ: μ = 3.250, λ\textsubscript{i} = 2.746 gói/giây thì μ − λ\textsubscript{i} = 504, T\textsubscript{95} gồm phần trễ hàng đợi và xử lý ln(20) / 504 ≈ 2,996 / 504 giây ≈ 5,944 ms (tại ρ = 0,845 chính xác là 5,947 ms như ở Bảng 3.2), cộng d\textsubscript{0} = 0,05 ms được khoảng 6,0 ms. Nếu tải tăng lên λ\textsubscript{i} = 3.100 thì μ − λ\textsubscript{i} = 150 và T\textsubscript{95} ≈ 20 ms: chỉ tăng tải 13~\% nhưng độ trễ tăng hơn 3 lần. Hình 2.1 cho thấy độ trễ tăng vọt khi mức sử dụng tiến tới 100~\%. Đây là lý do mọi hệ thống phải để dư năng lực.
+\begin{figure}[H]{Độ trễ p95 theo mức sử dụng tài nguyên của một instance trong mô hình M/M/1 với μ = 3.250 gói/giây}
 \centering
 \includegraphics[width=12cm]{figures/mm1_p95.png}
 \end{figure}
 
-\subsection{Mức bận tối đa cho phép và số instance cần thiết}
+\subsection{Mức sử dụng tối đa cho phép và số instance cần thiết}
 
-Gọi D là ngưỡng độ trễ p95 mà SLA cho phép. Giải điều kiện T\textsubscript{95} ≤ D theo ρ, ta được mức bận tối đa mà một instance được phép chạy:
+Gọi D là ngưỡng độ trễ p95 mà SLA cho phép. Giải điều kiện T\textsubscript{95} ≤ D theo ρ, ta được mức sử dụng tối đa mà một instance được phép chạy:
 \begin{equation*}
 \rho_{\text{SLA}} = 1 - \frac{\ln 20}{\mu \times (D - d_{0})} \tag{2.4}
 \end{equation*}
 
-Ví dụ với μ = 3.250 gói/giây, D = 6 ms = 0,006 giây, d\textsubscript{0} = 0,00005 giây: μ × (D − d\textsubscript{0}) = 3.250 × 0,00595 ≈ 19,34, nên ρ\textsubscript{SLA} = 1 − 3,0 / 19,34 ≈ 0,845. Tức mỗi instance chỉ nên chạy tới 84,5~\% công suất; cao hơn thì 5~\% số gói chậm nhất sẽ trễ quá 6 ms.
+Ví dụ với μ = 3.250 gói/giây, D = 6 ms = 0,006 giây, d\textsubscript{0} = 0,00005 giây: μ × (D − d\textsubscript{0}) = 3.250 × 0,00595 ≈ 19,34, nên ρ\textsubscript{SLA} = 1 − 2,996 / 19,34 ≈ 0,845. Tức mỗi instance chỉ nên chạy tới 84,5~\% công suất; cao hơn thì 5~\% số gói chậm nhất sẽ trễ quá 6 ms.
 
 Từ đó, số instance cần thiết để giữ SLA ở tải λ là:
 \begin{equation*}
@@ -67,23 +67,23 @@ Mô hình M/M/1 là một giả định. Nếu thời gian xử lý mỗi gói l
 
 \subsection{Bài toán dự báo nhiều bước}
 
-Chuỗi thời gian là dãy giá trị đo theo thời gian, ví dụ tải của một institution mỗi 10 phút: y\textsubscript{1}, y\textsubscript{2}, ..., y\textsubscript{t}. Bài toán dự báo nhiều bước (multi-horizon forecasting) là ước lượng H giá trị tiếp theo y\textsubscript{t+1}, ..., y\textsubscript{t+H} từ quá khứ. Khóa luận dùng H = 6 (60 phút tới) và nhìn lại 144 bước (24 giờ). Mỗi lần dự báo, mô hình nhận một đoạn dữ liệu quá khứ gọi là window.
+Chuỗi thời gian là dãy giá trị đo theo thời gian, ví dụ tải của một institution mỗi 10 phút: y\textsubscript{1}, y\textsubscript{2}, ..., y\textsubscript{t}. Bài toán dự báo nhiều bước (multi-horizon forecasting) là ước lượng H giá trị tiếp theo y\textsubscript{t+1}, ..., y\textsubscript{t+H} từ quá khứ. Khóa luận dùng H = 6 (60 phút tới) và cửa sổ quan sát quá khứ 144 bước (24 giờ). Mỗi lần dự báo, mô hình nhận một đoạn dữ liệu quá khứ gọi là window.
 
-\subsection{Các phương pháp đơn giản làm mốc}
+\subsection{Các phương pháp dự báo cơ sở (baseline)}
 \begin{itemize}
-\item \textbf{naive}: giá trị tương lai bằng giá trị vừa đo. Ví dụ tải lúc 9h50 là 5.000 gói/giây thì dự báo cho 10h00 đến 10h50 đều là 5.000.
+\item \textbf{naive}: giá trị tương lai bằng giá trị vừa đo. Ví dụ tải lúc 09:50 là 5.000 gói/giây thì dự báo cho 10:00 đến 10:50 đều là 5.000.
 \item \textbf{season\_day} và \textbf{season\_week}: lặp lại giá trị cùng giờ hôm qua hoặc cùng giờ tuần trước.
-\item \textbf{Holt-Winters} (làm trơn hàm mũ có xu hướng và mùa) \protect\cite{winters}: cập nhật một “mức” ℓ\textsubscript{t} theo công thức ℓ\textsubscript{t} = α × y\textsubscript{t} + (1 − α) × ℓ\textsubscript{t−1}, trong đó α (từ 0 đến 1) cho biết tin vào giá trị mới bao nhiêu. Ví dụ α = 0,3, mức cũ 100, giá trị mới 130 thì mức mới = 0,3 × 130 + 0,7 × 100 = 109. Holt-Winters làm tương tự cho thành phần xu hướng và thành phần mùa.
+\item \textbf{Holt-Winters} (làm trơn hàm mũ có xu hướng và tính mùa vụ) \protect\cite{winters}: cập nhật một “mức” ℓ\textsubscript{t} theo công thức ℓ\textsubscript{t} = α × y\textsubscript{t} + (1 − α) × ℓ\textsubscript{t−1}, trong đó α (từ 0 đến 1) cho biết trọng số của quan sát mới. Ví dụ α = 0,3, mức cũ 100, giá trị mới 130 thì mức mới = 0,3 × 130 + 0,7 × 100 = 109. Holt-Winters áp dụng cơ chế tương tự cho thành phần xu hướng và thành phần tính mùa vụ (seasonality).
 \end{itemize}
 
-Các phương pháp này giúp trả lời câu hỏi: mô hình học sâu có thật sự tốt hơn một cách làm rất đơn giản hay không.
+Các phương pháp cơ sở này đóng vai trò mốc đối chứng để kiểm chứng xem mô hình học sâu có thật sự vượt trội hơn các phương pháp thống kê đơn giản hay không.
 
 \subsection{Dự báo phân vị và pinball loss}
 
 Thay vì chỉ dự báo một con số, khóa luận dự báo \textbf{phân vị} (quantile). Phân vị q của tải là mức mà tải thật thấp hơn với xác suất q. Ba phân vị được dùng là P10, P50 và P90:
 \begin{itemize}
-\item P50 là “mức giữa”: tải thật có khoảng 50~\% khả năng thấp hơn;
-\item P90 là “mức cao hợp lý”: tải thật chỉ vượt nó khoảng 10~\% số lần.
+\item P50 là trung vị (phân vị thứ 50): tải thực tế có khoảng 50~\% xác suất thấp hơn mức này;
+\item P90 là phân vị thứ 90, tương ứng mức tải mà chỉ khoảng 10~\% thời điểm tải thực tế vượt quá.
 \end{itemize}
 
 Với bài toán co giãn, P90 quan trọng hơn P50: cấp tài nguyên theo P90 nghĩa là chấp nhận thiếu tài nguyên khoảng 10~\% thời gian. Ví dụ dự báo cho 10 phút tới: P10 = 2,1; P50 = 3,0; P90 = 4,2 instance. Luật co giãn cấp theo P90, tức bật 5 instance (làm tròn lên).
@@ -101,19 +101,19 @@ Trong đó y là giá trị thật, ŷ là giá trị dự báo, q là phân v�
 
 \subsection{Mạng LSTM}
 
-Mạng nơ-ron hồi quy (Recurrent Neural Network, RNN) đọc chuỗi từng bước và giữ một vector trạng thái ẩn h\textsubscript{t} tóm tắt quá khứ. RNN thông thường khó nhớ thông tin xa vì gradient (đạo hàm dùng để cập nhật trọng số) bị nhỏ dần qua nhiều bước. \textbf{LSTM} (Long Short-Term Memory) \protect\cite{hochreiter} giải quyết bằng một “ô nhớ” c\textsubscript{t} và ba cổng (gate) quyết định quên, ghi và đọc thông tin (Hình 2.3).
+Mạng nơ-ron hồi quy (Recurrent Neural Network, RNN) đọc chuỗi từng bước và giữ một vector trạng thái ẩn h\textsubscript{t} tóm tắt quá khứ. RNN thông thường khó nhớ thông tin xa vì gradient (đạo hàm dùng để cập nhật trọng số) bị nhỏ dần qua nhiều bước. \textbf{LSTM} (Long Short-Term Memory) \protect\cite{hochreiter} giải quyết bằng một “ô nhớ” c\textsubscript{t} và ba cổng (gate) quyết định quên, đầu vào và đầu ra (Hình 2.3).
 \begin{figure}[H]{Luồng xử lý trong một ô LSTM ở bước t, với trạng thái ẩn 2 chiều và đầu vào 3 chiều (nguồn: \protect\cite{karim})}
 \centering
 \includegraphics[width=14cm]{figures/lstm_cell.png}
 \end{figure}
 
-Hình 2.3 minh hoạ một ô LSTM với trạng thái ẩn có 2 phần tử (chấm đỏ) và đầu vào có 3 phần tử (chấm xanh lá). Ký hiệu C trên hình chính là ô nhớ c trong các công thức dưới đây. Luồng xử lý gồm năm bước:
+Hình 2.3 minh họa một ô LSTM với trạng thái ẩn có 2 phần tử (chấm đỏ) và đầu vào có 3 phần tử (chấm xanh lá). Ký hiệu C trên hình chính là ô nhớ c trong các công thức dưới đây. Luồng xử lý gồm năm bước:
 \begin{itemize}
 \item \textbf{Ghép (concatenate)}: trạng thái ẩn h\textsubscript{t−1} của bước trước được ghép với đầu vào x\textsubscript{t} thành một vector 5 phần tử, ký hiệu [h\textsubscript{t−1}, x\textsubscript{t}].
-\item \textbf{Bốn lớp nơ-ron}: vector ghép đi qua bốn lớp nơ-ron song song. Ba lớp dùng hàm sigmoid (chấm “S”) cho ra ba cổng: cổng quên f\textsubscript{t} (forget gate), cổng ghi i\textsubscript{t} (input gate) và cổng đọc o\textsubscript{t} (output gate). Lớp còn lại dùng hàm tanh (chấm “T”) tạo thông tin mới \ensuremath{\tilde{c}}\textsubscript{t} có thể ghi vào ô nhớ.
+\item \textbf{Bốn lớp nơ-ron}: vector ghép đi qua bốn lớp nơ-ron song song. Ba lớp dùng hàm sigmoid (chấm “S”) cho ra ba cổng: cổng quên f\textsubscript{t} (forget gate), cổng đầu vào i\textsubscript{t} (input gate) và cổng đầu ra o\textsubscript{t} (output gate). Lớp còn lại dùng hàm tanh (chấm “T”) tạo thông tin mới \ensuremath{\tilde{c}}\textsubscript{t} có thể ghi vào ô nhớ.
 \item \textbf{Quên bớt} (phép nhân bên trái): ô nhớ cũ c\textsubscript{t−1} được nhân từng phần tử với cổng quên f\textsubscript{t}.
-\item \textbf{Ghi thêm} (phép nhân ở giữa rồi phép cộng): i\textsubscript{t} nhân với \ensuremath{\tilde{c}}\textsubscript{t}, rồi cộng vào kết quả bước trên, cho ra ô nhớ mới c\textsubscript{t}.
-\item \textbf{Đọc ra} (phép nhân bên phải): c\textsubscript{t} đi qua hàm tanh rồi nhân với cổng đọc o\textsubscript{t}, cho ra trạng thái ẩn mới h\textsubscript{t} = o\textsubscript{t} \ensuremath{\odot} tanh(c\textsubscript{t}). h\textsubscript{t} vừa là đầu ra của bước t, vừa được chuyển sang bước t + 1 cùng với c\textsubscript{t}.
+\item \textbf{Cập nhật thêm} (phép nhân ở giữa rồi phép cộng): i\textsubscript{t} nhân với \ensuremath{\tilde{c}}\textsubscript{t}, rồi cộng vào kết quả bước trên, cho ra ô nhớ mới c\textsubscript{t}.
+\item \textbf{Xuất đầu ra} (phép nhân bên phải): c\textsubscript{t} đi qua hàm tanh rồi nhân với cổng đầu ra o\textsubscript{t}, cho ra trạng thái ẩn mới h\textsubscript{t} = o\textsubscript{t} \ensuremath{\odot} tanh(c\textsubscript{t}). h\textsubscript{t} vừa là đầu ra của bước t, vừa được chuyển sang bước t + 1 cùng với c\textsubscript{t}.
 \end{itemize}
 
 Hai công thức chính là cổng quên và cập nhật ô nhớ (các cổng i\textsubscript{t}, o\textsubscript{t} tính giống f\textsubscript{t} với trọng số riêng):
@@ -126,23 +126,23 @@ c_{t} = f_{t} \odot c_{t-1} + i_{t} \odot \tilde{c}_{t} \tag{2.8}
 
 Trong đó:
 \begin{itemize}
-\item x\textsubscript{t}: đầu vào ở bước t (ví dụ tải đã chuẩn hóa và các biến lịch);
+\item x\textsubscript{t}: đầu vào ở bước t (ví dụ tải đã chuẩn hóa và các đặc trưng lịch);
 \item h\textsubscript{t−1}: trạng thái ẩn của bước trước; [h\textsubscript{t−1}, x\textsubscript{t}] là hai vector ghép nối tiếp;
 \item W\textsubscript{f}, b\textsubscript{f}: ma trận trọng số và vector bias, được học trong quá trình huấn luyện;
 \item σ: hàm sigmoid, σ(z) = 1 / (1 + e\textsuperscript{−z}), luôn cho giá trị trong khoảng (0, 1);
-\item i\textsubscript{t}: cổng ghi; \ensuremath{\tilde{c}}\textsubscript{t}: thông tin mới đề xuất ghi vào ô nhớ, tính bằng hàm tanh nên nằm trong khoảng (−1, 1);
+\item i\textsubscript{t}: cổng đầu vào; \ensuremath{\tilde{c}}\textsubscript{t}: thông tin mới đề xuất ghi vào ô nhớ, tính bằng hàm tanh nên nằm trong khoảng (−1, 1);
 \item \ensuremath{\odot}: nhân từng phần tử của hai vector.
 \end{itemize}
 
 Ví dụ một phần tử của ô nhớ đang là c\textsubscript{t−1} = 2,0. Nếu z = W\textsubscript{f} × [h\textsubscript{t−1}, x\textsubscript{t}] + b\textsubscript{f} = 2 thì f\textsubscript{t} = 1 / (1 + e\textsuperscript{−2}) ≈ 0,88: giữ lại 88~\% thông tin cũ. Nếu thêm i\textsubscript{t} = 0,5 và \ensuremath{\tilde{c}}\textsubscript{t} = 1,0 thì c\textsubscript{t} = 0,88 × 2,0 + 0,5 × 1,0 = 2,26. Nhờ phép cộng này, thông tin có thể đi qua nhiều bước mà không bị triệt tiêu.
 
-Để LSTM cho ra phân vị, lớp cuối có 3 × H đầu ra (P10, P50, P90 cho mỗi bước tương lai) và được huấn luyện bằng pinball loss (2.6).
+Để LSTM cho ra phân vị, lớp cuối có 3 × H đầu ra (P10, P50, P90 cho mỗi bước tương lai) và được huấn luyện bằng pinball loss theo công thức (2.6).
 
 \subsection{Temporal Fusion Transformer}
 
 \textbf{Temporal Fusion Transformer} (TFT) \protect\cite{lim} là mô hình dự báo nhiều bước, kết hợp LSTM với cơ chế attention \protect\cite{vaswani}, được thiết kế để vừa chính xác vừa giải thích được. TFT phân biệt ba loại đầu vào:
 \begin{itemize}
-\item \textbf{static}: thông tin cố định của chuỗi, ví dụ mã institution và cỡ institution;
+\item \textbf{static}: thông tin cố định của chuỗi, ví dụ mã institution và quy mô institution;
 \item \textbf{quá khứ đã biết} (observed): chỉ biết đến thời điểm hiện tại, ví dụ tải và số flow trong 24 giờ qua;
 \item \textbf{tương lai đã biết} (known future): biết trước cả cho các bước tương lai, ví dụ giờ trong ngày, thứ trong tuần, ngày lễ.
 \end{itemize}
@@ -152,11 +152,11 @@ Các thành phần chính của TFT:
 \item \textbf{Embedding}: đổi mỗi biến (kể cả biến phân loại như mã institution) thành một vector số có độ dài cố định, để mạng nơ-ron xử lý được. Ví dụ mã “inst\_0000” được đổi thành một vector 32 số; vector này được học trong quá trình huấn luyện.
 \item \textbf{Variable Selection Network} (mạng chọn biến): ở mỗi bước, TFT tính một trọng số cho mỗi biến đầu vào bằng hàm Softmax, tổng các trọng số bằng 1. Biến nào có trọng số cao là biến được dùng nhiều. Đây là nguồn của khả năng giải thích.
 \item \textbf{LSTM encoder–decoder}: xử lý chuỗi theo thứ tự thời gian, encoder đọc 144 bước quá khứ, decoder đọc 6 bước tương lai.
-\item \textbf{Multi-head attention}: cho phép mỗi bước tương lai “nhìn lại” trực tiếp bất kỳ bước quá khứ nào, ví dụ cùng giờ hôm qua.
+\item \textbf{Multi-head attention}: cho phép mỗi bước tương lai truy cập trực tiếp bất kỳ bước quá khứ nào, ví dụ cùng giờ hôm qua.
 \item \textbf{Gated Residual Network} (GRN): khối xử lý có cổng, cho phép mô hình bỏ qua một khối khi không cần thiết.
 \end{itemize}
 
-Hình 2.4 là kiến trúc đầy đủ của TFT. Đọc từ dưới lên: đầu vào quá khứ (bên trái) và đầu vào tương lai đã biết (bên phải) đi qua khối chọn biến (Variable Selection), rồi vào LSTM encoder và decoder; thông tin static được đưa vào nhiều chỗ qua Static Covariate Encoders. Phần Temporal Fusion Decoder (khung tím) dùng attention để mỗi bước tương lai nhìn lại các bước quá khứ. Trên cùng, mỗi bước tương lai cho ra ba phân vị P10, P50 và P90.
+Hình 2.4 là kiến trúc đầy đủ của TFT. Đọc từ dưới lên: đầu vào quá khứ (bên trái) và đầu vào tương lai đã biết (bên phải) đi qua khối chọn biến (Variable Selection), rồi vào LSTM encoder và decoder; thông tin static được tích hợp vào nhiều tầng xử lý của mạng thông qua các bộ mã hóa biến tĩnh (Static Covariate Encoders). Phần Temporal Fusion Decoder (khung tím) dùng attention để mỗi bước tương lai khai thác các bước quá khứ liên quan. Trên cùng, mỗi bước tương lai cho ra ba phân vị P10, P50 và P90.
 \begin{figure}[H]{Kiến trúc Temporal Fusion Transformer (nguồn: \protect\cite{lim})}
 \centering
 \includegraphics[width=15.5cm]{figures/tft_architecture.png}
@@ -169,11 +169,11 @@ Hàm \textbf{Softmax} biến một dãy điểm số s\textsubscript{1}, ..., s\
 
 Ví dụ ba biến có điểm 2, 1 và 0: exp(2) = 7,39; exp(1) = 2,72; exp(0) = 1; tổng 11,11. Trọng số là 7,39/11,11 = 0,665; 0,245 và 0,090. Biến thứ nhất được dùng nhiều nhất.
 
-\textbf{Attention} dùng đúng phép Softmax này: với mỗi bước tương lai, mô hình tính điểm “liên quan” giữa bước đó và từng bước trong 144 bước quá khứ, đổi thành trọng số bằng Softmax, rồi lấy tổng có trọng số của thông tin các bước quá khứ. Nếu trọng số attention cao nhất ở bước cách đây 144 bước (24 giờ), mô hình đang dựa vào “cùng giờ hôm qua”. Trong khóa luận, cả trọng số chọn biến lẫn trọng số attention được dùng để giải thích TFT dựa vào đâu khi dự báo (mục 4.3).
+\textbf{Attention} dùng đúng phép Softmax này: với mỗi bước tương lai, mô hình tính điểm “liên quan” giữa bước đó và từng bước trong 144 bước quá khứ, đổi thành trọng số bằng Softmax, rồi lấy tổng có trọng số của thông tin các bước quá khứ. Nếu trọng số attention cao nhất ở bước cách đây 144 bước (24 giờ), mô hình đang dựa vào “cùng giờ hôm qua”. Trong khóa luận, cả trọng số chọn biến lẫn trọng số attention được dùng để giải thích TFT dựa vào đâu khi dự báo (mục 4.2.5).
 
 \subsection{Foundation model cho chuỗi thời gian}
 
-TimesFM \protect\cite{das} là một mô hình lớn (khoảng 200 triệu tham số) được huấn luyện trước trên rất nhiều chuỗi thời gian khác nhau, có thể dự báo một chuỗi mới mà không cần huấn luyện lại (zero-shot). Khóa luận đưa TimesFM vào làm một baseline bổ sung để trả lời câu hỏi “vì sao không dùng foundation model” (kết quả ở mục 4.3.4).
+TimesFM \protect\cite{das} là một mô hình lớn (khoảng 200 triệu tham số) được huấn luyện trước trên lượng lớn chuỗi thời gian đa miền, có thể dự báo một chuỗi mới mà không cần huấn luyện lại (zero-shot). Khóa luận đưa TimesFM vào làm một baseline bổ sung để so sánh hiệu năng với mô hình chuyên biệt TFT (kết quả ở mục 4.2.4).
 
 \section{Học tăng cường sâu}
 
@@ -190,14 +190,12 @@ Trong đó γ (gamma, từ 0 đến 1) là hệ số chiết khấu: reward càn
 \includegraphics[width=12cm]{figures/rl_loop.png}
 \end{figure}
 
-Trong bài toán co giãn, agent chính là bộ co giãn, còn môi trường là firewall cùng tải đi qua nó. Mỗi bước dài 10 phút. Trạng thái gồm tải gần đây, số instance, mức bận và vi phạm vừa xảy ra; action là quyết định số instance cho bước tới; reward là số âm, phạt vi phạm SLA và chi phí tài nguyên (công thức 3.2). Agent phải học cách cân bằng hai thứ này, kể cả tác động muộn của action: instance mới chỉ sẵn sàng sau thời gian khởi động, nên một quyết định tốt hay xấu có khi chỉ lộ ra ở bước sau.
+Trong bài toán co giãn, agent chính là bộ co giãn, còn môi trường mô phỏng là firewall cùng tải đi qua nó. Mỗi bước dài 10 phút. Trạng thái gồm tải gần đây, số instance, mức sử dụng tài nguyên và vi phạm vừa xảy ra; action là quyết định số instance cho bước tới; reward là số âm, phạt vi phạm SLA và chi phí tài nguyên (công thức 3.2). Agent phải học cách cân bằng hai thứ này, kể cả tác động muộn của action: instance mới chỉ sẵn sàng sau thời gian khởi động, nên một quyết định tốt hay xấu có khi chỉ lộ ra ở bước sau.
 
 \subsection{Học tăng cường sâu và các thuật toán được dùng}
 
-Học tăng cường sâu dùng mạng nơ-ron để biểu diễn policy hoặc hàm giá trị (hàm ước lượng tổng reward sẽ nhận được từ một trạng thái). Nhiều thuật toán dùng hai mạng: \textbf{actor} là mạng chọn action, tức chính là policy; \textbf{critic} là mạng chấm xem trạng thái hiện tại tốt hay xấu, để actor biết action vừa chọn có tốt hơn mong đợi hay không. Các thuật toán được dùng trong khóa luận (cài đặt bằng thư viện Stable-Baselines3 \protect\cite{raffin}):
+Học tăng cường sâu dùng mạng nơ-ron để biểu diễn policy hoặc hàm giá trị (hàm ước lượng tổng reward sẽ nhận được từ một trạng thái). Nhiều thuật toán dùng hai mạng: \textbf{actor} là mạng chọn action, tức chính là policy; \textbf{critic} là mạng ước lượng hàm giá trị của trạng thái hiện tại, làm cơ sở để mạng actor đánh giá mức độ hiệu quả của hành động vừa chọn. Thư viện Stable-Baselines3 \protect\cite{raffin} cung cấp nhiều họ thuật toán học tăng cường sâu phổ biến (như DQN \protect\cite{mnih15} và A2C \protect\cite{mnih16}); trong phạm vi khóa luận, thuật toán đề xuất NFVScaleGym (mô phỏng bằng Python) tập trung triển khai và đánh giá hai thuật toán trọng tâm là:
 \begin{itemize}
-\item \textbf{DQN} (Deep Q-Network) \protect\cite{mnih15}: học hàm Q(s, a), tức tổng reward kỳ vọng khi chọn action a ở trạng thái s, rồi chọn action có Q lớn nhất.
-\item \textbf{A2C} (Advantage Actor-Critic) \protect\cite{mnih16}: học đồng thời một actor (policy) và một critic (ước lượng giá trị của trạng thái). Critic cho biết action vừa chọn tốt hơn hay kém hơn mức trung bình, gọi là \textbf{advantage}.
 \item \textbf{PPO} (Proximal Policy Optimization) \protect\cite{schulman}: thuật toán actor-critic phổ biến nhất hiện nay, ổn định nhờ giới hạn mức thay đổi của policy sau mỗi lần cập nhật.
 \item \textbf{PPO-Lagrangian} \protect\cite{ray}: biến thể của PPO cho bài toán có ràng buộc, ví dụ “tỉ lệ vi phạm SLA không vượt 1~\%”.
 \end{itemize}
@@ -209,43 +207,36 @@ Gọi π\textsubscript{θ} là policy với tham số θ (trọng số mạng n�
 u_{t}(\theta) = \frac{\pi_{\theta}(a_{t} \mid s_{t})}{\pi_{\theta_{\text{old}}}(a_{t} \mid s_{t})} \tag{2.11}
 \end{equation*}
 
-cho biết policy mới chọn action a\textsubscript{t} nhiều hơn (u\textsubscript{t} > 1) hay ít hơn (u\textsubscript{t} < 1) policy cũ. Ký hiệu u\textsubscript{t} được dùng để không nhầm với reward r\textsubscript{t}. PPO tối đa hàm mục tiêu:
+Trong đó, $u_t(\theta)$ là tỉ số xác suất chọn hành động giữa policy mới $\pi_\theta$ và policy cũ $\pi_{\theta_{\text{old}}}$, với $s_t$ và $a_t$ lần lượt là trạng thái và action tại bước $t$: giá trị $u_t(\theta) > 1$ cho thấy policy mới chọn $a_t$ nhiều hơn policy cũ, còn $u_t(\theta) < 1$ thì ngược lại (ký hiệu $u_t$ được dùng để tránh nhầm với reward $r_t$). PPO tối đa hàm mục tiêu:
 \begin{equation*}
 L(\theta) = \textnormal{E}\left[\min\left(u_{t}(\theta) \times A_{t},\; \opname{clip}\left(u_{t}(\theta), 1 - \varepsilon, 1 + \varepsilon\right) \times A_{t}\right)\right] \tag{2.12}
 \end{equation*}
 
-Trong đó A\textsubscript{t} là advantage, ε là ngưỡng cắt (thường 0,2), clip(x, a, b) là cắt x vào khoảng [a, b], và E[·] là trung bình trên các bước đã thu thập. Ví dụ ε = 0,2, một action tốt có A\textsubscript{t} = 2: nếu policy mới làm u\textsubscript{t} = 1,5 thì u\textsubscript{t} × A\textsubscript{t} = 3, nhưng clip(1,5; 0,8; 1,2) × 2 = 2,4, và PPO lấy giá trị nhỏ hơn là 2,4. Như vậy policy không được lợi gì thêm khi tăng xác suất của action quá 20~\% trong một lần cập nhật, nên quá trình học không bị “nhảy” quá xa và ổn định hơn.
+Trong đó A\textsubscript{t} là advantage, ε là ngưỡng cắt (thường 0,2), clip(x, a, b) là cắt x vào khoảng [a, b], và E[·] là trung bình trên các bước đã thu thập. Ví dụ ε = 0,2, một action tốt có A\textsubscript{t} = 2: nếu policy mới làm u\textsubscript{t} = 1,5 thì u\textsubscript{t} × A\textsubscript{t} = 3, nhưng clip(1,5; 0,8; 1,2) × 2 = 2,4, và PPO lấy giá trị nhỏ hơn là 2,4. Như vậy policy không được lợi gì thêm khi tăng xác suất của action quá 20~\% trong một lần cập nhật, nhờ đó tránh việc chính sách thay đổi quá đột ngột sau một bước cập nhật và giúp quá trình huấn luyện ổn định hơn.
 
 \subsection{PPO-Lagrangian cho ràng buộc SLA}
 
-Thay vì cố định trọng số phạt vi phạm, PPO-Lagrangian coi SLA là ràng buộc: tỉ lệ vi phạm trung bình \ensuremath{\bar{V}} phải không vượt mức mục tiêu V\textsubscript{target}. Thuật toán duy trì một “giá phạt” β ≥ 0 và cập nhật sau mỗi vòng:
+Thay vì cố định trọng số phạt vi phạm, PPO-Lagrangian coi SLA là ràng buộc: tỉ lệ vi phạm trung bình \ensuremath{\bar{V}} phải không vượt mức mục tiêu V\textsubscript{target}. Thuật toán duy trì một nhân tử Lagrange (đóng vai trò hệ số phạt thích nghi) β ≥ 0 và cập nhật sau mỗi vòng:
 \begin{equation*}
 \beta \leftarrow \max\left(0,\; \beta + \eta \times (\bar{V} - V_{\text{target}})\right) \tag{2.13}
 \end{equation*}
 
-Trong đó η là bước cập nhật. Ví dụ V\textsubscript{target} = 1~\%, \ensuremath{\bar{V}} đo được là 3~\%, η = 50, β đang là 10: β mới = 10 + 50 × 0,02 = 11, tức tăng giá phạt để agent cẩn thận hơn. Khi \ensuremath{\bar{V}} xuống dưới 1~\% thì β giảm dần. Cách này cho phép so sánh các phương pháp ở cùng một mức vi phạm.
+Trong đó η là bước cập nhật. Ví dụ V\textsubscript{target} = 1~\%, \ensuremath{\bar{V}} đo được là 3~\%, η = 50, β đang là 10: β mới = 10 + 50 × 0,02 = 11, tức tăng nhân tử phạt để agent thận trọng hơn. Khi \ensuremath{\bar{V}} xuống dưới 1~\% thì β giảm dần. Cách này cho phép so sánh các phương pháp ở cùng một mức vi phạm.
 
 \subsection{Domain randomization}
 
-Một policy học trong mô phỏng có thể “tin” quá mức vào các tham số của mô phỏng. \textbf{Domain randomization} \protect\cite{tobin} thay đổi ngẫu nhiên các tham số này trong lúc huấn luyện (ví dụ năng lực μ dao động ±15~\%), để policy học được cách hoạt động tốt trong nhiều điều kiện và bền hơn khi mô hình sai so với thực tế.
+Một policy học trong mô phỏng có thể quá khớp (overfit) với bộ tham số cố định của môi trường mô phỏng. \textbf{Domain randomization} \protect\cite{tobin} thay đổi ngẫu nhiên các tham số này trong lúc huấn luyện (ví dụ năng lực μ dao động ±15~\%), để policy học được cách hoạt động tốt trong nhiều điều kiện và bền hơn khi mô hình sai so với thực tế.
 
 \section{Phương pháp đánh giá thống kê}
 
-\subsection{Đường Pareto (đường đánh đổi)}
+\subsection{Đánh đổi giữa chi phí và chất lượng dịch vụ}
 
-Khi có hai mục tiêu cần nhỏ (chi phí và vi phạm), một phương pháp \textbf{trội} hơn phương pháp khác nếu nó không kém ở mục tiêu nào và tốt hơn ở ít nhất một mục tiêu. Bằng cách thay đổi một tham số của mỗi phương pháp (ví dụ phân vị dự báo, hay trọng số phạt vi phạm), ta được một đường cong trên mặt phẳng chi phí và vi phạm. Đường này gọi là đường đánh đổi (trade-off curve) hay đường Pareto. Đường nằm dưới và bên trái là tốt hơn ở mọi mức đánh đổi. Khi hai đường sát nhau, có thể so trực tiếp bằng cách nội suy: tại cùng một mức chi phí, đường nào có vi phạm thấp hơn; hoặc tại cùng một mức vi phạm, đường nào tốn ít hơn.
+Bài toán co giãn tài nguyên tồn tại hai mục tiêu đối nghịch cần cân bằng đồng thời: giảm chi phí tài nguyên (instance-hours) và tăng tỉ lệ phút đạt SLA ($\text{SARate} = 1 - \bar{V}$). Một phương pháp được xem là \textbf{trội} hơn phương pháp khác nếu không kém hơn ở tiêu chí nào và tốt hơn rõ rệt ở ít nhất một tiêu chí. Trong Chương 4, các phương pháp được biểu diễn trực quan trên mặt phẳng chi phí – SARate cùng vùng mục tiêu $\text{SARate} \ge 98~\%$ (Hình 4.8): phương pháp nằm trong vùng đạt mục tiêu và dịch về phía chi phí thấp hơn (bên trái) là phương pháp ưu việt hơn.
 
-\subsection{Kiểm định Welch}
+\subsection{Kiểm định thống kê (Wilcoxon ghép cặp)}
 
-Để biết hai cấu hình huấn luyện (ví dụ PPO có và không có dự báo) có khác nhau thật hay không, khóa luận dùng kiểm định t của Welch \protect\cite{welch} trên kết quả của các seed:
-\begin{equation*}
-t = \frac{\bar{x}_{1} - \bar{x}_{2}}{\sqrt{s_{1}^{2}/n_{1} + s_{2}^{2}/n_{2}}} \tag{2.14}
-\end{equation*}
-
-Trong đó \ensuremath{\bar{x}}\textsubscript{1}, \ensuremath{\bar{x}}\textsubscript{2} là giá trị trung bình của hai nhóm, s\textsubscript{1}, s\textsubscript{2} là độ lệch chuẩn, n\textsubscript{1}, n\textsubscript{2} là số seed. Ví dụ hai nhóm 5 seed có trung bình 1,35~\% và 1,46~\%, độ lệch chuẩn 0,12 và 0,13: t = −0,11 / √(0,0029 + 0,0034) ≈ −1,39. Từ t suy ra p-value; p < 0,05 nghĩa là khác biệt khó xảy ra do may rủi. Với ví dụ này p ≈ 0,2, tức chưa đủ bằng chứng cho thấy hai nhóm khác nhau.
-
-Với các baseline không học, mọi phương pháp chạy trên cùng các ngày, nên khóa luận còn dùng kiểm định cặp theo ngày: so hai phương pháp trên từng ngày rồi kiểm định hiệu số.
+Khi so sánh hai phương pháp co giãn chạy trên cùng tập các ngày kiểm thử (cùng lưu lượng và cùng điều kiện ngẫu nhiên), mỗi ngày tạo thành một cặp quan sát $(x_{1,i}, x_{2,i})$. Do phân phối hiệu số giữa các ngày thường lệch và không tuân theo phân phối chuẩn, khóa luận sử dụng \textbf{kiểm định dấu hạng Wilcoxon ghép cặp theo ngày} (paired Wilcoxon signed-rank test) thay vì kiểm định tham số hai mẫu độc lập như kiểm định $t$ của Welch \protect\cite{welch}. Kiểm định này xếp hạng trị tuyệt đối của các hiệu số khác không $d_i = x_{1,i} - x_{2,i}$, so sánh tổng hạng của các hiệu số dương và âm để suy ra giá trị $p$-value; sự khác biệt được kết luận là có ý nghĩa thống kê khi $p < 0,05$.
 
 \section{Kết luận chương}
 
-Chương 2 đã trình bày mô hình hàng đợi M/M/1 dùng để tính độ trễ và số instance cần thiết, các mô hình dự báo phân vị (từ đơn giản tới LSTM và TFT) với pinball loss, các thuật toán học tăng cường sâu (DQN, A2C, PPO, PPO-Lagrangian) và các công cụ đánh giá. Chương 3 trình bày cách ghép các thành phần này thành môi trường NFVScaleGym.
+Chương 2 đã trình bày mô hình hàng đợi M/M/1 dùng để tính độ trễ và số instance cần thiết, các mô hình dự báo phân vị (từ cơ sở thống kê tới LSTM và TFT) với pinball loss, các thuật toán học tăng cường sâu trọng tâm (PPO và PPO-Lagrangian) cùng phương pháp đánh giá đánh đổi chi phí – SARate và kiểm định Wilcoxon ghép cặp. Chương 3 trình bày giải pháp co giãn ngang cho các chức năng mạng ảo với thuật toán đề xuất NFVScaleGym được cài đặt mô phỏng bằng Python.

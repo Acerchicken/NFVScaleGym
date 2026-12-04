@@ -17,9 +17,9 @@ Mọi lệnh chạy trong thư mục gốc của repo sau khi kích hoạt môi 
 \code{python -\allowbreak{}m nfvscale check-\allowbreak{}sim -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet} & kiểm chứng simulator \\ \hline
 \code{python -\allowbreak{}m nfvscale evaluate -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}policies static threshold HPA oracle -\allowbreak{}-\allowbreak{}split val} & chạy baseline trên tập val \\ \hline
 \code{python -\allowbreak{}m nfvscale forecast-\allowbreak{}train -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}model tft\_\allowbreak{}q} & huấn luyện TFT \\ \hline
-\code{python -\allowbreak{}m nfvscale forecast-\allowbreak{}bench -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}models naive holt\_\allowbreak{}winters lstm\_\allowbreak{}q tft\_\allowbreak{}q} & chấm các mô hình dự báo \\ \hline
+\code{python -\allowbreak{}m nfvscale forecast-\allowbreak{}bench -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}models naive holt\_\allowbreak{}winters lstm\_\allowbreak{}q tft\_\allowbreak{}q} & đánh giá các mô hình dự báo \\ \hline
 \code{python -\allowbreak{}m nfvscale train -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}spec ppo:\allowbreak{}fcast:\allowbreak{}tft\_\allowbreak{}q@\allowbreak{}margin -\allowbreak{}-\allowbreak{}action margin -\allowbreak{}-\allowbreak{}seeds 0 1 2 3 4} & huấn luyện PPO cấu hình chính \\ \hline
-\code{python -\allowbreak{}m nfvscale run-\allowbreak{}exp configs\textbackslash{}\allowbreak{}experiments\textbackslash{}\allowbreak{}tn4\_\allowbreak{}pareto.\allowbreak{}yaml} & chạy một thí nghiệm theo tệp cấu hình \\ \hline
+\code{python -\allowbreak{}m nfvscale run-\allowbreak{}exp tn7\_\allowbreak{}stability -\allowbreak{}-\allowbreak{}jobs 8} & chạy TN2 (bước co giãn) theo tệp cấu hình \\ \hline
 \code{python -\allowbreak{}m nfvscale report -\allowbreak{}-\allowbreak{}out reports\textbackslash{}\allowbreak{}thesis} & gom kết quả thành bảng và hình \\ \hline
 \end{tabular}
 \end{table}
@@ -35,12 +35,12 @@ Tải λ(t) & n\textsubscript{packets} / 600 của từng institution & CESNET-T
 Institution & 21 train, 5 unseen & lệnh explore: đỉnh cần 3–40 instance, thiếu ≤ 5~\% & quy ước \\ \hline
 Năng lực μ & 3.250 gói/\allowbreak{}giây & 13.000 pps trên t2.micro \protect\cite{ghrada} × 1/\allowbreak{}4 vCPU & suy ra \\ \hline
 Ngưỡng SLA D & p95 thời gian gói nằm trong instance ≤ 6 ms & giữ μ × D = 19,5 như bản t2.micro; phần mạng lõi 20 ms của 3GPP & giả định \\ \hline
-Trễ cơ bản & 0,05 ms & như bản t2.micro & giả định \\ \hline
+Độ trễ nền d\textsubscript{0} & 0,05 ms & như bản t2.micro & giả định \\ \hline
 Mất gói tối đa & 0,1~\% mỗi phút & như bản t2.micro & giả định \\ \hline
 ρ\textsubscript{SLA} & 0,845 & công thức (2.4) & suy ra \\ \hline
 Dao động trong bước & khung 10 phút từ CESNET-AGG23 & toàn mạng CESNET2, bước 1 phút & đo thật \\ \hline
-Khởi động & trung vị 30 s, p90 60 s & container \protect\cite{sheoran} cộng nạp bộ luật; quét trong TN3 & giả định \\ \hline
-Thời gian rút & 30 s, vẫn tính tiền & như bản t2.micro & giả định \\ \hline
+Khởi động & trung vị 30 s, p90 60 s & container \protect\cite{sheoran} cộng nạp bộ luật & giả định \\ \hline
+Thời gian rút tải (drain) & 30 s, vẫn tính vào chi phí & như bản t2.micro & giả định \\ \hline
 Giá & 0,003 USD/\allowbreak{}giờ & giá t2.micro \protect\cite{ghrada} × 0,25 & suy ra \\ \hline
 c\textsubscript{min}, c\textsubscript{max} & 1 và 1,5 × số cần ở P99 tập train & tính từ chuỗi tải & quy ước \\ \hline
 Chia dữ liệu & train 28 tuần, val 4 tuần, test 8 tuần & chia theo thời gian & quy ước \\ \hline
@@ -54,10 +54,6 @@ Chia dữ liệu & train 28 tuần, val 4 tuần, test 8 tuần & chia theo th�
 \hline
 \rowcolor{headergray}\textbf{Thí nghiệm} & \textbf{Nội dung} & \textbf{Máy} & \textbf{Thời gian chạy} \\ \hline
 TN1 & 7 mô hình dự báo trên val và test, giải thích TFT, so sánh với TimesFM & máy 1 & 7 phút (TimesFM 44 phút) \\ \hline
-TN2 & 16 policy (6 luật, 10 cấu hình RL × 5 seed) trên test & máy 1 & 3 giờ huấn luyện, 1 giờ 44 phút đánh giá \\ \hline
-TN3 & 5 mức thời gian khởi động trên test & máy 2 & — \\ \hline
-TN4 & quét tham số HPA, fcast, PPO (delta, margin, c\textsubscript{ref}) & máy 1 (c\textsubscript{ref}: máy 2) & 59 phút huấn luyện, 74 phút đánh giá \\ \hline
-TN5 & 5 institution unseen và cross-validation 5 lần & máy 2 & 12 phút mỗi lần \\ \hline
-TN6 & 7 “thế giới” với giả định khác nhau & máy 2 & — \\ \hline
+TN2 & 22 cấu hình co giãn trên tập test (13 phương pháp chính ở Bảng 4.12 và các biến thể phụ ở mục 4.3.3), 1.155 ngày × 5 seed; huấn luyện các agent PPO & máy 1 & khoảng 1,5 giờ đánh giá, 9–11 phút mỗi seed huấn luyện \\ \hline
 \end{tabular}
 \end{table}

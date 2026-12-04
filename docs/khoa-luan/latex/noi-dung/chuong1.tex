@@ -7,9 +7,9 @@
 
 \subsection{Khái niệm}
 
-Trong mạng truyền thống, mỗi chức năng mạng là một thiết bị phần cứng riêng: một hộp firewall, một hộp cân bằng tải, một router biên. Muốn tăng năng lực thì phải mua thêm thiết bị, lắp đặt và cấu hình, mất hàng tuần. NFV tách phần mềm của chức năng mạng ra khỏi phần cứng chuyên dụng: chức năng mạng trở thành một chương trình (VNF) chạy trên máy ảo (Virtual Machine, VM) hoặc container, trên các máy chủ thông dụng trong trung tâm dữ liệu \protect\cite{mijumbi16}.
+Trong mạng truyền thống, mỗi chức năng mạng là một thiết bị phần cứng riêng: một thiết bị firewall chuyên dụng, một thiết bị cân bằng tải, một router biên. Muốn tăng năng lực thì phải mua thêm thiết bị, lắp đặt và cấu hình, mất hàng tuần. NFV tách phần mềm của chức năng mạng ra khỏi phần cứng chuyên dụng: chức năng mạng trở thành một chương trình (VNF) chạy trên máy ảo (Virtual Machine, VM) hoặc container, trên các máy chủ thông dụng trong trung tâm dữ liệu \protect\cite{mijumbi16}.
 
-Nhờ vậy, việc thêm năng lực cho một chức năng mạng chỉ còn là khởi động thêm một bản chạy (instance) của phần mềm. Mỗi instance xử lý một phần lưu lượng; bộ cân bằng tải phía trước chia lưu lượng cho các instance đang chạy.
+Nhờ vậy, việc thêm năng lực cho một chức năng mạng chỉ còn là khởi động thêm một thực thể (instance) của phần mềm. Mỗi instance xử lý một phần lưu lượng; bộ cân bằng tải phía trước chia lưu lượng cho các instance đang chạy.
 
 \subsection{Kiến trúc tham chiếu ETSI NFV}
 
@@ -28,7 +28,7 @@ Bộ co giãn mà khóa luận nghiên cứu chính là logic ra quyết định
 
 \subsection{VNF dạng máy ảo và dạng container}
 
-VNF có thể chạy trong máy ảo hoặc trong container. Khác biệt quan trọng nhất cho bài toán co giãn là \textbf{thời gian khởi động} (startup time): khoảng thời gian từ lúc ra lệnh tạo instance tới lúc instance sẵn sàng nhận lưu lượng. Sheoran và cộng sự đo một MME của mạng lõi di động khởi động trong 4,8 giây với Docker và 12 giây với máy ảo \protect\cite{sheoran}; với một máy chủ ứng dụng đầy đủ, thời gian này có thể lên tới 260 giây \protect\cite{gandhi}. Với firewall, instance còn cần nạp bộ luật trước khi chạy. Thời gian khởi động càng dài thì bộ co giãn càng phải quyết định sớm.
+VNF có thể chạy trong máy ảo hoặc trong container. Khác biệt quan trọng nhất cho bài toán co giãn là \textbf{thời gian khởi động} (startup time): khoảng thời gian từ lúc ra lệnh tạo instance tới lúc instance sẵn sàng nhận lưu lượng. Sheoran và cộng sự đo một thực thể quản lý di động (Mobility Management Entity, MME) của mạng lõi di động khởi động trong 4,8 giây với Docker và 12 giây với máy ảo \protect\cite{sheoran}; với một máy chủ ứng dụng đầy đủ, thời gian này có thể lên tới 260 giây \protect\cite{gandhi}. Với firewall, instance còn cần nạp bộ luật trước khi chạy. Thời gian khởi động càng dài thì bộ co giãn càng phải quyết định sớm.
 
 \section{Bài toán co giãn tài nguyên cho VNF}
 
@@ -36,12 +36,12 @@ VNF có thể chạy trong máy ảo hoặc trong container. Khác biệt quan t
 
 Xét một VNF chạy thành c(t) instance tại thời điểm t, chịu tải λ(t) (số gói tin mỗi giây). Sau mỗi bước điều khiển (ở khóa luận là 10 phút), bộ co giãn chọn số instance cho bước tiếp theo. Mục tiêu là đồng thời:
 \begin{itemize}
-\item \textbf{giữ SLA}: ví dụ phân vị 95~\% (p95) của thời gian một gói tin nằm trong VNF (chờ trong hàng đợi cộng thời gian xử lý) không vượt 6 ms và tỉ lệ mất gói không vượt 0,1~\%;
+\item \textbf{giữ SLA}: bảo đảm độ trễ xử lý và tỉ lệ mất gói nằm trong ngưỡng thỏa thuận (chẳng hạn phân vị 95~\% (p95) của thời gian một gói tin nằm trong VNF — gồm thời gian chờ trong hàng đợi và thời gian xử lý — không vượt quá 6 ms, đồng thời tỉ lệ mất gói không vượt quá 0,1~\%);
 \item \textbf{tiết kiệm chi phí}: tổng số giờ chạy của các instance (instance-hours) càng nhỏ càng tốt;
 \item \textbf{ít thao tác}: không thêm bớt liên tục, vì mỗi lần thay đổi kéo theo chi phí vận hành.
 \end{itemize}
 
-Hai mục tiêu đầu mâu thuẫn nhau: muốn ít vi phạm thì phải để dư tài nguyên, tức tốn tiền hơn. Vì vậy kết quả của các phương pháp được so sánh trên \textbf{đường đánh đổi} chi phí và vi phạm (đường Pareto), không chỉ trên một con số.
+Hai mục tiêu đầu mâu thuẫn nhau: muốn ít vi phạm thì phải để dư tài nguyên, tức làm tăng chi phí tài nguyên. Vì vậy kết quả của các phương pháp được so sánh trên \textbf{đường đánh đổi} chi phí và vi phạm (đường Pareto), không chỉ trên một con số.
 
 \subsection{Co giãn ngang và co giãn dọc}
 
@@ -49,8 +49,8 @@ Co giãn ngang (horizontal scaling, scale out/in) là thay đổi số instance.
 
 \subsection{Co giãn phản ứng và co giãn chủ động}
 \begin{itemize}
-\item \textbf{Co giãn phản ứng} (reactive scaling) quyết định dựa trên chỉ số hiện tại. Luật ngưỡng thêm một instance khi utilization (mức bận của CPU) vượt ngưỡng trên và bớt khi dưới ngưỡng dưới. HPA của Kubernetes tính số replica cần theo công thức tỉ lệ giữa utilization hiện tại và utilization mục tiêu, kèm thời gian ổn định để tránh dao động \protect\cite{k8s}.
-\item \textbf{Co giãn chủ động} (proactive) quyết định dựa trên xu hướng tải \textbf{dự báo} cho tương lai gần, để instance mới kịp khởi động trước khi tải tăng \protect\cite{bega,rahman,mijumbi17}.
+\item \textbf{Co giãn phản ứng} (reactive scaling) quyết định dựa trên chỉ số hiện tại. Luật ngưỡng thêm một instance khi mức sử dụng tài nguyên (utilization, như CPU hoặc thông lượng gói tin) vượt ngưỡng trên và bớt khi giảm xuống dưới ngưỡng dưới. HPA của Kubernetes tính số replica cần theo công thức tỉ lệ giữa mức sử dụng hiện tại và mức sử dụng mục tiêu, kèm thời gian ổn định để tránh dao động \protect\cite{k8s}.
+\item \textbf{Co giãn chủ động} (proactive scaling) quyết định dựa trên xu hướng tải \textbf{dự báo} cho tương lai gần, để instance mới kịp khởi động trước khi tải tăng \protect\cite{bega,rahman,mijumbi17}.
 \end{itemize}
 
 Điểm yếu của co giãn phản ứng thể hiện rõ khi tải tăng đột ngột: bộ co giãn chỉ thấy tải cao sau khi nó đã xảy ra, rồi phải chờ thêm thời gian khởi động. Trong khoảng chờ đó, các instance hiện có bị quá tải và SLA bị vi phạm. Bài tổng quan \protect\cite{hoang} cũng nêu thời gian khởi động máy chủ và khởi tạo instance VNF là một điểm nghẽn có thể làm chậm quá trình co giãn.
@@ -63,7 +63,7 @@ Hướng thứ nhất dùng mô hình dự báo chuỗi thời gian để ước
 
 Các mô hình dự báo thường dùng gồm LSTM \protect\cite{hochreiter} và gần đây là các mô hình dựa trên attention như Temporal Fusion Transformer (TFT) \protect\cite{lim}. Ngoài ra còn có các foundation model cho chuỗi thời gian như TimesFM \protect\cite{das}, được huấn luyện trước trên lượng lớn chuỗi thời gian và có thể dự báo mà không cần huấn luyện lại.
 
-Bài tổng quan của Hoang và cộng sự \protect\cite{hoang} xếp việc dùng học máy là một trong bốn hướng nghiên cứu mở cho bài toán co giãn chuỗi dịch vụ (Service Function Chain, SFC), nhưng cũng cảnh báo rằng lưu lượng mạng phức tạp và khó đoán nên mô hình có thể kích hoạt co giãn sai thời điểm. Vì vậy khóa luận dự báo phân vị (P90) chứ không chỉ một giá trị, và luôn so sánh phương pháp học máy với các baseline không học.
+Bài tổng quan của Hoang và cộng sự \protect\cite{hoang} xếp việc dùng học máy là một trong bốn hướng nghiên cứu mở cho bài toán co giãn chuỗi dịch vụ (Service Function Chain, SFC), nhưng cũng cảnh báo rằng lưu lượng mạng phức tạp và khó đoán nên mô hình có thể kích hoạt co giãn sai thời điểm. Vì vậy khóa luận dự báo theo phân vị (P90) thay vì chỉ dự báo điểm (point forecast), và luôn so sánh phương pháp học máy với các baseline không dùng học máy (non-learning baselines).
 
 \subsection{Học tăng cường sâu}
 
@@ -82,7 +82,7 @@ Một số công trình đưa kết quả dự báo vào trạng thái của age
 Khi khảo sát các công trình NFV autoscaling, khóa luận nhận thấy cách xây dựng môi trường đánh giá có thể chia thành ba nhóm theo nguồn tải:
 \begin{itemize}
 \item \textbf{Tải tổng hợp:} sinh từ công thức (tổng các hình sin, nhiễu Gauss, xung ngẫu nhiên) hoặc phân phối Poisson \protect\cite{pujol,soto}. Dễ kiểm soát nhưng không phản ánh các đỉnh đột ngột của lưu lượng thật.
-\item \textbf{Tải thật đổi ra số instance:} dùng vết lưu lượng thật (Abilene, Telecom Italia, dữ liệu riêng nhà mạng) rồi đổi ra số instance bằng một năng lực giả định \protect\cite{bega,rahman,schneider}.
+\item \textbf{Tải thật đổi ra số instance:} dùng dữ liệu lưu lượng thực (traffic trace như Abilene, Telecom Italia, dữ liệu riêng nhà mạng) rồi đổi ra số instance bằng một năng lực giả định \protect\cite{bega,rahman,schneider}.
 \item \textbf{Đo VNF thật trên testbed:} chạy VNF mã nguồn mở và bơm tải bằng công cụ, đo CPU và độ trễ \protect\cite{mijumbi17,sheoran}. Chính xác nhưng tải thường là tải nhân tạo và thời gian đo ngắn.
 \end{itemize}
 \begin{table}[H]{So sánh cách các công trình tiêu biểu xây dựng môi trường đánh giá}
@@ -92,7 +92,7 @@ Khi khảo sát các công trình NFV autoscaling, khóa luận nhận thấy c�
 \rowcolor{headergray}\textbf{Công trình} & \textbf{Tải} & \textbf{Năng lực VNF} & \textbf{Độ trễ} & \textbf{Thời gian khởi động} \\ \hline
 DeepCog \protect\cite{bega} & dữ liệu nhà mạng, 5 phút & không mô hình hóa & không & không \\ \hline
 Rahman và cs. \protect\cite{rahman} & dữ liệu ISP, 5 phút & giả định 1 Gbps/\allowbreak{}VNF & gián tiếp & dẫn số: VM 100 s, container 0,4 s \\ \hline
-DeepCoord \protect\cite{schneider} & Poisson, MMPP, vết Abilene & tuyến tính theo tốc độ dữ liệu & trễ liên kết và xử lý & không có số \\ \hline
+DeepCoord \protect\cite{schneider} & Poisson, MMPP, tập dữ liệu Abilene & tuyến tính theo tốc độ dữ liệu & trễ liên kết và xử lý & không có số \\ \hline
 Pujol Roig và cs. \protect\cite{pujol} & Poisson & CPU, RAM theo số người dùng & có & có, là một phần độ trễ \\ \hline
 gym-hpa \protect\cite{santos} & công cụ sinh tải & đo trên Kubernetes & có & có trong cluster thật \\ \hline
 NFVScaleGym (khóa luận) & CESNET thật, 10 phút & từ số đo \protect\cite{ghrada} & M/\allowbreak{}M/\allowbreak{}1, đã kiểm chứng & phân phối log-normal, có quét độ nhạy \\ \hline
@@ -108,30 +108,30 @@ Vì học tăng cường cần một môi trường để agent tương tác, vi
 \item \textbf{Dùng simulator có sẵn:} lấy một simulator NFV đã công bố, ví dụ coord-sim của DeepCoord \protect\cite{schneider} hay chế độ phát lại dữ liệu của gym-hpa \protect\cite{santos}, rồi huấn luyện agent trên đó với nhiều seed.
 \item \textbf{Tự dựng simulator với tải tổng hợp:} tải sinh từ công thức hoặc phân phối Poisson, năng lực và độ trễ do người làm tự giả định \protect\cite{pujol,soto}.
 \item \textbf{Testbed thật:} chạy VNF mã nguồn mở trên Kubernetes hoặc OpenStack, bơm tải bằng công cụ và đo trực tiếp \protect\cite{sheoran,mijumbi17,santos}.
-\item \textbf{Mô phỏng lai theo vết dữ liệu} (trace-driven hybrid simulation): tải lấy từ vết lưu lượng thật, năng lực lấy từ số đo đã công bố, độ trễ tính bằng mô hình hàng đợi, thời gian khởi động là một tham số có thể quét. Đây là hướng của khóa luận.
+\item \textbf{Mô phỏng lai dựa trên dữ liệu thực} (trace-driven hybrid simulation): tải lấy từ dữ liệu lưu lượng thực (traffic trace), năng lực lấy từ số đo đã công bố, độ trễ tính bằng mô hình hàng đợi, thời gian khởi động là một tham số có thể quét. Đây là hướng của khóa luận.
 \end{itemize}
 \begin{table}[H]{Ưu điểm và nhược điểm của các hướng triển khai môi trường thực nghiệm}
 \centering\small\renewcommand\arraystretch{1.15}
 \begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1875\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3875\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.4250\linewidth-2\tabcolsep-1pt\relax}|}
 \hline
 \rowcolor{headergray}\textbf{Hướng} & \textbf{Ưu điểm} & \textbf{Nhược điểm} \\ \hline
-Simulator có sẵn + RL nhiều seed & Có kết quả nhanh; mô hình mạng chi tiết (nhiều nút, chuỗi dịch vụ); so sánh được trực tiếp với công trình gốc & Tải thường là tải tổng hợp hoặc vết cũ; năng lực và thời gian khởi động là giả định có sẵn, khó thay; khó thêm đầu vào mới như dự báo phân vị của TFT \\ \hline
+Simulator có sẵn + RL nhiều seed & Có kết quả nhanh; mô hình mạng chi tiết (nhiều nút, chuỗi dịch vụ); so sánh được trực tiếp với công trình gốc & Tải thường là tải tổng hợp hoặc tập dữ liệu (trace) cũ; năng lực và thời gian khởi động là giả định có sẵn, khó thay; khó thêm đầu vào mới như dự báo phân vị của TFT \\ \hline
 Simulator tự dựng, tải tổng hợp & Kiểm soát hoàn toàn; sinh được lượng dữ liệu tùy ý & Không có các đỉnh đột ngột của lưu lượng thật; tải dễ đoán nên đánh giá dự báo và RL lạc quan hơn thực tế \\ \hline
 Testbed thật & Năng lực, độ trễ, thời gian khởi động là số đo thật & Chạy theo thời gian thực nên không đủ số bước để huấn luyện RL; tốn tài nguyên; tải vẫn thường là tải nhân tạo; khó lặp lại kết quả \\ \hline
-Mô phỏng lai theo vết dữ liệu (khóa luận) & Tải thật nên đánh giá dự báo có ý nghĩa; chạy nhanh, lặp lại được theo seed; mọi tham số có nguồn gốc ghi rõ và kiểm chứng được & Năng lực và độ trễ vẫn là mô hình, chưa so với VNF thật; tốn công xây dựng và kiểm chứng simulator. \\ \hline
+Mô phỏng lai dựa trên dữ liệu thực (khóa luận) & Tải thật nên đánh giá dự báo có ý nghĩa; chạy nhanh, lặp lại được theo seed; mọi tham số có nguồn gốc ghi rõ và kiểm chứng được & Năng lực và độ trễ vẫn là mô hình, chưa so với VNF thật; tốn công xây dựng và kiểm chứng simulator \\ \hline
 \end{tabular}
 \end{table}
 
-Dù chọn hướng nào, kết quả của học tăng cường phụ thuộc vào \textbf{seed}, tức số khởi tạo ngẫu nhiên dùng cho trọng số mạng nơ-ron và cho việc lấy mẫu trong môi trường. Cùng một thuật toán, hai seed khác nhau có thể cho hai policy khác nhau rõ rệt. Vì vậy khóa luận huấn luyện mỗi cấu hình với 5 seed (3 seed cho các thí nghiệm quét tham số), cho mọi phương pháp chạy với cùng các seed để chúng gặp cùng điều kiện ngẫu nhiên trong môi trường, báo cáo giá trị trung bình qua các seed và dùng kiểm định Welch \protect\cite{welch} để xem chênh lệch giữa hai phương pháp có phải do may mắn hay không (mục 2.4.2).
+Dù chọn hướng nào, kết quả của học tăng cường phụ thuộc vào \textbf{seed}, tức số khởi tạo ngẫu nhiên dùng cho trọng số mạng nơ-ron và cho việc lấy mẫu trong môi trường. Cùng một thuật toán, hai seed khác nhau có thể cho hai policy khác nhau rõ rệt. Vì vậy, khóa luận huấn luyện mỗi cấu hình với 5 seed và cho mọi phương pháp chạy trên cùng bộ seed để bảo đảm cùng điều kiện ngẫu nhiên trong môi trường. Kết quả được báo cáo theo giá trị trung bình qua các seed, kết hợp kiểm định Wilcoxon ghép cặp theo ngày để xác định liệu chênh lệch giữa hai phương pháp có ý nghĩa thống kê hay chỉ do biến động ngẫu nhiên (mục 2.4.2).
 
-\subsection{Lý do chọn mô phỏng lai theo vết dữ liệu}
+\subsection{Lý do chọn mô phỏng lai dựa trên dữ liệu thực (trace-driven)}
 
-Hai hướng “simulator có sẵn” và “tự dựng NFVScaleGym” thực chất là cùng một kiểu làm: huấn luyện và đánh giá agent trong mô phỏng, với nhiều seed. Khác biệt chỉ nằm ở chỗ simulator lấy từ đâu và tải, năng lực, thời gian khởi động được lấy từ nguồn nào. Khóa luận chọn tự dựng môi trường mô phỏng lai theo vết dữ liệu vì bốn lý do:
+Hai hướng “simulator có sẵn” và “tự cài đặt mô phỏng cho thuật toán đề xuất NFVScaleGym” thực chất là cùng một kiểu làm: huấn luyện và đánh giá agent trong mô phỏng, với nhiều seed. Khác biệt chỉ nằm ở chỗ bộ mô phỏng lấy từ đâu và tải, năng lực, thời gian khởi động được lấy từ nguồn nào. Khóa luận chọn tự cài đặt bộ mô phỏng lai dựa trên dữ liệu thực (trace-driven) bằng Python để đánh giá thuật toán co giãn đề xuất NFVScaleGym vì bốn lý do:
 \begin{itemize}
 \item \textbf{Câu hỏi nghiên cứu cần tải thật.} Khóa luận đánh giá giá trị của dự báo lưu lượng. Với tải tổng hợp, dự báo dễ hơn nhiều so với thực tế nên kết luận không đáng tin.
 \item \textbf{Học tăng cường cần rất nhiều bước tương tác.} Testbed thật chạy theo thời gian thực nên không khả thi trong phạm vi khóa luận; mô phỏng cho phép chạy nhiều tháng dữ liệu trong thời gian ngắn và với nhiều seed.
-\item \textbf{Thời gian khởi động phải là tham số quét được.} Đây là yếu tố quyết định giá trị của dự báo (TN3). Các simulator có sẵn thường bỏ qua hoặc gán cố định yếu tố này.
-\item \textbf{Đây là cách làm phổ biến trong các công trình NFV autoscaling.} Khảo sát ở mục 1.4.1 cho thấy chưa công trình nào có đủ cả tải thật, năng lực, độ trễ và thời gian khởi động; mô phỏng lai theo vết dữ liệu là cách các công trình thường dùng để bù cho điều đó. Khóa luận làm theo cách này và ghi rõ nguồn gốc của từng tham số trong một bảng (Phụ lục B) để người khác kiểm tra và lặp lại được.
+\item \textbf{Thời gian khởi động phải là tham số quét được.} Đây là yếu tố quyết định giá trị của dự báo. Các simulator có sẵn thường bỏ qua hoặc gán cố định yếu tố này.
+\item \textbf{Đây là cách làm phổ biến trong các công trình NFV autoscaling.} Khảo sát ở mục 1.4.1 cho thấy chưa công trình nào có đủ cả tải thật, năng lực, độ trễ và thời gian khởi động; mô phỏng lai dựa trên dữ liệu thực (trace-driven) là cách các công trình thường dùng để bù cho điều đó. Khóa luận làm theo cách này và ghi rõ nguồn gốc của từng tham số trong một bảng (Phụ lục B) để người khác kiểm tra và lặp lại được.
 \end{itemize}
 
 Trong quá trình thực hiện, khóa luận đã thử và loại bỏ hai nguồn dữ liệu: bộ dữ liệu SNDZoo (tải được sinh theo lịch tổng hợp nên không phản ánh lưu lượng thật) và bộ dữ liệu khởi động hàm của Huawei (thuộc mô hình Function-as-a-Service, không phải NFV).
@@ -145,10 +145,10 @@ Từ khảo sát trên, khóa luận rút ra ba điểm còn thiếu:
 \item Kết quả khó lặp lại vì dữ liệu riêng và không công bố tham số của môi trường.
 \end{itemize}
 
-Ngoài ra, khi phân loại các công trình co giãn SFC theo cách tiếp cận, mô hình co giãn, việc xét di trú và việc xét lỗi, Hoang và cộng sự \protect\cite{hoang} nhận thấy phần lớn công trình chỉ dùng một mô hình co giãn, ít xét di trú và ít xét lỗi xảy ra trong lúc chuỗi dịch vụ đang chạy. Khóa luận cũng giới hạn ở co giãn ngang một VNF, nên các hướng này được ghi nhận là hạn chế (mục 4.10.3).
+Ngoài ra, khi phân loại các công trình co giãn SFC theo cách tiếp cận, mô hình co giãn, việc xét di trú và việc xét lỗi, Hoang và cộng sự \protect\cite{hoang} nhận thấy phần lớn công trình chỉ dùng một mô hình co giãn, ít xét di trú và ít xét lỗi xảy ra trong lúc chuỗi dịch vụ đang chạy. Khóa luận cũng giới hạn ở co giãn ngang một VNF, nên các hướng này được ghi nhận là hạn chế (mục 4.4.2).
 
-Khóa luận vì vậy định hướng: (1) xây dựng môi trường mô phỏng công khai trên dữ liệu thật với bảng nguồn gốc tham số; (2) so sánh agent học tăng cường với cả baseline phản ứng lẫn baseline dựa trên dự báo; (3) quét thời gian khởi động và các giả định khác để kiểm tra độ bền của kết luận.
+Khóa luận vì vậy định hướng: (1) đề xuất thuật toán co giãn ngang NFVScaleGym và cài đặt mô phỏng bằng Python trên dữ liệu thật kèm bảng nguồn gốc tham số công khai; (2) so sánh agent học tăng cường với cả baseline phản ứng lẫn baseline dựa trên dự báo; (3) quét thời gian khởi động và các giả định khác để kiểm tra độ bền của kết luận.
 
 \section{Kết luận chương}
 
-Chương 1 đã giới thiệu NFV, bài toán co giãn ngang VNF với hai mục tiêu mâu thuẫn là chi phí và SLA, và hai hướng tiếp cận bằng học máy là dự báo lưu lượng và học tăng cường sâu. Khảo sát cho thấy thiếu dữ liệu NFV công khai đầy đủ. Trong bốn hướng triển khai môi trường thực nghiệm, khóa luận chọn mô phỏng lai theo vết dữ liệu vì cần tải thật, cần đủ số bước cho học tăng cường với nhiều seed, và cần quét được thời gian khởi động. Chương 2 trình bày các cơ sở lý thuyết cần thiết để xây dựng môi trường và các phương pháp này.
+Chương 1 đã giới thiệu NFV, bài toán co giãn ngang VNF với hai mục tiêu mâu thuẫn là chi phí và SLA, và hai hướng tiếp cận bằng học máy là dự báo lưu lượng và học tăng cường sâu. Khảo sát cho thấy thiếu dữ liệu NFV công khai đầy đủ. Trong bốn hướng triển khai môi trường thực nghiệm, khóa luận chọn mô phỏng lai dựa trên dữ liệu thực (trace-driven) vì cần tải thật, cần đủ số bước cho học tăng cường với nhiều seed, và cần quét được thời gian khởi động. Chương 2 trình bày các cơ sở lý thuyết cần thiết để thiết kế thuật toán co giãn và bộ mô phỏng này.
