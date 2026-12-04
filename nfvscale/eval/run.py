@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from nfvscale.env.episode import EpisodeRun, ScenarioData
+from nfvscale.eval.stability import episode_stability
 from nfvscale.paths import results_root
 from nfvscale.policies import make_policy
 from nfvscale.scenario import Scenario
@@ -52,12 +53,14 @@ def episode_row(run: EpisodeRun, policy: str, seed: int) -> dict:
         "under_prov": float(np.maximum(0, c_star - prov).sum() / c_star.sum()),   # U (CT15)
         "p95_ms_median": float(np.median(p95)),
         "filled_frac": run.data.filled_frac,
+        **episode_stability(run),
     }
 
 
 def step_frame(run: EpisodeRun, policy: str) -> pd.DataFrame:
     df = pd.DataFrame([r.as_dict() for r in run.results])
-    df = df[["t", "lam", "target", "c_ready", "c_starting", "c_eff", "rho", "p95_ms", "drop", "V", "inst_hours"]]
+    df = df[["t", "lam", "target", "c_ready", "c_starting", "c_eff", "rho", "p95_ms", "drop", "V", "inst_hours",
+             "vm_startup", "vm_under", "vm_burst"]]
     df.insert(0, "policy", policy)
     df.insert(1, "series_id", run.data.series.series_id)
     df.insert(2, "day", str(run.data.day.date()))

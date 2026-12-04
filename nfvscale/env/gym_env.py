@@ -31,7 +31,7 @@ class NFVScaleEnv(gym.Env):
                  mode: str = "train", calendar: bool = True, forecast: str | Forecaster | None = None,
                  horizon: int = 3, action: str = "delta", weights: RewardWeights | None = None,
                  mu_range: tuple[float, float] = (0.85, 1.15), startup_range: tuple[float, float] = (0.25, 4.0),
-                 data: ScenarioData | None = None):
+                 data: ScenarioData | None = None, memory: bool = False, stabilize: str = ""):
         super().__init__()
         self.scn = load_scenario(scenario) if isinstance(scenario, str) else scenario
         self.data = data or ScenarioData(self.scn, series)
@@ -40,7 +40,8 @@ class NFVScaleEnv(gym.Env):
             raise ValueError(f"Không có ngày nào dùng được trong tập {split}")
         self.mode = mode
         self.forecaster = make_forecaster(forecast) if isinstance(forecast, (str, type(None))) else forecast
-        self.obs_cfg = ObsConfig(calendar, self.forecaster.name if self.forecaster else None, int(horizon), action)
+        self.obs_cfg = ObsConfig(calendar, self.forecaster.name if self.forecaster else None, int(horizon), action,
+                                 bool(memory), stabilize or "")
         self.amap = ActionMap(self.obs_cfg, self.forecaster)
         self.w = weights or RewardWeights()
         self.mu_range, self.startup_range = mu_range, startup_range

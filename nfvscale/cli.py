@@ -400,7 +400,8 @@ def cmd_train(args) -> int:
                              if v is not None})
         cfg = TrainConfig.make(args.quick, timesteps=args.timesteps, eval_every=args.eval_every,
                                val_days=args.val_days, horizon=args.horizon, calendar=not args.no_calendar,
-                               action=args.action, weights=w)
+                               action=args.action, weights=w, memory=args.memory or None,
+                               stabilize=args.stabilize)
         print(f"Train {spec} trên {scn.name}, seed {args.seeds}, {cfg.timesteps:,} bước mỗi seed, "
               f"{args.jobs} tiến trình song song")
         rep = train(scn, spec, args.seeds, cfg, jobs=args.jobs)
@@ -587,6 +588,9 @@ def build_parser() -> argparse.ArgumentParser:
     tr.add_argument("--no-calendar", action="store_true", help="bỏ sin/cos giờ và thứ khỏi quan sát")
     tr.add_argument("--action", choices=["delta", "margin"],
                     help="delta: thêm -2..+2 instance (mặc định); margin: chọn hệ số an toàn nhân với tải tham chiếu")
+    tr.add_argument("--memory", action="store_true", help="thêm hành động trước vào quan sát (2 số)")
+    tr.add_argument("--stabilize", help="lọc lệnh scale-in khi train và evaluate, ví dụ o1 hoặc o1+sm "
+                                        "(xem nfvscale/policies/tuned.py)")
     tr.add_argument("--w-v", type=float, help="weight của V trong reward (mặc định 10)")
     tr.add_argument("--c-ref", type=float, help="chia chi phí cho hằng số chung này thay vì c_max của từng "
                                                  "institution, ví dụ 10")

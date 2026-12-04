@@ -8,6 +8,8 @@ Tên dùng trong lệnh evaluate, có thể kèm tham số sau dấu hai chấm:
   fcast:<model>[:pXX]    co giãn theo quantile XX của forecaster (mặc định p90), ví dụ fcast:tft_q,
                          fcast:tft_q:p50, fcast:season_week:p95
                          (cần chạy forecast-bench trước để có cache dự báo của tập đang đánh giá)
+  <policy>+<tùy chọn>    thêm giải pháp tăng SARate (aci, b<q>, react) hoặc giảm dao động (o1, cd, db, sm),
+                         ví dụ fcast:tft_q+aci+o1 (xem nfvscale/policies/tuned.py)
   ppo:base, ppo:fcast:tft_q, dqn, a2c, ppo_lag[:...][@tag]
                          policy RL đã train bằng lệnh train (xem nfvscale/rl/spec.py)
 """
@@ -19,6 +21,12 @@ REGISTRY = {"static": Static, "threshold": Threshold, "hpa": HPA, "oracle": Orac
 
 
 def make_policy(spec: str) -> Policy:
+    if "+" in spec:  # tùy chọn tăng SARate / giảm dao động, xem nfvscale/policies/tuned.py
+        from nfvscale.policies.tuned import make_tuned
+        base, _, mods = spec.partition("+")
+        pol = make_tuned(base, mods, make_policy)
+        pol.name = spec
+        return pol
     from nfvscale.rl.spec import is_rl
     if is_rl(spec):
         from nfvscale.rl.policy import RLPolicy

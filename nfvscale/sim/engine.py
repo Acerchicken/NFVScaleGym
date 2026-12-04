@@ -44,6 +44,9 @@ class StepResult:
     dropped: float
     inst_hours: float    # instance-hours bị tính tiền trong bước
     cost: float          # USD
+    vm_startup: float = 0.0  # phần V do instance mới chưa khởi động xong (xem Simulator.step)
+    vm_under: float = 0.0    # phần V do tải trung bình bước vượt mức an toàn của số instance đã lệnh (cấp thiếu)
+    vm_burst: float = 0.0    # phần V do đỉnh từng phút, dù tải trung bình bước vẫn vừa
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -79,6 +82,21 @@ class Simulator:
     def c_total(self) -> int:
         return self.ready + len(self.pending)
 
+    def _minute_sla(self, lam_k: np.ndarray, c_k: np.ndarray):
+        """Utilization (CT3), tỉ lệ bỏ (CT6), p95 (CT4) và cờ vi phạm của từng phút."""
+        cap_k = c_k * self.mu
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho_k = np.where(c_k > 0, lam_k / cap_k, np.where(lam_k > 0, np.inf, 0.0))
+            drop_k = np.where(lam_k > 0, np.maximum(0.0, lam_k - cap_k) / lam_k, 0.0)
+            p95_k = np.where(rho_k < 1, self.profile.base_latency_ms
+                             + 1000.0 * LN20 / (self.mu * (1.0 - np.minimum(rho_k, 1.0))), np.inf)
+        viol_k = drop_k > self.profile.max_drop
+        if self.profile.sla_kind == "utilization":
+            viol_k |= rho_k > self.profile.sla_util_max
+        else:
+            viol_k |= p95_k > self.profile.sla_p95_ms
+        return rho_k, drop_k, p95_k, viol_k
+
     # ------------------------------------------------------------------ một bước
     def step(self, lam: float, target: int | None = None, delta: int | None = None,
              g: np.ndarray | None = None) -> StepResult:
@@ -112,17 +130,18 @@ class Simulator:
         else:
             c_k = np.full(self.k, float(self.ready))
 
-        cap_k = c_k * self.mu
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rho_k = np.where(c_k > 0, lam_k / cap_k, np.where(lam_k > 0, np.inf, 0.0))
-            drop_k = np.where(lam_k > 0, np.maximum(0.0, lam_k - cap_k) / lam_k, 0.0)
-            p95_k = np.where(rho_k < 1, self.profile.base_latency_ms
-                             + 1000.0 * LN20 / (self.mu * (1.0 - np.minimum(rho_k, 1.0))), np.inf)
-        viol_k = drop_k > self.profile.max_drop
-        if self.profile.sla_kind == "utilization":
-            viol_k |= rho_k > self.profile.sla_util_max
-        else:
-            viol_k |= p95_k > self.profile.sla_p95_ms
+        rho_k, drop_k, p95_k, viol_k = self._minute_sla(lam_k, c_k)
+        # Chẩn đoán phút vi phạm (giai đoạn A): nếu mọi instance đã lệnh đều sẵn sàng ngay từ đầu bước thì có còn vi phạm?
+        #   không   -> do instance mới chưa khởi động xong (vm_startup)
+        #   có, và tải TRUNG BÌNH bước đã vượt mức an toàn rho_SLA của số instance đó -> cấp thiếu (vm_under)
+        #   có, nhưng tải trung bình vẫn vừa -> do đỉnh từng phút trong bước (vm_burst)
+        # Ba phần cộng lại đúng bằng V vì ít instance hơn thì chỉ có thể vi phạm nhiều hơn.
+        c_full = float(self.ready + len(self.pending))
+        viol_full = self._minute_sla(lam_k, np.full(self.k, c_full))[3]
+        mean_over = c_full <= 0 or lam / (c_full * self.mu) > self.profile.rho_sla
+        vm_startup = float((viol_k & ~viol_full).mean())
+        vm_under = float(viol_full.mean()) if mean_over else 0.0
+        vm_burst = 0.0 if mean_over else float(viol_full.mean())
 
         arrived = float(lam_k.sum() * dt)
         dropped = float((lam_k * drop_k).sum() * dt)
@@ -136,6 +155,7 @@ class Simulator:
             rho_peak=float(rho_k.max()), p95_ms=float(p95_k.max()), drop=dropped / arrived if arrived > 0 else 0.0,
             V=float(viol_k.mean()), arrived=arrived, served=arrived - dropped, dropped=dropped,
             inst_hours=inst_hours, cost=inst_hours * self.profile.price_per_hour,
+            vm_startup=vm_startup, vm_under=vm_under, vm_burst=vm_burst,
         )
 
         # sang bước sau: instance khởi động xong thì chuyển sang sẵn sàng

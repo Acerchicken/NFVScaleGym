@@ -20,16 +20,32 @@ METRICS = {
     "over_prov": "over-provisioning O",
     "under_prov": "under-provisioning U",
     "p95_ms_median": "p95 trung vị (ms)",
+    # giai đoạn A (xem nfvscale/eval/stability.py); tên cột viết bằng lời cho người không chuyên
+    "sarate": "SARate: % thời gian đạt SLA (cao tốt)",
+    "n_osc": "Số lần dao động/ngày N_osc (thấp tốt)",
+    "jitter": "Đổi nhiều hơn nhu cầu, lần/ngày (jitter; 0 tốt, âm = chậm)",
+    "tau_under": "% thời gian thiếu instance τ_U (thấp tốt)",
+    "tau_over": "% thời gian thừa instance τ_O (thấp tốt)",
+    "v_forecast": "vi phạm do cấp thiếu (dự báo thấp)",
+    "v_burst": "vi phạm do đỉnh trong bước",
+    "v_startup": "vi phạm do instance chưa khởi động xong",
+    "v_scalein": "vi phạm ngay sau scale-in",
+    "v_cap": "vi phạm khi đã chạm c_max",
 }
 NEAR_ZERO = 0.01   # "vi phạm gần 0" = dưới 1 % thời gian
 
 
+def metric_cols(df: pd.DataFrame) -> list[str]:
+    """Các chỉ số có trong bảng (kết quả cũ chưa có chỉ số của giai đoạn A vẫn đọc được)."""
+    return [m for m in METRICS if m in df.columns]
+
+
 def per_seed(ep: pd.DataFrame) -> pd.DataFrame:
-    return ep.groupby(["policy", "seed"], sort=False)[list(METRICS)].mean().reset_index()
+    return ep.groupby(["policy", "seed"], sort=False)[metric_cols(ep)].mean().reset_index()
 
 
 def summary(ps: pd.DataFrame, order: list[str]) -> pd.DataFrame:
-    g = ps.groupby("policy", sort=False)[list(METRICS)]
+    g = ps.groupby("policy", sort=False)[metric_cols(ps)]
     m, s = g.mean(), g.std(ddof=1).fillna(0.0)
     if "oracle" in m.index:
         base = ps[ps["policy"] == "oracle"].set_index("seed")["inst_hours"]

@@ -123,7 +123,7 @@ def step_train(st: dict, ctx: Context) -> dict:
     if todo:
         w = RewardWeights(**{k: float(st[k]) for k in ("w_v", "w_c", "w_s", "c_ref") if k in st})
         cfg = TrainConfig.make(ctx.quick, timesteps=None if ctx.quick else st.get("timesteps"), weights=w,
-                               action=st.get("action"))
+                               action=st.get("action"), memory=st.get("memory"), stabilize=st.get("stabilize"))
         rep = train(ctx.scn, spec, todo, cfg, jobs=ctx.jobs, log=ctx.log)
     else:
         ctx.log(f"  {spec}: các seed {seeds} đã train, bỏ qua (thêm --force để train lại)")

@@ -47,6 +47,8 @@ class ObsConfig:
     forecast: str | None = None
     horizon: int = 3
     action: str = "delta"
+    memory: bool = False   # thêm 2 số: thay đổi số instance ở bước trước / c_max, số bước từ lần đổi gần nhất / 6
+    stabilize: str = ""    # lọc lệnh scale-in như policy "+o1+sm..." (nfvscale/policies/tuned.py), ví dụ "o1"
 
     def __post_init__(self):
         if self.action not in ACTION_MODES:
@@ -54,14 +56,21 @@ class ObsConfig:
 
     @property
     def size(self) -> int:
-        return N_RECENT + 2 + 3 + (4 if self.calendar else 0) + (2 * self.horizon if self.forecast else 0)
+        return (N_RECENT + 2 + 3 + (4 if self.calendar else 0) + (2 * self.horizon if self.forecast else 0)
+                + (2 if self.memory else 0))
 
     @property
     def n_actions(self) -> int:
         return len(MARGINS) if self.action == "margin" else len(ACTIONS)
 
     def as_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        # memory, stabilize chỉ ghi khi bật: info.json của model cũ giữ nguyên
+        if not d["memory"]:
+            d.pop("memory")
+        if not d["stabilize"]:
+            d.pop("stabilize")
+        return d
 
 
 @dataclass
@@ -95,8 +104,23 @@ def observe(run, cfg: ObsConfig, forecaster=None) -> np.ndarray:
     if cfg.forecast:
         p50, p90 = forecaster.predict(run, cfg.horizon)
         parts += [np.asarray(p50) / mu / c_max, np.asarray(p90) / mu / c_max]
+    if cfg.memory:
+        parts.append(last_change_features(run, c_max))
     x = np.concatenate([np.asarray(v, dtype=float).ravel() for v in parts])
     return np.clip(np.nan_to_num(x, nan=0.0, posinf=OBS_HIGH), OBS_LOW, OBS_HIGH).astype(np.float32)
+
+
+def last_change_features(run, c_max: int) -> list[float]:
+    """Hành động trước (như Chai 2018): thay đổi số instance ở bước vừa rồi / c_max, và số bước kể từ lần đổi
+    gần nhất / 6 (tối đa 1). Ví dụ vừa thêm 2 instance, c_max = 10: [0,2; 0]."""
+    prov = [run.c_initial] + [r.target for r in run.results]
+    last = (prov[-1] - prov[-2]) / c_max if len(prov) >= 2 else 0.0
+    since = 0
+    for a, b in zip(prov[::-1][:-1], prov[::-1][1:]):
+        if a != b:
+            break
+        since += 1
+    return [float(last), min(since, 6) / 6.0]
 
 
 class ActionMap:
@@ -106,10 +130,16 @@ class ActionMap:
     def __init__(self, cfg: ObsConfig, forecaster=None):
         self.cfg, self.f = cfg, forecaster
         self.lead, self.burst = 0, 1.0
+        self.filter = None
+        if cfg.stabilize:
+            from nfvscale.policies.tuned import ScaleInFilter, parse_mods
+            self.filter = ScaleInFilter(parse_mods(cfg.stabilize), forecaster)
 
     def reset(self, run) -> None:
         from nfvscale.env.episode import lead_steps
         self.lead, self.burst = lead_steps(run.scn), run.intra.burst()
+        if self.filter is not None:
+            self.filter.reset(run)
 
     def reference_load(self, run) -> float:
         """L của action margin (gói/giây)."""
@@ -122,6 +152,10 @@ class ActionMap:
         return float(np.nanmax(recent)) if np.isfinite(recent).any() else 0.0
 
     def target(self, run, action: int) -> int:
+        want = self._raw_target(run, action)
+        return self.filter.apply(run, want) if self.filter is not None else want
+
+    def _raw_target(self, run, action: int) -> int:
         a = int(action)
         if self.cfg.action == "delta":
             return int(run.sim.c_total + ACTIONS[a])
