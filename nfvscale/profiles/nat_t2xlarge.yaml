@@ -1,4 +1,4 @@
-# Hồ sơ dự phòng: NAT trên máy ảo lớn t2.xlarge (4 vCPU). Dùng nếu sau này thêm scale dọc (t2.micro <-> t2.xlarge).
+# VNF profile dự phòng: NAT trên máy ảo lớn t2.xlarge (4 vCPU). Dùng nếu sau này thêm scale dọc (t2.micro <-> t2.xlarge).
 name: nat_t2xlarge
 vnf: nat
 form: vm

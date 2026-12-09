@@ -1,0 +1,98 @@
+Thí nghiệm tn2_main: TN2: so sánh mọi policy trên test set
+
+[1/13] cache_train (forecast_bench)
+Đọc tải của 26 institution (21 train, 5 unseen)...
+    tft_q: 142/1,426 batch, còn khoảng 12 phút
+    tft_q: 284/1,426 batch, còn khoảng 11 phút
+    tft_q: 426/1,426 batch, còn khoảng 9 phút
+    tft_q: 568/1,426 batch, còn khoảng 8 phút
+    tft_q: 710/1,426 batch, còn khoảng 7 phút
+    tft_q: 852/1,426 batch, còn khoảng 6 phút
+    tft_q: 994/1,426 batch, còn khoảng 4 phút
+    tft_q: 1,136/1,426 batch, còn khoảng 3 phút
+    tft_q: 1,278/1,426 batch, còn khoảng 1 phút
+    tft_q: 1,420/1,426 batch, còn khoảng 0 phút
+  tft_q          4,380,480 dòng dự báo, 873.0 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_train.parquet
+    lstm_q: 142/1,426 batch, còn khoảng 6 phút
+    lstm_q: 284/1,426 batch, còn khoảng 5 phút
+    lstm_q: 426/1,426 batch, còn khoảng 4 phút
+    lstm_q: 568/1,426 batch, còn khoảng 4 phút
+    lstm_q: 710/1,426 batch, còn khoảng 3 phút
+    lstm_q: 852/1,426 batch, còn khoảng 3 phút
+    lstm_q: 994/1,426 batch, còn khoảng 2 phút
+    lstm_q: 1,136/1,426 batch, còn khoảng 1 phút
+    lstm_q: 1,278/1,426 batch, còn khoảng 1 phút
+    lstm_q: 1,420/1,426 batch, còn khoảng 0 phút
+  lstm_q         4,380,480 dòng dự báo, 389.7 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\lstm_q\pred_train.parquet
+
+[2/13] cache_val (forecast_bench)
+Đọc tải của 26 institution (21 train, 5 unseen)...
+  tft_q         đọc cache D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_val.parquet
+  lstm_q        đọc cache D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\lstm_q\pred_val.parquet
+
+[3/13] cache_test (forecast_bench)
+Đọc tải của 26 institution (21 train, 5 unseen)...
+  tft_q         đọc cache D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_test.parquet
+    lstm_q: 40/409 batch, còn khoảng 2 phút
+    lstm_q: 80/409 batch, còn khoảng 1 phút
+    lstm_q: 120/409 batch, còn khoảng 1 phút
+    lstm_q: 160/409 batch, còn khoảng 1 phút
+    lstm_q: 200/409 batch, còn khoảng 1 phút
+    lstm_q: 240/409 batch, còn khoảng 1 phút
+    lstm_q: 280/409 batch, còn khoảng 1 phút
+    lstm_q: 320/409 batch, còn khoảng 0 phút
+    lstm_q: 360/409 batch, còn khoảng 0 phút
+    lstm_q: 400/409 batch, còn khoảng 0 phút
+  lstm_q         1,255,332 dòng dự báo, 113.7 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\lstm_q\pred_test.parquet
+
+[4/13] ppo_base (train)
+concurrent.futures.process._RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\process.py", line 254, in _process_worker
+    r = call_item.fn(*call_item.args, **call_item.kwargs)
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\process.py", line 203, in _process_chunk
+    return [fn(*args) for args in chunk]
+            ~~^^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\rl\train.py", line 282, in _worker
+    return train_one(scn, spec, seed, cfg, log=lambda m: print(f"[seed {seed}] {m.strip()}", flush=True))
+  File "D:\Git_repo\NFVScaleGym\nfvscale\rl\train.py", line 218, in train_one
+    from stable_baselines3.common.monitor import Monitor
+ModuleNotFoundError: No module named 'stable_baselines3'
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "D:\Git_repo\NFVScaleGym\nfvscale\__main__.py", line 3, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 623, in main
+    return int(args.func(args) or 0)
+               ~~~~~~~~~^^^^^^
+  File "D:\Git_repo\NFVScaleGym\nfvscale\cli.py", line 443, in cmd_run_exp
+    out = run_experiment(name, quick=args.quick, force=args.force, jobs=args.jobs, only=args.only)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\exp\runner.py", line 194, in run_experiment
+    res = STEPS[st["kind"]](st, Context(scn, out, quick, force, jobs, log))
+  File "D:\Git_repo\NFVScaleGym\nfvscale\exp\runner.py", line 127, in step_train
+    rep = train(ctx.scn, spec, todo, cfg, jobs=ctx.jobs, log=ctx.log)
+  File "D:\Git_repo\NFVScaleGym\nfvscale\rl\train.py", line 297, in train
+    list(ex.map(_worker, [(scn, spec, s, cfg) for s in seeds]))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\process.py", line 617, in _chain_from_iterable_of_lists
+    for element in iterable:
+                   ^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 619, in result_iterator
+    yield _result_or_cancel(fs.pop())
+          ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 317, in _result_or_cancel
+    return fut.result(timeout)
+           ~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 456, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\admin\AppData\Local\Programs\Python\Python313\Lib\concurrent\futures\_base.py", line 401, in __get_result
+    raise self._exception
+ModuleNotFoundError: No module named 'stable_baselines3'

@@ -1,0 +1,13 @@
+START 11/27/2026 13:29:01
+Thí nghiệm tn4_pareto: TN4: đánh đổi chi phí - vi phạm (Pareto)
+
+[8/8] levels (evaluate)
+  biến thể base
+A_fw_cesnet / test: 21 institution, 1155 ngày, 23 policy, 3 seed = 79,695 episode
+  seed 0 xong (1,563 s)
+  seed 1 xong (2,878 s)
+  seed 2 xong (4,420 s)
+
+Xong tn4_pareto. Kết quả: D:\Git_repo\NFVScaleGym\results\experiments\tn4_pareto
+Tiếp theo: python -m nfvscale report
+END 11/27/2026 14:42:57 exit=0 elapsed=01:13:56.3663719

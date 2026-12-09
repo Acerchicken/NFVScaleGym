@@ -1,0 +1,59 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\appendix
+
+\chapter{Các lệnh chạy chính của NFVScaleGym}
+
+Mọi lệnh chạy trong thư mục gốc của repo sau khi kích hoạt môi trường Python. Kết quả nằm trong thư mục \code{results\textbackslash{}\allowbreak{}}, mô hình nằm trong thư mục \code{runs\textbackslash{}\allowbreak{}}.
+\begin{table}[H]{Các lệnh chạy chính}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.4688\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.5312\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Lệnh} & \textbf{Tác dụng} \\ \hline
+\code{python -\allowbreak{}m nfvscale validate cesnet\_\allowbreak{}ts24} & kiểm tra chất lượng 283 chuỗi CESNET \\ \hline
+\code{python -\allowbreak{}m nfvscale explore cesnet\_\allowbreak{}ts24 -\allowbreak{}-\allowbreak{}vnf fw\_\allowbreak{}cnf\_\allowbreak{}quarter} & tính số instance cần lúc cao điểm, chọn institution \\ \hline
+\code{python -\allowbreak{}m nfvscale provenance -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet} & in bảng nguồn gốc tham số \\ \hline
+\code{python -\allowbreak{}m nfvscale check-\allowbreak{}sim -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet} & kiểm chứng simulator \\ \hline
+\code{python -\allowbreak{}m nfvscale evaluate -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}policies static threshold HPA oracle -\allowbreak{}-\allowbreak{}split val} & chạy baseline trên tập val \\ \hline
+\code{python -\allowbreak{}m nfvscale forecast-\allowbreak{}train -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}model tft\_\allowbreak{}q} & huấn luyện TFT \\ \hline
+\code{python -\allowbreak{}m nfvscale forecast-\allowbreak{}bench -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}models naive holt\_\allowbreak{}winters lstm\_\allowbreak{}q tft\_\allowbreak{}q} & đánh giá các mô hình dự báo \\ \hline
+\code{python -\allowbreak{}m nfvscale train -\allowbreak{}-\allowbreak{}scenario A\_\allowbreak{}fw\_\allowbreak{}cesnet -\allowbreak{}-\allowbreak{}spec ppo:\allowbreak{}fcast:\allowbreak{}tft\_\allowbreak{}q@\allowbreak{}margin -\allowbreak{}-\allowbreak{}action margin -\allowbreak{}-\allowbreak{}seeds 0 1 2 3 4} & huấn luyện PPO cấu hình chính \\ \hline
+\code{python -\allowbreak{}m nfvscale run-\allowbreak{}exp tn7\_\allowbreak{}stability -\allowbreak{}-\allowbreak{}jobs 8} & chạy TN2 (bước co giãn) theo tệp cấu hình \\ \hline
+\code{python -\allowbreak{}m nfvscale report -\allowbreak{}-\allowbreak{}out reports\textbackslash{}\allowbreak{}thesis} & gom kết quả thành bảng và hình \\ \hline
+\end{tabular}
+\end{table}
+
+\chapter{Bảng nguồn gốc tham số của kịch bản firewall}
+\begin{table}[H]{Bảng nguồn gốc tham số của kịch bản A\_fw\_cesnet (sinh bằng lệnh provenance)}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.2125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1375\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Tham số} & \textbf{Giá trị} & \textbf{Nguồn} & \textbf{Loại} \\ \hline
+Bước thời gian & 600 s & bằng độ phân giải của CESNET-TimeSeries24 & quy ước \\ \hline
+Tải λ(t) & n\textsubscript{packets} / 600 của từng institution & CESNET-TimeSeries24 \protect\cite{koumar} & đo thật \\ \hline
+Institution & 21 train, 5 unseen & lệnh explore: đỉnh cần 3–40 instance, thiếu ≤ 5~\% & quy ước \\ \hline
+Năng lực μ & 3.250 gói/\allowbreak{}giây & 13.000 pps trên t2.micro \protect\cite{ghrada} × 1/\allowbreak{}4 vCPU & suy ra \\ \hline
+Ngưỡng SLA D & p95 thời gian gói nằm trong instance ≤ 6 ms & giữ μ × D = 19,5 như bản t2.micro; phần mạng lõi 20 ms của 3GPP & giả định \\ \hline
+Độ trễ nền d\textsubscript{0} & 0,05 ms & như bản t2.micro & giả định \\ \hline
+Mất gói tối đa & 0,1~\% mỗi phút & như bản t2.micro & giả định \\ \hline
+ρ\textsubscript{SLA} & 0,845 & công thức (2.4) & suy ra \\ \hline
+Dao động trong bước & khung 10 phút từ CESNET-AGG23 & toàn mạng CESNET2, bước 1 phút & đo thật \\ \hline
+Khởi động & trung vị 30 s, p90 60 s & container \protect\cite{sheoran} cộng nạp bộ luật & giả định \\ \hline
+Thời gian rút tải (drain) & 30 s, vẫn tính vào chi phí & như bản t2.micro & giả định \\ \hline
+Giá & 0,003 USD/\allowbreak{}giờ & giá t2.micro \protect\cite{ghrada} × 0,25 & suy ra \\ \hline
+c\textsubscript{min}, c\textsubscript{max} & 1 và 1,5 × số cần ở P99 tập train & tính từ chuỗi tải & quy ước \\ \hline
+Chia dữ liệu & train 28 tuần, val 4 tuần, test 8 tuần & chia theo thời gian & quy ước \\ \hline
+\end{tabular}
+\end{table}
+
+\chapter{Các thí nghiệm và nơi chạy}
+\begin{table}[H]{Các thí nghiệm, quy mô và máy chạy}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1250\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.6000\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1250\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Thí nghiệm} & \textbf{Nội dung} & \textbf{Máy} & \textbf{Thời gian chạy} \\ \hline
+TN1 & 7 mô hình dự báo trên val và test, giải thích TFT, so sánh với TimesFM & máy 1 & 7 phút (TimesFM 44 phút) \\ \hline
+TN2 & 22 cấu hình co giãn trên tập test (13 phương pháp chính ở Bảng 4.12 và các biến thể phụ ở mục 4.3.3), 1.155 ngày × 5 seed; huấn luyện các agent PPO & máy 1 & khoảng 1,5 giờ đánh giá, 9–11 phút mỗi seed huấn luyện \\ \hline
+\end{tabular}
+\end{table}

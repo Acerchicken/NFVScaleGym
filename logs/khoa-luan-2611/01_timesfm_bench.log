@@ -1,0 +1,46 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+CHÚ Ý: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\admin\.cache\huggingface\hub\models--google--timesfm-2.5-200m-pytorch. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+CHÚ Ý: `huggingface_hub` cache-system uses symlinks by default to efficiently store duplicated files but your machine does not support them in C:\Users\admin\.cache\huggingface\hub. Caching files will still work but in a degraded version that might require more space on your disk. This warning can be disabled by setting the `HF_HUB_DISABLE_SYMLINKS_WARNING` environment variable. For more details, see https://huggingface.co/docs/huggingface_hub/how-to-cache#limitations.
+To support symlinks on Windows, you either need to activate Developer Mode or to run Python as an administrator. In order to activate developer mode, see this article: https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development
+Đọc tải của 26 institution (21 train, 5 unseen)...
+    tft_q: 40/409 batch, còn khoảng 3 phút
+    tft_q: 80/409 batch, còn khoảng 3 phút
+    tft_q: 120/409 batch, còn khoảng 3 phút
+    tft_q: 160/409 batch, còn khoảng 2 phút
+    tft_q: 200/409 batch, còn khoảng 2 phút
+    tft_q: 240/409 batch, còn khoảng 2 phút
+    tft_q: 280/409 batch, còn khoảng 1 phút
+    tft_q: 320/409 batch, còn khoảng 1 phút
+    tft_q: 360/409 batch, còn khoảng 0 phút
+    tft_q: 400/409 batch, còn khoảng 0 phút
+  tft_q          1,255,332 dòng dự báo, 253.2 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_test.parquet
+  timesfm: 1,342 origin x 26 institution, nhìn lại 1024 bước...
+    timesfm 4,096/34,892 lần dự báo, 14 lần/giây, còn khoảng 36.3 phút
+    timesfm 8,192/34,892 lần dự báo, 14 lần/giây, còn khoảng 31.4 phút
+    timesfm 12,288/34,892 lần dự báo, 15 lần/giây, còn khoảng 25.7 phút
+    timesfm 16,384/34,892 lần dự báo, 15 lần/giây, còn khoảng 20.7 phút
+    timesfm 20,480/34,892 lần dự báo, 15 lần/giây, còn khoảng 16.1 phút
+    timesfm 24,576/34,892 lần dự báo, 15 lần/giây, còn khoảng 11.4 phút
+    timesfm 28,672/34,892 lần dự báo, 15 lần/giây, còn khoảng 6.9 phút
+    timesfm 32,768/34,892 lần dự báo, 15 lần/giây, còn khoảng 2.4 phút
+    timesfm 34,892/34,892 lần dự báo, 15 lần/giây, còn khoảng 0.0 phút
+  timesfm          209,352 dòng dự báo, 2405.5 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\timesfm\pred_test.parquet
+  Chấm trên 34,892 origin chung của mọi model (trong 209,222 origin có thể có).
+
+A_fw_cesnet / tập test: MAE, pinball90, width tính theo số instance (1 instance = 2,747 pps); MAE_rel là sai số so với tải điển hình của institution
+  model series       n   MAE MAE_h1 MAE_h6 MAE_rel pinball90 cov90 cov10 width
+  tft_q  train 168,471 0.403  0.391  0.414   27.0%     0.145 89.9% 15.1% 1.141
+  tft_q unseen  40,245 0.377  0.346  0.391   24.1%     0.133 91.2% 10.1% 1.393
+  tft_q    all 208,716 0.398  0.382  0.410   26.7%     0.142 90.2% 14.1% 1.189
+timesfm  train 168,471 0.391  0.381  0.401   26.9%     0.142 89.1%  6.9% 1.122
+timesfm unseen  40,245 0.363  0.334  0.372   23.9%     0.126 88.9%  7.7% 1.080
+timesfm    all 208,716 0.385  0.372  0.395   26.7%     0.139 89.1%  7.1% 1.114
+
+Điều kiện đạt của bước 5:
+  OK  tft_q: tải thật <= P90 ở 90.2% số lần (cần 85-95 %)
+      Ghi nhận: TimesFM tốt hơn hoặc bằng TFT theo MAE (0.398 so với 0.385); pinball90 0.142 so với 0.139; P90 phủ 90.2% so với 89.1%
+
+Bảng điểm: D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\bench_test.csv
+Cache dự báo (cho fcast:<model> và PPO): D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet/<model>/pred_test.parquet
+KẾT LUẬN: ĐẠT

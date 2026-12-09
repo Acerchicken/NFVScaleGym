@@ -1,0 +1,53 @@
+# RQ4 cross-validation fold 4: giữ ra 5 institution khác; forecaster dùng chung với A_fw_cesnet.
+name: A_fw_cesnet_cv4
+dataset: cesnet_ts24
+vnf: fw_cnf_quarter
+step_s: 600
+intrastep:
+  source: cesnet_agg23
+  amplify: 1.0
+instances:
+  c_min: 1
+  c_max_factor: 1.5
+split:
+  train:
+  - '2023-10-09'
+  - '2024-04-22'
+  val:
+  - '2024-04-22'
+  - '2024-05-20'
+  test:
+  - '2024-05-20'
+  - '2024-07-15'
+series:
+  train:
+  - inst_0022
+  - inst_0026
+  - inst_0009
+  - inst_0052
+  - inst_0067
+  - inst_0075
+  - inst_0236
+  - inst_0137
+  - inst_0059
+  - inst_0056
+  - inst_0023
+  - inst_0050
+  - inst_0061
+  - inst_0048
+  - inst_0049
+  - inst_0002
+  - inst_0080
+  - inst_0119
+  - inst_0068
+  - inst_0057
+  - inst_0001
+  unseen:
+  - inst_0055
+  - inst_0090
+  - inst_0053
+  - inst_0003
+  - inst_0000
+forecast:
+  train_series: all_with_missing_below_5pct
+  exclude: unseen

@@ -17,7 +17,7 @@ def c_need(lam, mu: float, rho_max: float):
 
 
 def utilization(lam, c, mu: float):
-    """CT3: mức bận rho = lam / (c * mu). c = 0 mà có tải thì coi là vô cùng bận."""
+    """CT3: utilization rho = lam / (c * mu). c = 0 mà có tải thì coi là vô cùng bận."""
     lam, c = np.asarray(lam, dtype=float), np.asarray(c, dtype=float)
     with np.errstate(divide="ignore", invalid="ignore"):
         rho = np.where(c > 0, lam / (c * mu), np.where(lam > 0, np.inf, 0.0))

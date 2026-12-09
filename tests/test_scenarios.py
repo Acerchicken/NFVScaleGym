@@ -1,4 +1,4 @@
-"""File cấu hình kịch bản đọc được và nhất quán."""
+"""File cấu hình scenario đọc được và nhất quán."""
 from pathlib import Path
 
 import pandas as pd

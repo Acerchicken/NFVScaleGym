@@ -1,4 +1,4 @@
-"""Hồ sơ VNF (năng lực xử lý, giá, thời gian khởi động, SLA...) đọc từ file YAML.
+"""VNF profile (năng lực xử lý, giá, startup time, SLA...) đọc từ file YAML.
 
 Mỗi con số trong YAML có dạng {value, kind, source}. kind là một trong:
   measured   = đo thật trong bài báo hoặc bộ dữ liệu
@@ -6,7 +6,7 @@ Mỗi con số trong YAML có dạng {value, kind, source}. kind là một trong
   cited      = lấy từ tài liệu (bảng giá, bài báo dẫn lại), không phải phép đo
   assumed    = giả định của mình, phải có thí nghiệm độ nhạy (quét) đi kèm
   convention = quy ước (cách chia dữ liệu, giới hạn số instance...)
-Lệnh `python -m nfvscale provenance` in các số này thành bảng nguồn gốc.
+Lệnh `python -m nfvscale provenance` in các số này thành bảng provenance.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ KINDS = {
     "convention": "quy ước",
 }
 LN20 = math.log(20.0)     # ≈ 3,0: p95 của trễ M/M/1 = ln(20) × trễ trung bình
-Z90 = 1.2815515655446004  # phân vị 90 % của phân phối chuẩn
+Z90 = 1.2815515655446004  # quantile 90 % của phân phối chuẩn
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class Param:
 
 @dataclass(frozen=True)
 class StartupSpec:
-    """Thời gian khởi động một instance mới (giây).
+    """Startup time một instance mới (giây).
 
     dist = lognormal: bốc ngẫu nhiên, trung vị median_s, 90 % số lần nhanh hơn p90_s.
     dist = fixed: luôn đúng bằng median_s.
@@ -68,8 +68,8 @@ class VNFProfile:
     startup: StartupSpec
     sla_kind: str            # latency | utilization
     sla_p95_ms: float | None  # D (chỉ khi sla_kind = latency)
-    sla_util_max: float | None  # ngưỡng mức bận (chỉ khi sla_kind = utilization)
-    max_drop: float          # tỉ lệ mất gói/từ chối phiên tối đa trước khi tính là vi phạm
+    sla_util_max: float | None  # ngưỡng utilization (chỉ khi sla_kind = utilization)
+    max_drop: float          # tỉ lệ packet loss/từ chối phiên tối đa trước khi tính là vi phạm
     base_latency_ms: float
     drain_s: float           # instance bị bớt vẫn tính tiền thêm chừng này giây
     rho_target: float
@@ -85,10 +85,10 @@ class VNFProfile:
 
     @property
     def rho_sla(self) -> float:
-        """Mức bận tối đa mỗi instance mà vẫn giữ SLA (CT5).
+        """Utilization tối đa mỗi instance mà vẫn giữ SLA (CT5).
 
         latency:     rho_SLA = 1 - ln(20) / (mu * (D - trễ cơ bản)),  D và trễ cơ bản đổi ra giây
-        utilization: rho_SLA = ngưỡng mức bận ghi trong hồ sơ
+        utilization: rho_SLA = ngưỡng utilization ghi trong profile
         """
         if self.sla_kind == "utilization":
             return float(self.sla_util_max)
@@ -128,7 +128,7 @@ def _startup(raw: dict) -> StartupSpec:
             if tmpl not in tpls:
                 raise KeyError(f"Không có mẫu khởi động '{tmpl}'. Có: {', '.join(tpls)}")
             base = dict(tpls[tmpl])
-        base.update(s)  # số ghi trong hồ sơ đè lên số của mẫu
+        base.update(s)  # số ghi trong profile đè lên số của mẫu
         median = float(base["median_s"])
         return StartupSpec(median_s=median, p90_s=float(base.get("p90_s", median)),
                            dist=base.get("dist", "lognormal"), kind=base.get("kind", "assumed"),
@@ -147,7 +147,7 @@ def load_profile(name_or_path: str) -> VNFProfile:
     if not path.suffix:
         path = PROFILE_DIR / f"{name_or_path}.yaml"
     if not path.exists() or path == TEMPLATE_FILE:
-        raise FileNotFoundError(f"Không thấy hồ sơ '{name_or_path}'. Có sẵn: {', '.join(available_profiles())}")
+        raise FileNotFoundError(f"Không thấy profile '{name_or_path}'. Có sẵn: {', '.join(available_profiles())}")
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     explore = raw.get("explore", {})
     sla = raw.get("sla", {})

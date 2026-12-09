@@ -1,0 +1,334 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\chapter{Giải pháp co giãn ngang cho các chức năng mạng ảo}
+
+Chương này trình bày giải pháp co giãn ngang đề xuất cho các chức năng mạng ảo với thuật toán hai bước \textbf{NFVScaleGym} được cài đặt mô phỏng bằng ngôn ngữ Python, bao gồm: tổng quan kiến trúc thuật toán, Bước 1 (mô hình dự báo lưu lượng phân vị TFT), Bước 2 (bài toán co giãn và mã giả vòng điều khiển), thiết kế tác nhân học tăng cường, bộ mô phỏng hàng đợi để đánh giá thuật toán, các phương pháp đối chứng, chỉ số đánh giá và thiết kế thí nghiệm. Toàn bộ chi tiết cài đặt phần mềm Python, dữ liệu thực nghiệm CESNET, cấu hình tham số VNF và siêu tham số huấn luyện được trình bày tập trung tại phần Triển khai thử nghiệm (mục 4.1, Chương 4).
+
+\section{Tổng quan giải pháp NFVScaleGym}
+
+\textbf{NFVScaleGym} là tên thuật toán co giãn ngang chủ động hai bước cho chức năng mạng ảo (VNF) do khóa luận đề xuất, không phải một môi trường hay framework tổng quát cho nhiều công cụ khác nhau. Để kiểm chứng định lượng thuật toán trên lưu lượng thực tế, toàn bộ thuật toán NFVScaleGym cùng bộ mô phỏng hàng đợi dựa trên dữ liệu thực (trace-driven) được cài đặt (code mô phỏng) bằng ngôn ngữ Python. Hình 3.1 minh họa kiến trúc tổng quan của thuật toán và luồng mô phỏng bằng Python, gồm ba phần chính:
+\begin{itemize}
+\item \textbf{Đầu vào thực nghiệm}: lưu lượng thực tế của từng institution từ CESNET-TimeSeries24 \protect\cite{koumar}, hệ số dao động từng phút trong bước 10 phút từ CESNET-AGG23 (chi tiết dữ liệu trình bày tại mục 4.1.2), và bộ thông số VNF tường lửa \code{fw\_cnf\_quarter} (mục 4.1.3).
+\item \textbf{Thuật toán co giãn đề xuất NFVScaleGym}: hoạt động theo hai bước nối tiếp mỗi 10 phút — Bước 1 sử dụng mô hình Temporal Fusion Transformer (TFT) dự báo các phân vị tải P10, P50, P90 cho 6 bước (1 giờ) tới; Bước 2 sử dụng agent học tăng cường PPO chọn hệ số an toàn $m$ trên nền P90 kết hợp bộ lọc lệnh thu hồi (\code{Look-ahead} hoặc \code{Deadband}) để đồng thời đáp ứng SLA và giảm dao động (chi tiết mã giả tại mục 3.3.3).
+\item \textbf{Mô phỏng hàng đợi bằng Python và đánh giá hiệu năng}: bộ mô phỏng hàng đợi M/M/1 tính chi tiết độ trễ p95, tỉ lệ mất gói, thời gian khởi động, thời gian rút tải (drain) và chi phí theo từng phút (mục 3.5); mô-đun đánh giá tổng hợp các chỉ số SARate, chi phí (instance-hours), $N_{\text{osc}}$, jitter, $\tau_U$, $\tau_O$ và thực hiện kiểm định Wilcoxon ghép cặp (mục 3.7).
+\end{itemize}
+\begin{figure}[H]{Kiến trúc tổng quan thuật toán NFVScaleGym và luồng mô phỏng bằng Python}
+\centering
+\includegraphics[width=15.5cm]{figures/gym_arch.png}
+\end{figure}
+
+Mọi tham số dùng khi mô phỏng thuật toán NFVScaleGym được tổng hợp trong một \textbf{bảng nguồn gốc} (provenance), có thể xuất tự động qua lệnh \code{provenance}. Mỗi hàng ghi rõ giá trị, nguồn gốc và phân loại (đo thật, suy ra, giả định hoặc quy ước); mọi tham số mang tính giả định đều được giải thích rõ cơ sở lựa chọn trong bảng nguồn gốc (Phụ lục B).
+
+\section{Bước 1: Mô hình dự báo lưu lượng phân vị (TFT)}
+
+Trong thuật toán hai bước NFVScaleGym, Bước 1 tiếp nhận chuỗi lịch sử lưu lượng 24 giờ gần nhất (144 bước) cùng các đặc trưng lịch để dự báo ba phân vị $P_{10}, P_{50}, P_{90}$ cho 6 bước (1 giờ) kế tiếp; đầu ra $P_{50}$ và $P_{90}$ được truyền trực tiếp sang Bước 2 để tính số instance cần cấp phát.
+
+\subsection{Đặc trưng đầu vào và chuẩn hóa}
+
+Các institution chênh nhau hàng nghìn lần về tải (có chuỗi trung vị 4 gói/giây nhưng đỉnh 17.000 gói/giây). Để một mô hình chung học được cho mọi institution, tải được chuẩn hóa:
+\begin{equation*}
+ly = \ln\left(1 + \frac{\lambda}{\textnormal{median}_{\text{train}}}\right) \tag{3.1}
+\end{equation*}
+
+Trong đó median\textsubscript{train} là trung vị tải của institution đó trên tập train. Ví dụ institution có trung vị 1.000 gói/giây: lúc tải 1.000 thì ly = ln(2) ≈ 0,69; lúc đỉnh 9.000 thì ly = ln(10) ≈ 2,30. Đỉnh gấp 9 lần nhưng ly chỉ gấp 3,3 lần, nên mô hình không bị các đỉnh lớn chi phối.
+
+Mỗi mẫu huấn luyện (window) là một đoạn 24 giờ liên tiếp của một institution, kèm 6 bước ngay sau đó để so với dự báo. Đầu vào của mỗi window gồm:
+\begin{itemize}
+\item \textbf{quá khứ 144 bước}: ly và số flow;
+\item \textbf{tương lai đã biết}: giờ và thứ mã hóa tuần hoàn bằng $(\sin, \cos)$ (để bảo toàn tính liên tục giữa 23:50–00:00 và cuối tuần–đầu tuần), ngày lễ của Cộng hòa Séc, kỳ nghỉ học;
+\item \textbf{static}: mã institution và quy mô institution (nhỏ, vừa, lớn).
+\end{itemize}
+
+Cấu hình siêu tham số huấn luyện hai mô hình dự báo TFT và LSTM được trình bày tập trung tại phần Triển khai thử nghiệm (mục 4.1.4).
+
+\subsection{Đánh giá dự báo}
+
+Sai số được quy ra số instance bằng cách chia cho μ × ρ\textsubscript{SLA} ≈ 2.746 gói/giây, để biết ngay sai số có làm thiếu instance hay không và để institution lớn không chi phối kết quả. Ví dụ dự báo lệch 1.373 gói/giây là lệch 0,5 instance. Các chỉ số:
+\begin{itemize}
+\item \textbf{MAE}: trung bình của |P50 − tải thật|, đơn vị instance; càng nhỏ càng tốt.
+\item \textbf{pinball90}: pinball loss theo công thức (2.6) của P90, đơn vị instance; càng nhỏ càng tốt.
+\item \textbf{cov90}: tỉ lệ số lần tải thật ≤ P90. Nếu P90 đúng nghĩa thì cov90 gần 90~\% (chấp nhận 85–95~\%). Ví dụ 100 lần dự báo, tải thật vượt P90 ở 13 lần thì cov90 = 87~\%.
+\item \textbf{width}: trung bình P90 − P10; độ rộng hẹp trong khi cov90 vẫn đạt cho thấy khoảng dự báo có độ sắc nét (sharpness) cao.
+\end{itemize}
+
+\section{Bước 2: Bài toán co giãn ngang và vòng điều khiển}
+
+Mục này trình bày ba nội dung cốt lõi của bước 2 (bước co giãn, sau bước dự báo): tiêu chí tối ưu, vòng điều khiển chi tiết và các giải pháp tối ưu được đề xuất khảo sát.
+
+\subsection{Biến quyết định của bài toán co giãn}
+
+Thời gian được chia thành các bước 10 phút. Ở đầu mỗi bước, bộ co giãn chọn \textbf{số instance firewall} cho 10 phút tiếp theo. Nếu số này lớn hơn số instance hiện có, hệ thống khởi động thêm instance (scale-out); nếu nhỏ hơn, hệ thống tắt bớt (scale-in); nếu bằng thì giữ nguyên. Instance mới chỉ phục vụ được sau thời gian khởi động (trung vị 30 giây, có lúc tới 1 phút), nên quyết định phải tính trước cho tải sắp tới, không chỉ cho tải hiện tại.
+
+\subsection{Tiêu chí tối ưu và cách tính}
+
+Khóa luận dùng ba chỉ số, đều tính trên từng ngày rồi lấy trung bình qua các ngày:
+\begin{itemize}
+\item \textbf{SARate} (Service Accessed Rate, tỉ lệ phục vụ đạt yêu cầu): phần trăm số phút trong ngày đạt SLA. Một phút đạt SLA nếu độ trễ p95 của gói tin trong phút đó không vượt D = 6 ms và tỉ lệ mất gói không vượt 0,1~\% (mục 4.1.3). Simulator kiểm tra điều này cho từng phút (mục 3.5.1). Ví dụ một ngày có 1.440 phút, trong đó 20 phút vi phạm: SARate = (1.440 − 20) / 1.440 = 98,6~\%. Tỉ lệ phút vi phạm \ensuremath{\bar{V}} dùng ở các chương trước chính là 1 − SARate.
+\item \textbf{Chi phí}: tổng số instance-hours trong ngày, tức tổng số giờ chạy của mọi instance, kể cả lúc đang khởi động và lúc đang tắt. Ví dụ 3 instance chạy suốt 24 giờ là 72 instance-hours.
+\item \textbf{Số lần dao động N\textsubscript{osc}}: số lần trong ngày bộ co giãn vừa thêm instance rồi lại bớt (hoặc vừa bớt rồi lại thêm) trong vòng 30 phút. Đây là định nghĩa của Qu, Calheiros và Buyya \protect\cite{qu}: auto-scaler dao động khi liên tục làm hai việc ngược nhau trong thời gian ngắn. Ví dụ số instance đi 4 → 6 → 6 → 4 qua ba bước: thêm 2 lúc 10:00, bớt 2 lúc 10:20, cách nhau 20 phút, nên tính là 1 lần dao động.
+\end{itemize}
+
+\textbf{Mục tiêu tối ưu} của bước co giãn là:
+\begin{equation*}
+\text{tối thiểu chi phí (instance-hours/ngày)} \quad \text{với điều kiện} \quad \text{SARate} \ge 98\,\% \tag{3.2}
+\end{equation*}
+
+Nếu hai cách có chi phí gần bằng nhau (chênh dưới 2~\%), cách có N\textsubscript{osc} nhỏ hơn được coi là tốt hơn. Mức 98~\% (trung bình khoảng 29 phút vi phạm mỗi ngày) được chọn vì đây là mức khó nhưng đạt được: HPA chỉ đạt 94,1~\%, luật dự báo TFT dùng P90 đạt 96,4~\%, còn oracle (biết trước tải thật) đạt tối đa 99,3~\%.
+
+\textbf{Tiêu chí dùng khi huấn luyện học tăng cường.} Agent học tăng cường cần một con số cho mỗi bước để biết quyết định tốt hay xấu, nên điều kiện SARate ≥ 98~\% được đổi thành một khoản phạt. Mỗi bước có chi phí:
+\begin{equation*}
+C_{t} = w_{v} \times V_{t} + w_{c} \times \frac{c_{t}}{c_{\max}} + w_{s} \times |\Delta c_{t}| \tag{3.3}
+\end{equation*}
+
+Trong đó V\textsubscript{t} là tỉ lệ phút vi phạm trong bước (ví dụ 2 trong 10 phút là 0,2), c\textsubscript{t} là số instance, c\textsubscript{max} là số instance tối đa của institution, |Δc\textsubscript{t}| là số instance được thêm hoặc bớt. Các trọng số w\textsubscript{v} = 10, w\textsubscript{c} = 1, w\textsubscript{s} = 0,05 làm cho một phút vi phạm “đắt” hơn nhiều so với một instance chạy thêm, và phạt nhẹ việc thay đổi liên tục. Ví dụ một bước có 2 phút vi phạm, 10 instance trên tối đa 40, thêm 1 instance: C\textsubscript{t} = 10 × 0,2 + 10/40 + 0,05 × 1 = 2,30. Agent nhận phần thưởng r\textsubscript{t} = −C\textsubscript{t} và học cách làm tổng C\textsubscript{t} cả ngày nhỏ nhất. Sau khi huấn luyện, agent vẫn được đánh giá theo mục tiêu ở công thức (3.2), tức chi phí nhỏ nhất với SARate ≥ 98~\%, như mọi phương pháp khác.
+
+\subsection{Vòng điều khiển mỗi 10 phút}
+
+Ở mỗi bước 10 phút, vòng điều khiển thực hiện tuần tự qua bốn khối chức năng: \textbf{Khối A} (chọn mức tải đỉnh mục tiêu $L$ từ dự báo TFT), \textbf{Khối B} (xác định hệ số an toàn $m$ theo luật cố định hoặc agent học tăng cường), \textbf{Khối C} (quy đổi sang số instance thô $c_{\text{raw}}$ và giới hạn biên), và \textbf{Khối D} (lọc lệnh thu hồi tài nguyên để chống dao động). Bảng 3.1 trình bày toàn bộ vòng điều khiển dưới dạng mã giả thuật toán, làm rõ các nhánh quyết định giữa luật dự báo cố định và agent học tăng cường ở Khối B, cơ chế rẽ nhánh bất đối xứng ở Khối D, cũng như vòng lặp mô phỏng chi tiết theo từng phút.
+\begin{table}[H]{Mã giả vòng điều khiển co giãn mỗi 10 phút}
+\centering\small\renewcommand\arraystretch{1.12}
+\begin{tabular}{|p{\dimexpr \linewidth-2\tabcolsep-2pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Thuật toán 3.1. Vòng điều khiển co giãn mỗi 10 phút (kết hợp dự báo TFT và chính sách co giãn)} \\ \hline
+\textbf{Đầu vào:} Lịch sử tải 24 giờ và đặc trưng lịch $X_t$; trạng thái hiện tại ($c_{t-1}$, $\rho_{t-1}$, $V_{t-1}$); tham số VNF ($\mu$, $\rho_{\text{SLA}}$, $b$, $c_{\min}$, $c_{\max}$, $k$); chế độ chính sách (\code{Forecast} hoặc \code{PPO}) và chế độ lọc (\code{None}, \code{Look-ahead}, \code{Deadband}). \\
+\textbf{Đầu ra:} Số instance $c_t$ cho bước 10 phút tiếp theo; chỉ số SARate, chi phí (instance-hours) và $N_{\text{osc}}$. \\ \hline
+\code{ 1: } $(\text{P10}_{t..t+5}, \text{P50}_{t..t+5}, \text{P90}_{t..t+5}) \leftarrow \text{TFT}(X_t)$ \hfill \textit{// Bước 1: dự báo 6 bước (1 giờ) tới} \\
+\code{ 2: } $L \leftarrow \max(\text{P90}_t, \dots, \text{P90}_{t+k})$ \hfill \textit{// [Khối A] chọn đỉnh tải 20 phút tới ($k = 1$)} \\
+\code{ 3: } \textbf{if} dùng luật dự báo cố định (\code{Forecast-P90} / \code{Forecast-P90-Burst}) \textbf{then} \\
+\code{ 4: } \quad $m \leftarrow 1$ \hfill \textit{// [Khối B] không cộng biên RL ($b = 1,05$ hoặc $1,12$)} \\
+\code{ 5: } \textbf{else if} dùng agent học tăng cường (nhóm \code{PPO}, mục 3.6.3) \textbf{then} \\
+\code{ 6: } \quad Xây dựng vector quan sát $s_t$ (tải 6 bước qua, $c_{t-1}$, $\rho_{t-1}$, $V_{t-1}$, lịch, $\text{P50}$, $\text{P90}$) \\
+\code{ 7: } \quad $m \leftarrow \pi_{\theta}(s_t) \in \{0,8;\, 0,9;\, 1,0;\, 1,1;\, 1,25;\, 1,5;\, 2,0\}$ \hfill \textit{// [Khối B] agent chọn hệ số an toàn} \\
+\code{ 8: } \textbf{end if} \\
+\code{ 9: } $c_{\text{raw}} \leftarrow \operatorname{clip}\!\left(\lceil m \times L \times b / (\mu \times \rho_{\text{SLA}}) \rceil,\; c_{\min},\; c_{\max}\right)$ \hfill \textit{// [Khối C] tính số instance theo (3.4)} \\
+\code{10: } \textbf{if} $c_{\text{raw}} < c_{t-1}$ \textbf{then} \hfill \textit{// [Khối D] chỉ lọc khi thu hồi (scale-in)} \\
+\code{11: } \quad \textbf{if} bộ lọc = \code{Look-ahead} \textbf{then} \\
+\code{12: } \quad\quad $c_{1\text{h}} \leftarrow \lceil \max_{h=0..5}\text{P90}_{t+h} \times b / (\mu \times \rho_{\text{SLA}}) \rceil$ \\
+\code{13: } \quad\quad $c_t \leftarrow \max(c_{\text{raw}},\, \min(c_{t-1},\, c_{1\text{h}}))$ \\
+\code{14: } \quad \textbf{else if} bộ lọc = \code{Deadband} \textbf{then} \\
+\code{15: } \quad\quad \textbf{if} $(c_{t-1} - c_{\text{raw}}) < 2$ \textbf{then} $c_t \leftarrow c_{t-1}$ \textbf{else} $c_t \leftarrow c_{\text{raw}}$ \\
+\code{16: } \quad \textbf{else} $c_t \leftarrow c_{\text{raw}}$ \\
+\code{17: } \quad \textbf{end if} \\
+\code{18: } \textbf{else} \hfill \textit{// Giữ nguyên hoặc scale-out: không chặn lệnh tăng} \\
+\code{19: } \quad $c_t \leftarrow c_{\text{raw}}$ \\
+\code{20: } \textbf{end if} \\
+\code{21: } \textbf{for} phút $\tau = 1 \dots 10$ \textbf{do} \hfill \textit{// Mô phỏng chi tiết từng phút (mục 3.5.1)} \\
+\code{22: } \quad Cập nhật các instance hoàn tất khởi động hoặc đang rút tải \\
+\code{23: } \quad Tính tải $\lambda_\tau$ (nhân hệ số dao động CESNET-AGG23), độ trễ $T_{95}$ theo (2.3) và tỉ lệ mất gói \\
+\code{24: } \quad Ghi nhận phút đạt/vi phạm SLA và cộng dồn instance-hours \\
+\code{25: } \textbf{end for} \\
+\code{26: } \textbf{return} $c_t$ và các chỉ số bước (SARate, chi phí, $N_{\text{osc}}$) \hfill \textit{// Lặp lại sau mỗi 10 phút} \\ \hline
+\end{tabular}
+\end{table}
+
+\textbf{Giải thích chi tiết các bước của Thuật toán 3.1:}
+\begin{itemize}
+\item \textbf{Dự báo tải và lấy mức đỉnh ngắn hạn (dòng 1–2, Bước 1 \& Khối A):} TFT nhận cửa sổ lịch sử tải 24 giờ cùng các đặc trưng lịch ($X_t$) và trả về ba phân vị $\text{P10}, \text{P50}, \text{P90}$ cho 6 bước kế tiếp (1 giờ tới). Dòng 2 lấy giá trị $\text{P90}$ lớn nhất trong $k + 1$ bước đầu tiên ($L = \max(\text{P90}_t, \dots, \text{P90}_{t+k})$); do thời gian khởi động p90 của firewall container là 60 giây (ứng với $k = \lceil 1/10 \rceil = 1$ bước, mục 3.6.2), việc chuẩn bị theo đỉnh tải 20 phút tới giúp instance mới kịp sẵn sàng trước khi lưu lượng tăng.
+\item \textbf{Chọn hệ số an toàn $m$ (dòng 3–8, Khối B):} Tùy phương pháp đang chạy mà chọn một trong hai cách:
+  \begin{itemize}
+  \item \textit{Luật dự báo cố định (dòng 3–4):} Đặt $m = 1$, chỉ dùng mức $\text{P90}$ của TFT nhân với hệ số đỉnh cố định $b$ ($b = 1,05$ cho \code{Forecast-P90} hoặc $b = 1,12$ cho \code{Forecast-P90-Burst}) nhằm bù dao động từng phút trong bước.
+  \item \textit{Agent học tăng cường (dòng 5–7):} Tổng hợp vector quan sát $s_t$ gồm tải 6 bước gần nhất, trạng thái hệ thống bước trước ($c_{t-1}, \rho_{t-1}, V_{t-1}$), đặc trưng thời gian và dự báo $\text{P50}, \text{P90}$ (biến thể \code{PPO-Margin-Memory} ở mục 3.6.3 bổ sung thêm thông tin lần thay đổi gần nhất). Từ $s_t$, chính sách $\pi_\theta(s_t)$ chọn $m \in \{0,8;\, 0,9;\, 1,0;\, 1,1;\, 1,25;\, 1,5;\, 2,0\}$: tăng $m > 1$ để mở rộng biên dự phòng khi tải tăng nhanh hoặc vừa có vi phạm, và giảm $m < 1$ để tiết kiệm tài nguyên khi tải ổn định.
+  \end{itemize}
+\item \textbf{Tính số instance cần cấp (dòng 9, Khối C):} Chia mức tải cần đáp ứng $m \times L \times b$ cho năng lực an toàn của một instance ($\mu \times \rho_{\text{SLA}} \approx 2.746$ gói/giây, mục 2.1.3), làm tròn lên theo công thức (3.4), rồi giới hạn trong khoảng $[c_{\min}, c_{\max}]$ (nhỏ hơn $1$ thì lấy $1$, vượt $c_{\max}$ thì lấy $c_{\max}$):
+\end{itemize}
+\begin{equation*}
+c_{\text{raw}} = \left\lceil \frac{m \times L \times b}{\mu \times \rho_{\text{SLA}}} \right\rceil \tag{3.4}
+\end{equation*}
+\begin{itemize}
+\item \textbf{Lọc lệnh giảm tải ở Khối D (dòng 10–20):} Thuật toán xử lý khác nhau giữa lệnh tăng và lệnh giảm vì thiếu tài nguyên gây vi phạm SLA ngay, còn thừa chỉ tốn thêm một phần chi phí. Nếu giữ nguyên hoặc tăng ($c_{\text{raw}} \ge c_{t-1}$, dòng 18–19), quyết định được áp dụng ngay ($c_t \leftarrow c_{\text{raw}}$); nếu giảm ($c_{\text{raw}} < c_{t-1}$, dòng 10–17), bộ lọc chống dao động sẽ được xét:
+  \begin{itemize}
+  \item \textit{\code{Look-ahead} (dòng 11–13):} Tính số instance tối đa cần trong 1 giờ tới ($c_{1\text{h}}$) từ 6 bước dự báo $\text{P90}$, rồi gán $c_t \leftarrow \max(c_{\text{raw}}, \min(c_{t-1}, c_{1\text{h}}))$ để không giảm xuống thấp hơn nhu cầu sắp tới và cũng không tự ý tăng vượt quá $c_{t-1}$.
+  \item \textit{\code{Deadband} (dòng 14–15):} Chỉ giảm khi số instance thừa từ 2 trở lên ($c_{t-1} - c_{\text{raw}} \ge 2$); nếu chỉ thừa 1 instance thì giữ nguyên $c_t \leftarrow c_{t-1}$ để loại bỏ các dao động biên độ nhỏ.
+  \item \textit{Không bật bộ lọc (dòng 16):} Gán trực tiếp $c_t \leftarrow c_{\text{raw}}$.
+  \end{itemize}
+\item \textbf{Mô phỏng từng phút và cập nhật chỉ số (dòng 21–26):} Dù bộ co giãn ra quyết định mỗi 10 phút, bộ mô phỏng vẫn chạy chi tiết từng phút $\tau = 1 \dots 10$ (mục 3.5.1) để cập nhật instance hoàn tất khởi động hoặc đang rút tải, nhân tải bước với hệ số dao động 1 phút từ CESNET-AGG23, tính độ trễ $T_{95}$ theo công thức (2.3) và tỉ lệ mất gói, rồi tổng hợp SARate, chi phí và $N_{\text{osc}}$ cho bước hiện tại.
+\end{itemize}
+
+Các baseline phản ứng như HPA và luật ngưỡng không đi qua nhánh dự báo ở dòng 1–8 mà quyết định trực tiếp số instance từ mức sử dụng tài nguyên đo được ở bước trước (mục 3.6.1).
+
+\textbf{Ví dụ số minh họa (agent PPO chọn hệ số an toàn — mục 3.6.3 — so với luật Forecast-P90).} Giả sử tại bước $t$, hệ thống đang chạy $c_{t-1} = 11$ instance và TFT dự báo $\text{P90}$ cho hai bước kế tiếp là 15.000 và 17.000 gói/giây, suy ra $L = 17.000$ gói/giây (dòng 2). Với hệ số đỉnh $b = 1,05$ và ngưỡng tải an toàn mỗi instance $\mu \times \rho_{\text{SLA}} \approx 2.746$ gói/giây (mục 2.1.3): nếu dùng luật dự báo Forecast-P90 ($m = 1$, dòng 4), công thức (3.4) cho $c_{\text{raw}} = \lceil 17.000 \times 1,05 / 2.746 \rceil = \lceil 6,5 \rceil = 7$ instance. Trong khi đó, nếu dùng agent PPO-Margin-Memory chọn $m = 1,25$ (dòng 7), ta có $c_{\text{raw}} = \lceil 1,25 \times 17.000 \times 1,05 / 2.746 \rceil = \lceil 8,1 \rceil = 9$ instance. Vì $c_{\text{raw}} = 9 < c_{t-1} = 11$, nhánh lọc scale-in được kích hoạt (dòng 10): giả sử dự báo 1 giờ tới cần tối đa $c_{1\text{h}} = 10$ instance, bộ lọc Look-ahead (dòng 13) chỉ cho phép giảm từ 11 xuống $c_t = 10$ instance thay vì giảm xuống 9, tránh nguy cơ phải khởi động lại ngay sau đó.
+
+\subsection{Các giải pháp tối ưu được đề xuất và khảo sát}
+
+Theo mục tiêu ở công thức (3.2), muốn đạt SARate ≥ 98~\% với chi phí thấp thì phải chuẩn bị đủ instance đúng lúc, đồng thời tránh thu hồi tài nguyên quá sớm. Khóa luận đã khảo sát các giải pháp sau, mỗi giải pháp được đánh giá theo mục tiêu này trên tập test (kết quả ở mục 4.3):
+\begin{itemize}
+\item \textbf{Hệ số đỉnh cao hơn ở khối B}: thay b = 1,05 (trung vị của tỉ số phút cao nhất / trung bình 10 phút) bằng b = 1,12 (mức 90~\% của tỉ số này).
+\item \textbf{Bộ lọc lệnh bớt ở khối D}, để giảm dao động: (a) \textbf{Look-ahead}: lọc theo dự báo 1 giờ tới như ở Bảng 3.1, tương tự cửa sổ ổn định (stabilization window) của Kubernetes HPA nhưng nhìn về tương lai thay vì quá khứ; (b) \textbf{Deadband}: chỉ bớt khi thừa ít nhất 2 instance.
+\item \textbf{Học tăng cường}: agent PPO học chọn hệ số m ở khối B theo tình huống (cấu hình “PPO-Margin”), tức tự học nên chuẩn bị cao hơn P90 bao nhiêu; có thể kèm bộ lọc ở khối D, hoặc được cho biết thêm lần thay đổi gần nhất để tự tránh dao động.
+\item \textbf{Ba cách khác đã thử nhưng không có ích}, nên chỉ nêu ngắn ở mục 4.3: tự hiệu chỉnh mức dự báo sau mỗi bước theo Adaptive Conformal Inference \protect\cite{gibbs}; khi dự báo vừa bị vượt thì lấy ít nhất 1,1 lần tải vừa đo; và mỗi lần chỉ bớt một phần số instance thừa.
+\end{itemize}
+
+\section{Thiết kế tác nhân học tăng cường (NFVScaleEnv)}
+
+\subsection{Episode}
+
+Lớp bài toán \code{NFVScaleEnv} đóng gói bộ mô phỏng hàng đợi (mục 3.5) theo chuẩn giao diện Gymnasium \protect\cite{towers} nhằm phục vụ huấn luyện các agent PPO trong chương trình. Một \textbf{episode} là một ngày của một institution, gồm 144 bước 10 phút. Khi huấn luyện, mỗi episode chọn ngẫu nhiên một ngày của một institution trong tập train. Năng lực μ được thay đổi ngẫu nhiên ±15~\% giữa các episode (domain randomization, mục 2.3.5) để agent không quá khớp với một con số cố định.
+
+\subsection{Quan sát}
+
+Ở mỗi bước, agent nhận một vector quan sát gồm:
+\begin{itemize}
+\item tải của 6 bước gần nhất;
+\item số instance đang phục vụ và đang khởi động;
+\item mức sử dụng (utilization), tỉ lệ vi phạm và tỉ lệ mất gói của bước trước;
+\item giờ trong ngày và thứ trong tuần, mã hóa bằng sin và cos để 23 giờ và 0 giờ nằm gần nhau;
+\item P50 và P90 dự báo của TFT cho 3 bước tới.
+\end{itemize}
+
+Mọi lượng tải được đổi ra “số instance tương đương” (chia cho μ), rồi chia tiếp cho c\textsubscript{max} của institution. Nhờ vậy một agent dùng chung được cho institution lớn và nhỏ. Ví dụ institution có c\textsubscript{max} = 25, tải 13.000 gói/giây: 13.000 / 3.250 = 4 instance tương đương, chia 25 được 0,16.
+
+\subsection{Action}
+
+Khóa luận cài đặt hai kiểu action:
+\begin{itemize}
+\item \textbf{Action ±2} (bản đầu): agent thêm −2, −1, 0, +1 hoặc +2 instance so với hiện tại.
+\item \textbf{Action hệ số an toàn} (đề xuất sau khi thấy action ±2 làm agent cấp thừa): agent chọn hệ số m, số instance được tính theo công thức (3.4) ở mục 3.3.3, c = \ensuremath{\lceil}m × L × b / (μ × ρ\textsubscript{SLA})\ensuremath{\rceil}. Khi m = 1, action này cho đúng luật dự báo, nên agent chỉ phải học \textbf{khi nào nên tăng hoặc giảm biên dự phòng} so với luật đó. Khác action ±2, một bước có thể thay đổi bao nhiêu instance cũng được. Khi không có dự báo, L là tải lớn nhất của 3 bước gần nhất.
+\end{itemize}
+
+\subsection{Phần thưởng (reward)}
+
+Phần thưởng của mỗi bước là r\textsubscript{t} = −C\textsubscript{t}, với C\textsubscript{t} tính theo công thức (3.3) ở mục 3.3.2 (vi phạm, số instance và số lần thay đổi). Agent học cách làm tổng phần thưởng lớn nhất, tức là làm tổng C\textsubscript{t} trong ngày nhỏ nhất.
+
+Cấu hình siêu tham số huấn luyện các agent PPO bằng thư viện Stable-Baselines3 được trình bày tập trung tại phần Triển khai thử nghiệm (mục 4.1.4).
+
+\section{Bộ mô phỏng hàng đợi}
+
+Để đánh giá thuật toán co giãn NFVScaleGym và các phương pháp đối chứng một cách có kiểm soát và lặp lại được, khóa luận xây dựng bộ mô phỏng hàng đợi bằng Python. Bộ mô phỏng nhận quyết định số instance mục tiêu $c_t$ từ bộ co giãn ở đầu mỗi bước 10 phút, mô phỏng diễn biến hàng đợi và vòng đời của từng instance (gồm ba trạng thái: \textit{đang khởi động}, \textit{đang phục vụ} và \textit{đang rút tải}) ở độ phân giải từng phút, rồi trả về trạng thái hệ thống cùng các số liệu về độ trễ, tỉ lệ mất gói và chi phí.
+
+\subsection{Mô phỏng theo từng phút}
+
+Mặc dù bộ co giãn chỉ ra quyết định sau mỗi bước 10 phút, bộ mô phỏng vẫn cập nhật chi tiết trạng thái hệ thống theo từng phút bên trong mỗi bước. Ở mỗi phút, bộ mô phỏng thực hiện lần lượt năm bước sau:
+\begin{itemize}
+\item lấy tải của phút đó (tải trung bình của bước nhân với hệ số dao động từ AGG23);
+\item chia tải đều cho các instance đang phục vụ, tính mức sử dụng (utilization) và độ trễ p95 theo công thức (2.3);
+\item đánh dấu phút đó vi phạm SLA nếu p95 vượt D hoặc tỉ lệ mất gói vượt 0,1~\%; khi tải vượt năng lực, phần vượt bị coi là mất gói;
+\item cho các instance đang khởi động trở nên sẵn sàng khi hết thời gian khởi động của chúng (nếu một instance hoàn tất khởi động vào giữa phút, năng lực xử lý của nó được tính tỉ lệ theo phần thời gian còn lại trong phút đó);
+\item tính vào chi phí tất cả các instance đang phục vụ, đang khởi động và đang rút tải (drain).
+\end{itemize}
+
+Khi bộ co giãn giảm số instance, bộ mô phỏng hủy các instance đang khởi động trước, rồi mới rút tải các instance đang chạy (instance đang rút tải vẫn được tính vào chi phí thêm 30 giây). Mỗi seed có hai dòng số ngẫu nhiên riêng cho thời gian khởi động và dao động trong bước, nên mọi phương pháp chạy cùng seed đều gặp đúng cùng một điều kiện.
+
+\subsection{Kiểm chứng bộ mô phỏng hàng đợi}
+
+Quy trình kiểm chứng bộ mô phỏng (thực hiện qua lệnh \code{check-\allowbreak{}sim}) gồm bốn phần:
+\begin{itemize}
+\item mã nguồn cho kết quả trùng khớp với các giá trị tính toán lý thuyết của mọi công thức;
+\item mô phỏng từng gói tin ở mức sử dụng (utilization) cố định rồi so độ trễ p95 với công thức (2.3);
+\item thực hiện phép so sánh tương tự trên 20 bước (200 phút) lưu lượng thực tế;
+\item bảo toàn tải (tải đến bằng tải được phục vụ cộng tải bị bỏ) và tính tất định (deterministic) theo seed.
+\end{itemize}
+\begin{table}[H]{Kiểm chứng độ trễ p95 của bộ mô phỏng bằng mô phỏng từng gói tin}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1875\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1500\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2375\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mức sử dụng ρ} & \textbf{p95 theo công thức} & \textbf{p95 mô phỏng từng gói} & \textbf{Độ lệch} & \textbf{p95 nếu xử lý cố định (M/\allowbreak{}D/\allowbreak{}1)} \\ \hline
+0,500 & 1,844 ms & 1,871 ms & 1,5~\% & 0,939 ms \\ \hline
+0,845 & 5,947 ms & 5,978 ms & 0,5~\% & 2,993 ms \\ \hline
+0,900 & 9,218 ms & 9,135 ms & 0,9~\% & 4,728 ms \\ \hline
+\end{tabular}
+\end{table}
+
+Lưu ý rằng các giá trị p95 trong Bảng 3.2 phản ánh phần trễ hàng đợi và xử lý của mô hình M/M/1 thuần túy (chưa cộng độ trễ nền base latency d\textsubscript{0} = 0,05 ms). Độ lệch giữa công thức và mô phỏng từng gói không quá 1,5~\% (yêu cầu dưới 10~\%). Trên 200 phút tải thật, 98~\% số phút lệch dưới 10~\%. Cột M/D/1 cho thấy nếu thời gian xử lý cố định thì độ trễ chỉ bằng khoảng một nửa, xác nhận mô hình M/M/1 có tính bảo thủ (conservative). Cần lưu ý giới hạn: phép kiểm chứng này cho thấy bộ mô phỏng khớp với mô hình hàng đợi của chính nó, chưa phải so với một firewall thật.
+
+\section{Các phương pháp co giãn được so sánh}
+
+\subsection{Các baseline không dùng học máy (non-learning baselines)}
+\begin{itemize}
+\item \textbf{Static} (cố định): số instance không đổi, đủ cho mức P99 của tải thật đã đo trong tập train. Ít vi phạm nhưng rất tốn.
+\item \textbf{Threshold} (luật ngưỡng): theo kiểu các bộ điều phối NFV mã nguồn mở như OSM, Tacker. Thêm một instance khi mức sử dụng (utilization) vượt 0,8 hai bước liền, bớt một instance khi mức sử dụng dưới 0,4 hai bước liền; sau mỗi lần thay đổi thì áp dụng thời gian chờ ổn định 2 bước. Trong thực nghiệm, luật ngưỡng được dùng làm mốc tham chiếu phản ứng đơn giản trên tập validation (mục 4.3.1), còn trên tập test chính khóa luận chọn HPA làm đại diện phản ứng mạnh hơn.
+\item \textbf{HPA}: mô phỏng Horizontal Pod Autoscaler của Kubernetes \protect\cite{k8s}. Số instance mới = \ensuremath{\lceil}c × ρ\textsubscript{hiện tại} / ρ\textsuperscript{*}\ensuremath{\rceil}, với mức sử dụng mục tiêu ρ\textsuperscript{*} = 0,6; giữ nguyên nếu tỉ số ρ\textsubscript{hiện tại} / ρ\textsuperscript{*} nằm trong khoảng 0,9–1,1, và chỉ giảm sau 5 phút ổn định. Ví dụ c = 4, ρ = 0,9: \ensuremath{\lceil}4 × 0,9 / 0,6\ensuremath{\rceil} = 6 instance.
+\item \textbf{Oracle}: biết trước tải thật của các bước tới và cấp đúng số instance cần theo công thức (2.5). Cách này không dùng được trong thực tế, nhưng cho biết mức tốt nhất có thể đạt.
+\end{itemize}
+
+\subsection{Luật dự báo}
+
+Luật dự báo, gọi tắt là \textbf{Forecast-P90}, là vòng điều khiển ở mục 3.3.3 với biên dự phòng cố định bằng 0 (m = 1). “Forecast” nghĩa là số instance được tính từ dự báo của TFT, “P90” là mức dự báo dùng ở khối A:
+\begin{equation*}
+c_{t} = \left\lceil \frac{\max(\textnormal{P90}_{t}, \dots, \textnormal{P90}_{t+k}) \times b}{\mu \times \rho_{\text{SLA}}} \right\rceil \tag{3.5}
+\end{equation*}
+
+Trong đó k = \ensuremath{\lceil}t\textsubscript{startup, p90} / Δt\ensuremath{\rceil} là số bước ứng với thời gian khởi động p90 (trong kịch bản chính, k = \ensuremath{\lceil}1 / 10\ensuremath{\rceil} = 1 bước nên cửa sổ dự báo (look-ahead) gồm bước hiện tại và 1 bước kế tiếp, tổng 20 phút như ở mục 3.3.3), còn b = 1,05 là hệ số đỉnh trong bước. Ví dụ P90 dự báo của hai bước tới là 18.000 và 21.000 gói/giây: c\textsubscript{t} = \ensuremath{\lceil}21.000 × 1,05 / 2.746\ensuremath{\rceil} = \ensuremath{\lceil}8,03\ensuremath{\rceil} = 9 instance. Khóa luận chỉ dùng P90, là mức cao nhất mà TFT học trực tiếp (mục 3.5); muốn chuẩn bị cao hơn P90 thì dùng hệ số đỉnh lớn hơn hoặc để agent PPO chọn hệ số m.
+
+Luật này đơn giản nhưng là một \textbf{baseline mạnh}, mà nhiều công trình về học tăng cường chưa so sánh.
+
+\textbf{Hệ số đỉnh (Burst factor).} Forecast-P90-Burst là Forecast-P90 với hệ số đỉnh b = 1,12 thay cho 1,05 ở khối B. Hệ số đỉnh (burst factor) là tỉ số giữa tải của phút cao nhất và tải trung bình của cả bước 10 phút, đo trên dữ liệu 1 phút của CESNET-AGG23. Tỉ số này ở mức trung vị là 1,05 (một nửa số bước có phút cao nhất vượt trung bình không quá 5~\%), còn ở mức 90~\% là 1,12 (chỉ 10~\% số bước có phút cao nhất vượt trung bình hơn 12~\%). Dùng 1,12 nghĩa là chuẩn bị cho cả những bước có lưu lượng tăng đột biến trong vài phút. Ví dụ P90 lớn nhất của 20 phút tới là 25.000 gói/giây: b = 1,05 cho \ensuremath{\lceil}9,56\ensuremath{\rceil} = 10 instance, còn b = 1,12 cho \ensuremath{\lceil}10,20\ensuremath{\rceil} = 11 instance.
+
+\textbf{Bộ lọc vùng chết (Deadband).} Deadband là một bộ lọc ở khối D, chỉ tác động lên lệnh bớt instance: nếu số instance muốn bớt ít hơn 2 thì giữ nguyên; nếu bớt từ 2 trở lên thì bớt như bình thường. Tên gọi là thuật ngữ quen thuộc của kỹ thuật điều khiển: trong một vùng nhỏ quanh giá trị hiện tại, bộ điều khiển không phản ứng; Kubernetes HPA cũng có cơ chế tương tự, gọi là tolerance. Ví dụ đang có 8 instance: khối C muốn 7 thì giữ 8 (chỉ thừa 1); khối C muốn 6 thì bớt xuống 6. Lệnh thêm instance không bị ảnh hưởng.
+
+\textbf{Bộ lọc nhìn trước (Look-ahead).} Look-ahead cũng là một bộ lọc ở khối D, chỉ tác động lên lệnh bớt instance: khi khối C muốn bớt, bộ lọc chỉ cho bớt xuống mức đủ cho tải dự báo lớn nhất của 1 giờ tới (6 bước), tính bằng cùng mức dự báo và cùng hệ số đỉnh với phương pháp gốc. Ví dụ đang có 11 instance, khối C muốn 9, nhưng tải dự báo lớn nhất của 1 giờ tới cần 10: chỉ bớt xuống 10. Nếu 1 giờ tới cần 11 trở lên thì giữ nguyên 11. Lệnh thêm instance không bị ảnh hưởng.
+
+\subsection{Agent học tăng cường}
+
+Trong phạm vi thực nghiệm chính của Chương 4, khóa luận đánh giá hai thuật toán học tăng cường là \textbf{PPO} và \textbf{PPO-Lagrangian} với action hệ số an toàn (margin). Cấu hình chính là \textbf{PPO-Margin}: ở bước 2, agent này mỗi 10 phút chọn biên dự phòng m ở khối B (Bảng 3.2, mục 3.3.3), trong khi các khối A, C, D giữ nguyên luật cố định giống luật dự báo.
+
+Một vòng 10 phút với agent PPO diễn ra như sau:
+\begin{itemize}
+\item \textbf{Khối A (luật cố định):} lấy P90 lớn nhất của TFT trong 20 phút tới, gọi là L. Ví dụ L = 17.000 gói/giây.
+\item \textbf{Khối B (agent quyết định):} dựa trên vector quan sát (mục 3.4.2), agent chọn m trong 7 mức 0,8; 0,9; 1,0; 1,1; 1,25; 1,5; 2,0. Chọn m = 1,0 tương đương tuân theo đúng luật Forecast-P90; chọn m > 1 tăng biên dự phòng khi tải lên nhanh hoặc vừa xảy ra vi phạm; chọn m < 1 giảm mức dự phòng để tiết kiệm chi phí khi tải ổn định (chẳng hạn vào ban đêm).
+\item \textbf{Khối C (luật cố định):} tính số instance = \ensuremath{\lceil}m × L × 1,05 / 2.746\ensuremath{\rceil} theo công thức (3.4). Ví dụ m = 1,25 cho \ensuremath{\lceil}8,1\ensuremath{\rceil} = 9 instance, còn m = 1,0 cho \ensuremath{\lceil}6,5\ensuremath{\rceil} = 7 instance.
+\item \textbf{Khối D (luật cố định, nếu bật):} lọc lệnh bớt instance như với luật dự báo.
+\end{itemize}
+
+Mỗi seed của agent được huấn luyện qua 500.000 bước (khoảng 3.472 ngày mô phỏng) trên tập train với hàm phần thưởng ở công thức (3.3) và thiết lập huấn luyện đã mô tả tại mục 3.4. Việc để agent chọn hệ số an toàn m trên nền dự báo giúp agent dễ học hơn nhiều so với chọn thẳng bước nhảy ±2 (mục 3.4.3), đồng thời cho phép điều chỉnh linh hoạt nhiều instance trong cùng một bước khi tải tăng đột biến.
+
+Biến thể \textbf{PPO-Margin-Memory} bổ sung vào vector quan sát hai đặc trưng về lần thay đổi gần nhất (chiều tăng/giảm và số bước kể từ lần thay đổi đó) và được huấn luyện kèm bộ lọc Look-ahead ở khối D. Biến thể \textbf{PPO-Lag-Margin} sử dụng cùng không gian quan sát và hành động như PPO-Margin nhưng huấn luyện bằng thuật toán PPO-Lagrangian với ràng buộc tỉ lệ vi phạm SLA (mục 2.3.4).
+
+\subsection{Tên gọi các phương pháp}
+
+Bảng 3.3 liệt kê các phương pháp có trong Chương 4. Tên dùng trong khóa luận là tên tiếng Anh ngắn, ghép theo quy tắc \textbf{<cách gốc>[-tùy chọn] [+ bộ lọc]}:
+\begin{itemize}
+\item \textbf{Cách gốc}: Static, Threshold, HPA, Oracle (các baseline không dùng học máy, mục 3.6.1); Forecast (luật dự báo, mục 3.6.2); PPO (agent học tăng cường, mục 3.6.3).
+\item \textbf{Tùy chọn} sau dấu “-”: P90 là mức dự báo dùng ở khối A; Burst là hệ số đỉnh b = 1,12 thay cho 1,05 ở khối B; Margin là agent chọn hệ số an toàn m; Memory là agent biết lần thay đổi gần nhất.
+\item \textbf{Bộ lọc} sau dấu “+”: Look-ahead và Deadband, là hai bộ lọc lệnh bớt instance ở khối D (mục 3.6.2).
+\end{itemize}
+
+Ví dụ: PPO-Margin + Deadband là agent PPO chọn hệ số m, kèm bộ lọc Deadband. Cột thứ hai là tên tương ứng trong mã nguồn, để đối chiếu với kết quả trong thư mục results.
+\begin{table}[H]{Tên các phương pháp co giãn trong khóa luận và trong mã nguồn}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.3125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3375\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.3500\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Tên trong khóa luận} & \textbf{Tên trong mã nguồn} & \textbf{Cách quyết định số instance} \\ \hline
+Static & static & không đổi, đủ cho P99 của tải thật trong tập train \\ \hline
+Threshold & threshold & ±1 instance khi mức sử dụng vượt 0,8 hoặc dưới 0,4 (tham chiếu tập val) \\ \hline
+HPA & hpa & theo mức sử dụng (utilization) đo được, mục tiêu ρ\textsuperscript{*} = 0,6 \\ \hline
+Oracle & oracle & biết trước tải thật (mốc lý tưởng) \\ \hline
+Forecast-P90 & fcast:\allowbreak{}tft\_\allowbreak{}q & luật dự báo, công thức (3.5) \\ \hline
+Forecast-P90-Burst & fcast:\allowbreak{}tft\_\allowbreak{}q+b90 & như trên, hệ số đỉnh b = 1,12 thay cho 1,05 \\ \hline
+… + Look-ahead & +o1 & chỉ bớt xuống mức đủ cho tải dự báo của 1 giờ tới \\ \hline
+… + Deadband & +db & chỉ bớt khi thừa ít nhất 2 instance \\ \hline
+PPO-Margin & ppo:\allowbreak{}fcast:\allowbreak{}tft\_\allowbreak{}q@\allowbreak{}margin & PPO chọn hệ số an toàn m trên nền P90 của TFT (cấu hình chính) \\ \hline
+PPO-Lag-Margin & ppo\_\allowbreak{}lag:\allowbreak{}fcast:\allowbreak{}tft\_\allowbreak{}q@\allowbreak{}margin & như PPO-Margin, dùng PPO-Lagrangian: vi phạm SLA là ràng buộc thay vì khoản phạt cố định \\ \hline
+PPO-Margin-Memory & ppo:\allowbreak{}fcast:\allowbreak{}tft\_\allowbreak{}q@\allowbreak{}margin\_\allowbreak{}mem\_\allowbreak{}o1 & như trên, biết lần thay đổi gần nhất, huấn luyện kèm bộ lọc Look-ahead \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Chỉ số đánh giá}
+
+Mỗi phương pháp được chạy trên mọi ngày của mọi institution trong tập đánh giá, với 5 seed của bộ mô phỏng. Seed ở đây quyết định thời gian khởi động ngẫu nhiên và dao động trong bước; mọi phương pháp chạy cùng seed gặp đúng cùng điều kiện. Ngoài ba chỉ số của mục tiêu tối ưu là SARate, chi phí và N\textsubscript{osc} (đã định nghĩa ở mục 3.3.2, công thức (3.1)), khóa luận dùng thêm ba chỉ số để mô tả cách bộ co giãn bám theo nhu cầu. Các chỉ số này so số instance được cấp với \textbf{số instance cần thật}, tức số oracle chọn khi biết trước tải từng phút:
+\begin{itemize}
+\item \textbf{jitter} (chênh lệch số lần điều chỉnh mỗi ngày) \protect\cite{herbst}: số bước bộ co giãn thay đổi số instance, trừ số bước số instance cần thật thay đổi. Dương nghĩa là đổi nhiều hơn nhu cầu (dao động thừa); âm nghĩa là đổi ít hơn nhu cầu (phản ứng chậm); 0 là lý tưởng. Ví dụ trong ngày nhu cầu đổi 40 lần mà bộ co giãn chỉ đổi 15 lần thì jitter = −25.
+\item \textbf{τ\textsubscript{U}} (\% thời gian thiếu instance): phần trăm số bước có ít instance hơn số cần thật. Thấp là tốt.
+\item \textbf{τ\textsubscript{O}} (\% thời gian thừa instance): phần trăm số bước có nhiều instance hơn số cần thật. Thấp là tốt. Ví dụ τ\textsubscript{O} = 33~\% là 1/3 thời gian trong ngày đang chạy dư instance.
+\end{itemize}
+
+Để biết vì sao còn vi phạm, mỗi phút vi phạm được xếp vào đúng một trong năm nguyên nhân, nên năm phần cộng lại bằng tỉ lệ vi phạm: dự báo thấp hơn tải thật; lưu lượng tăng đột biến trong vài phút trong bước; instance mới chưa khởi động xong; vừa bớt instance ở bước này hoặc bước trước; và đã chạy tối đa c\textsubscript{max} instance mà vẫn thiếu.
+
+Khi so hai phương pháp, khóa luận dùng kiểm định Wilcoxon cặp theo ngày: mỗi ngày của mỗi institution cho một cặp số (hai phương pháp chạy trên cùng tải), tổng cộng 1.155 cặp trên tập test. Khác biệt được coi là có ý nghĩa nếu p < 0,05. “Tăng x điểm phần trăm” là hiệu số, ví dụ SARate từ 97,93~\% lên 98,14~\% là tăng 0,21 điểm phần trăm; “tăng x \%” là so tương đối, ví dụ chi phí từ 82,8 lên 86,3 là tăng 4,2~\%.
+
+\section{Thiết kế thí nghiệm}
+\begin{table}[H]{Các thí nghiệm và câu hỏi nghiên cứu tương ứng}
+\centering\small\renewcommand\arraystretch{1.15}
+\begin{tabular}{|>{\raggedright\arraybackslash}p{\dimexpr 0.1125\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.2875\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.4750\linewidth-2\tabcolsep-1pt\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.1250\linewidth-2\tabcolsep-1pt\relax}|}
+\hline
+\rowcolor{headergray}\textbf{Mã} & \textbf{Nội dung} & \textbf{Cách làm} & \textbf{Câu hỏi} \\ \hline
+TN1 & Bước 1: so sánh các mô hình dự báo & 7 mô hình dự báo trên tập val và test, kể cả TFT không có đặc trưng lịch (calendar features) và TimesFM & RQ1 \\ \hline
+TN2 & Bước 2: co giãn với mục tiêu chi phí nhỏ nhất, SARate ≥ 98~\% & các phương pháp ở Bảng 3.3 trên tập test: 21 institution, 1.155 ngày, 5 seed & RQ2 \\ \hline
+\end{tabular}
+\end{table}
+
+Mỗi thí nghiệm được mô tả bằng một tệp cấu hình YAML và chạy bằng lệnh \code{run-\allowbreak{}exp} (TN2 là tệp \code{tn7\_\allowbreak{}stability.\allowbreak{}yaml}). Mỗi tệp kết quả ghi kèm phiên bản thư viện và mã commit git, để biết số liệu được sinh ra từ phiên bản mã nguồn nào.
+
+\section{Kết luận chương}
+
+Chương 3 đã trình bày giải pháp co giãn ngang cho các chức năng mạng ảo với thuật toán đề xuất NFVScaleGym được cài đặt mô phỏng bằng Python, gồm bộ mô phỏng hàng đợi theo từng phút đã được kiểm chứng và cơ chế mô hình hóa bài toán co giãn hai bước. Bài toán co giãn được phát biểu rõ: mỗi 10 phút chọn số instance sao cho chi phí (instance-hours) nhỏ nhất với điều kiện SARate ≥ 98~\%, và ít dao động. Chương cũng trình bày thuật toán hai bước dưới dạng mã giả (dự báo bằng TFT, rồi co giãn qua các nhánh quyết định A–D), các giải pháp đã thử để tối ưu mục tiêu này, các chỉ số đánh giá và hai thí nghiệm. Chương 4 trình bày chi tiết triển khai thử nghiệm (máy chạy, mã nguồn Python, dữ liệu CESNET, cấu hình tham số VNF và siêu tham số huấn luyện) và kết quả thực nghiệm.

@@ -1,0 +1,27 @@
+# TN7: cải thiện bước 2 (scaling): tăng SARate và giảm dao động. Xem docs/khoa-luan/ket-qua-cai-thien-buoc2.md.
+# Mục tiêu: tối thiểu chi phí (instance-giờ) sao cho SARate >= 98 %, rồi trong các phương án đạt thì chọn ít dao động.
+# Cần model của TN2 (ppo:fcast:tft_q@margin, ppo_lag:fcast:tft_q@margin) đã train.
+# Chạy: python -m nfvscale run-exp tn7_stability --jobs 8
+name: tn7_stability
+title: "TN7: tăng SARate và giảm dao động (oscillation)"
+scenario: A_fw_cesnet
+report: main
+steps:
+  - {id: cache_test, kind: forecast_bench, split: test, models: [tft_q], use_cache: true}
+  # PPO train lại có thêm "trí nhớ" (bước nào vừa scale, theo chiều nào) và bộ lọc scale-in o1 lúc train
+  - {id: ppo_margin_mem_o1, kind: train, spec: "ppo:fcast:tft_q@margin_mem_o1", action: margin,
+     memory: true, stabilize: o1, seeds: 5}
+  - id: test
+    kind: evaluate
+    split: test
+    seeds: 5
+    ref: "fcast:tft_q"
+    policies: [oracle, hpa, "fcast:tft_q", "fcast:tft_q:p95", "fcast:tft_q:p97", "fcast:tft_q:p99",
+               # tăng SARate (giai đoạn B)
+               "fcast:tft_q+aci", "fcast:tft_q+b90", "fcast:tft_q+react",
+               # giảm dao động (giai đoạn B)
+               "fcast:tft_q+o1", "fcast:tft_q+cd", "fcast:tft_q+db", "fcast:tft_q+sm",
+               "fcast:tft_q:p99+b90", "fcast:tft_q:p99+db",
+               # RL (giai đoạn C)
+               "ppo:fcast:tft_q@margin", "ppo:fcast:tft_q@margin+o1", "ppo:fcast:tft_q@margin+db",
+               "ppo:fcast:tft_q@margin_mem_o1", "ppo_lag:fcast:tft_q@margin", "ppo_lag:fcast:tft_q@margin+db"]

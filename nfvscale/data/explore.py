@@ -1,4 +1,4 @@
-"""Khám phá dữ liệu theo một hồ sơ VNF: mỗi chuỗi cần bao nhiêu máy, chuỗi nào đủ điều kiện làm kịch bản.
+"""Khám phá dữ liệu theo một VNF profile: mỗi chuỗi cần bao nhiêu máy, chuỗi nào đủ điều kiện làm scenario.
 
 Công thức (mỗi chuỗi):
   P99     = mức tải mà 99 % thời gian không vượt quá (bỏ 1 % cao nhất, tránh vài đỉnh lạ chi phối)
@@ -124,7 +124,7 @@ def write_report(out: Path, dataset: str, meta: dict, prof: VNFProfile, summ: pd
 <style>body{{font-family:system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#222;background:#fff}}
 img{{max-width:100%}} table.t{{border-collapse:collapse;font-size:13px}} table.t td,table.t th{{padding:3px 8px;border-bottom:1px solid #ddd;text-align:right}}
 .box{{background:#f3f6fa;padding:10px 14px;border-radius:8px}}</style></head><body>
-<h1>Khám phá {escape(dataset)} với hồ sơ {escape(prof.name)}</h1>
+<h1>Khám phá {escape(dataset)} với profile {escape(prof.name)}</h1>
 <div class="box"><p><b>{n_ok} / {len(summ)}</b> chuỗi đạt (c_peak trong {prof.min_instances}-{prof.max_instances} máy, thiếu ≤ {MAX_MISSING:.0%}, không lỗi).</p>
 <p>mu = {prof.capacity:,.0f} {escape(prof.load_unit)} mỗi máy, rho = {prof.rho_target}, nên một máy gánh {prof.capacity * prof.rho_target:,.0f} {escape(prof.load_unit)}.
 Bước thời gian {meta['step_s']} giây; dữ liệu từ {escape(meta['t_start'])} đến {escape(meta['t_end'])}.</p></div>

@@ -1,5 +1,5 @@
-# Kịch bản A (chính), anh Dương chốt ngày 30/10/2026.
-# Tường lửa dạng container 1/4 vCPU (3.250 gói/giây) trên lưu lượng thật của các cơ quan CESNET.
+# Scenario A (chính), anh Dương chốt ngày 30/10/2026.
+# Tường lửa dạng container 1/4 vCPU (3.250 gói/giây) trên lưu lượng thật của các institution CESNET.
 name: A_fw_cesnet
 dataset: cesnet_ts24
 vnf: fw_cnf_quarter
@@ -11,7 +11,7 @@ intrastep:
   source: cesnet_agg23
   amplify: 1.0
 
-# Giới hạn số instance của mỗi cơ quan: c_min = 1, c_max = 1,5 x số instance cần ở đỉnh (P99) tập train.
+# Giới hạn số instance của mỗi institution: c_min = 1, c_max = 1,5 x số instance cần ở đỉnh (P99) tập train.
 instances:
   c_min: 1
   c_max_factor: 1.5
@@ -22,7 +22,7 @@ split:
   val:   ["2024-04-22", "2024-05-20"]   # tuần 29-32
   test:  ["2024-05-20", "2024-07-15"]   # tuần 33-40
 
-# 26 cơ quan đạt khi chạy explore với fw_cnf_quarter (cần 3-40 instance lúc cao điểm, thiếu <= 5 %).
+# 26 institution đạt khi chạy explore với fw_cnf_quarter (cần 3-40 instance lúc cao điểm, thiếu <= 5 %).
 # Số trong ngoặc: số instance cần lúc cao điểm (c_peak) / độ giống nhau giữa các ngày (daily_acf).
 series:
   # dùng để train RL
@@ -48,8 +48,8 @@ series:
     - inst_0000   # 18 / 0,79
     - inst_0049   # 25 / 0,19
     - inst_0002   # 25 / 0,18
-  # KHÔNG dùng khi train RL; chỉ để thử chính sách trên cơ quan chưa từng thấy (RQ4).
-  # Chọn rải đều theo quy mô: 2 cơ quan nhỏ, 2 vừa, 1 lớn.
+  # KHÔNG dùng khi train RL; chỉ để thử policy trên institution chưa từng thấy (RQ4).
+  # Chọn rải đều theo quy mô: 2 institution nhỏ, 2 vừa, 1 lớn.
   unseen:
     - inst_0080   # 3 / 0,57
     - inst_0119   # 3 / 0,17
@@ -57,8 +57,8 @@ series:
     - inst_0057   # 7 / 0,50
     - inst_0001   # 16 / 0,45
 
-# Bộ dự báo (TFT, LSTM) train trên mọi cơ quan có dữ liệu tốt, không chỉ 26 cơ quan trên,
-# nhưng vẫn bỏ các cơ quan "unseen" để không rò rỉ.
+# Bộ dự báo (TFT, LSTM) train trên mọi institution có dữ liệu tốt, không chỉ 26 institution trên,
+# nhưng vẫn bỏ các institution "unseen" để không rò rỉ.
 forecast:
   train_series: all_with_missing_below_5pct
   exclude: unseen

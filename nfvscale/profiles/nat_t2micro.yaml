@@ -1,4 +1,4 @@
-# Hồ sơ dự phòng: NAT (Ubuntu) trên 1 máy ảo t2.micro.
+# VNF profile dự phòng: NAT (Ubuntu) trên 1 máy ảo t2.micro.
 name: nat_t2micro
 vnf: nat
 form: vm

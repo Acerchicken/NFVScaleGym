@@ -23,6 +23,20 @@ class IntraStep:
     def enabled(self) -> bool:
         return self.windows is not None and self.k > 1
 
+    def burst(self) -> float:
+        """Hệ số đỉnh trong bước: trung vị của (phút cao nhất / trung bình bước) trong kho, có tính amplify.
+        Ví dụ 1,15: phút cao nhất thường cao hơn trung bình 10 phút khoảng 15 %. Không có dao động thì 1."""
+        if not hasattr(self, "_burst"):
+            if not self.enabled:
+                self._burst = 1.0
+            else:
+                w = self.windows
+                if self.amplify != 1.0:
+                    w = np.maximum(0.0, 1.0 + self.amplify * (w - 1.0))
+                    w = w / w.mean(axis=1, keepdims=True)
+                self._burst = float(np.median(w.max(axis=1)))
+        return self._burst
+
     @classmethod
     def flat(cls, k: int) -> "IntraStep":
         """Không dao động: g_k = 1 cho mọi phút."""
@@ -53,7 +67,7 @@ class IntraStep:
         try:
             df, meta = load_processed(dataset, columns=["t", "load"])
         except FileNotFoundError:
-            warnings.warn(f"Chưa có bảng chuẩn {dataset}: bỏ dao động trong bước (g = 1). "
+            warnings.warn(f"Chưa có bảng chuẩn {dataset}: bỏ intra-step fluctuation (g = 1). "
                           f"Chạy: python -m nfvscale prepare {dataset}", stacklevel=2)
             return cls.flat(int(step_s // 60))
         return cls.from_frame(df, step_s, int(meta.get("step_s", 60)), amplify, source=dataset)

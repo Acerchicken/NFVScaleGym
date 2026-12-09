@@ -1,0 +1,58 @@
+START 11/27/2026 13:06:00
+Thí nghiệm tn1_forecast: TN1: so sánh forecaster
+
+[1/5] train_tft (forecast_train)
+  tft_q đã train, bỏ qua (thêm --force để train lại)
+
+[2/5] train_lstm (forecast_train)
+  lstm_q đã train, bỏ qua (thêm --force để train lại)
+
+[3/5] train_tft_nocal (forecast_train)
+  tft_q_nocal đã train, bỏ qua (thêm --force để train lại)
+
+[4/5] bench (forecast_bench)
+Đọc tải của 26 institution (21 train, 5 unseen)...
+  naive          1,256,112 dòng dự báo,   1.2 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\naive\pred_test.parquet
+  season_day     1,256,112 dòng dự báo,   1.3 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\season_day\pred_test.parquet
+  season_week    1,256,112 dòng dự báo,   1.2 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\season_week\pred_test.parquet
+  holt_winters   1,256,112 dòng dự báo,   3.6 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\holt_winters\pred_test.parquet
+    lstm_q: 40/409 batch, còn khoảng 1 phút
+    lstm_q: 80/409 batch, còn khoảng 1 phút
+    lstm_q: 120/409 batch, còn khoảng 1 phút
+    lstm_q: 160/409 batch, còn khoảng 1 phút
+    lstm_q: 200/409 batch, còn khoảng 1 phút
+    lstm_q: 240/409 batch, còn khoảng 0 phút
+    lstm_q: 280/409 batch, còn khoảng 0 phút
+    lstm_q: 320/409 batch, còn khoảng 0 phút
+    lstm_q: 360/409 batch, còn khoảng 0 phút
+    lstm_q: 400/409 batch, còn khoảng 0 phút
+  lstm_q         1,255,332 dòng dự báo,  83.6 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\lstm_q\pred_test.parquet
+    tft_q: 40/409 batch, còn khoảng 2 phút
+    tft_q: 80/409 batch, còn khoảng 2 phút
+    tft_q: 120/409 batch, còn khoảng 2 phút
+    tft_q: 160/409 batch, còn khoảng 2 phút
+    tft_q: 200/409 batch, còn khoảng 1 phút
+    tft_q: 240/409 batch, còn khoảng 1 phút
+    tft_q: 280/409 batch, còn khoảng 1 phút
+    tft_q: 320/409 batch, còn khoảng 1 phút
+    tft_q: 360/409 batch, còn khoảng 0 phút
+    tft_q: 400/409 batch, còn khoảng 0 phút
+  tft_q          1,255,332 dòng dự báo, 165.0 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_test.parquet
+    tft_q_nocal: 40/409 batch, còn khoảng 2 phút
+    tft_q_nocal: 80/409 batch, còn khoảng 2 phút
+    tft_q_nocal: 120/409 batch, còn khoảng 1 phút
+    tft_q_nocal: 160/409 batch, còn khoảng 1 phút
+    tft_q_nocal: 200/409 batch, còn khoảng 1 phút
+    tft_q_nocal: 240/409 batch, còn khoảng 1 phút
+    tft_q_nocal: 280/409 batch, còn khoảng 1 phút
+    tft_q_nocal: 320/409 batch, còn khoảng 0 phút
+    tft_q_nocal: 360/409 batch, còn khoảng 0 phút
+    tft_q_nocal: 400/409 batch, còn khoảng 0 phút
+  tft_q_nocal    1,255,332 dòng dự báo, 122.1 s -> D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q_nocal\pred_test.parquet
+  Chấm trên 209,222 origin chung của mọi model (trong 209,352 origin có thể có).
+
+[5/5] explain (forecast_explain)
+
+Xong tn1_forecast. Kết quả: D:\Git_repo\NFVScaleGym\results\experiments\tn1_forecast
+Tiếp theo: python -m nfvscale report
+END 11/27/2026 13:12:40 exit=0 elapsed=00:06:39.1673956

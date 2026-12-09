@@ -1,0 +1,13 @@
+# TN3: dự báo có lợi hơn khi startup time dài hơn không? Quét trung vị startup 0, 1, 2, 5, 10 phút
+# (p90 giữ gấp đôi trung vị như profile). Model RL dùng lại từ TN2 (đã train với startup ngẫu nhiên x0,25-4).
+name: tn3_startup
+title: "TN3: lợi ích của dự báo theo startup time"
+scenario: A_fw_cesnet
+report: sweep
+steps:
+  - id: startup
+    kind: evaluate
+    split: test
+    seeds: 5
+    policies: [threshold, hpa, oracle, "fcast:tft_q", "ppo:base", "ppo:fcast:tft_q"]
+    sweep: {startup_s: [0, 60, 120, 300, 600]}

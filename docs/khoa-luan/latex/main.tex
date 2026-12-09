@@ -1,0 +1,88 @@
+% Bản nháp khóa luận tốt nghiệp, dùng lớp tài liệu uetgraduation
+% (https://github.com/leduyquang753/uet-graduation-latex, giấy phép MIT, xem LICENSE.txt).
+% Biên dịch bằng LuaLaTeX, chạy 2 lần để mục lục và số trích dẫn đúng:
+%   lualatex main.tex
+%   lualatex main.tex
+\PassOptionsToPackage{table}{xcolor}
+\documentclass{uetgraduation}
+
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{longtable}
+\usepackage{luacolor}
+\usepackage{lua-ul}
+
+\definecolor{headergray}{HTML}{E7E6E6}
+\LuaULSetHighLightColor{yellow}
+
+% \hl{...}: tô vàng những chỗ còn phải điền hoặc đang thực hiện (bỏ \hl khi đã điền xong).
+\DeclareRobustCommand\hl[1]{\highLight{#1}}
+% \code{...}: tên lệnh, tệp, tham số trong mã nguồn.
+\DeclareRobustCommand\code[1]{\texttt{\small #1}}
+
+% Tên toán tử (ln, exp, max...) in bằng phông chữ chính: phông toán tử mặc định của
+% template không có các chữ cái này khi dùng mathfont.
+\newcommand\opname[1]{\mathop{\textnormal{#1}}\nolimits}
+\renewcommand\ln{\opname{ln}}
+\renewcommand\exp{\opname{exp}}
+\renewcommand\log{\opname{log}}
+\renewcommand\max{\opname{max}}
+\renewcommand\min{\opname{min}}
+
+\makeatletter
+% Chương không đánh số (Mở đầu, Kết luận): cùng cỡ chữ với \chapter của template,
+% có trong mục lục, và đánh số trang 1 từ Mở đầu như quy định.
+\newcommand\unnumberedchapter[1]{%
+	\clearpage
+	\if@firstchapter
+		\setcounter{firstContentPageIndex}{\value{page}}%
+		\pagestyle{plain}\pagenumbering{arabic}\setcounter{page}{1}%
+		\@firstchapterfalse
+	\fi
+	\addcontentsline{toc}{chapter}{#1}%
+	\noindent\huge\textbf{#1}\par\vspace{1cm}\normalsize
+}
+% Mục không đánh số bên trong Mở đầu và Kết luận.
+\newcommand\unnumberedsection[1]{\@makesection{1cm}{%
+	\addcontentsline{toc}{section}{#1}%
+	\noindent\Large\textbf{#1}
+}}
+\makeatother
+
+\begin{document}
+
+\studentname{Phạm Xuân Dương}
+\title{Ứng dụng thuật toán học máy cho bài toán co giãn tài nguyên của mạng ảo hóa chức năng}
+\documenttype{Khóa luận tốt nghiệp đại học hệ chính quy}
+\major{Mạng máy tính và Truyền thông dữ liệu}
+\year{2026}
+\supervisor{PGS. TS Phạm Mạnh Linh}
+\cosupervisor{ThS Hoàng Thanh Tùng}
+\englishtitle{Applying machine learning algorithms to resource scaling in network functions virtualization}
+\englishmajor{Computer Networks and Data Communications}
+\englishsupervisor{Assoc. Prof., Dr. Phạm Mạnh Linh}
+\englishcosupervisor{MSc. Hoàng Thanh Tùng}
+\makecovers
+
+\input{noi-dung/trang-dau}
+
+\begin{contentlisting}
+\tableofcontents
+\input{noi-dung/ky-hieu}
+\listoffigures
+\listoftables
+\end{contentlisting}
+
+\input{noi-dung/mo-dau}
+\input{noi-dung/chuong1}
+\input{noi-dung/chuong2}
+\input{noi-dung/chuong3}
+\input{noi-dung/chuong4}
+\input{noi-dung/ket-luan}
+
+\input{noi-dung/tai-lieu-tham-khao}
+
+% Phụ lục nằm cuối tài liệu, sau Tài liệu tham khảo.
+\input{noi-dung/phu-luc}
+
+\end{document}

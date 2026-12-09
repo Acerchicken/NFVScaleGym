@@ -1,7 +1,7 @@
 """Lớp dữ liệu chung: mọi bộ dữ liệu được đưa về CÙNG MỘT bảng chuẩn.
 
 Bảng chuẩn (file Data/processed/<bộ dữ liệu>/series.parquet), mỗi dòng là một mốc thời gian của một chuỗi:
-    series_id  chuỗi ký tự, ví dụ "inst_0007" (một cơ quan trong CESNET)
+    series_id  chuỗi ký tự, ví dụ "inst_0007" (một institution trong CESNET)
     t          thời điểm đầu bước, múi giờ UTC
     load       tải chính, đơn vị ghi trong meta.json (ví dụ pps = gói/giây)
     ...        các cột phụ giữ lại nếu có (n_flows, n_bytes...)
@@ -31,13 +31,13 @@ class DatasetAdapter:
     title: str
     step_s: int              # độ dài một bước thời gian (giây)
     load_unit: str
-    load_definition: str     # tải chính được tính thế nào từ dữ liệu gốc
-    source: str              # trích dẫn / đường dẫn gốc
+    load_definition: str     # tải chính được tính thế nào từ raw data
+    source: str              # trích dẫn / đường dẫn origin
     size_hint: str           # dung lượng tải về ước chừng
     options: dict = field(default_factory=dict)
 
     def download(self, download_source: str = "auto") -> Path:
-        """Tải dữ liệu gốc về Data/ (bỏ qua nếu đã có). Trả về đường dẫn file."""
+        """Tải raw data về Data/ (bỏ qua nếu đã có). Trả về đường dẫn file."""
         raise NotImplementedError
 
     def iter_canonical(self, limit_series: int | None = None) -> Iterator[pd.DataFrame]:
@@ -125,7 +125,7 @@ def regularize(df: pd.DataFrame, step_s: int) -> tuple[pd.DataFrame, dict]:
     """Đưa mọi chuỗi về lưới thời gian đều step_s giây.
 
     Dữ liệu thật không nằm đúng lưới: ví dụ CESNET-TimeSeries24 có mốc 00:03:49, 00:13:49... rồi giữa chừng đổi
-    sang :04:56 và :00:52, và có vài cửa sổ 10 phút bị mất hẳn (đêm đổi giờ 29/10/2023 mất 6 cửa sổ).
+    sang :04:56 và :00:52, và có vài window 10 phút bị mất hẳn (đêm đổi giờ 29/10/2023 mất 6 window).
     Cách xử lý:
       1. làm tròn xuống mỗi mốc về đầu ô step_s chứa nó (00:03:49 -> 00:00:00), lệch tối đa < step_s;
       2. nếu hai mốc rơi vào cùng một ô thì giữ mốc đầu (đếm vào duplicates_dropped);

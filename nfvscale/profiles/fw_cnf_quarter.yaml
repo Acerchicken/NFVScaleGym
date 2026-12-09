@@ -1,5 +1,5 @@
-# Hồ sơ VNF chính của kịch bản A (chốt 30/10/2026): tường lửa chạy dạng container (CNF) được cấp 1/4 vCPU.
-# Lý do: tải từng cơ quan CESNET quá nhỏ so với 1 máy t2.micro (chỉ 7/283 cơ quan cần 3-40 máy).
+# VNF profile chính của scenario A (chốt 30/10/2026): tường lửa chạy dạng container (CNF) được cấp 1/4 vCPU.
+# Lý do: tải từng institution CESNET quá nhỏ so với 1 máy t2.micro (chỉ 7/283 institution cần 3-40 máy).
 name: fw_cnf_quarter
 vnf: firewall
 form: container

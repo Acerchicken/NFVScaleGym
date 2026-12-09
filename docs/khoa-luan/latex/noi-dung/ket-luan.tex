@@ -1,0 +1,30 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\unnumberedchapter{Kết luận}
+
+\unnumberedsection{Kết quả đạt được}
+
+Khóa luận đã nghiên cứu ứng dụng học máy cho bài toán co giãn ngang VNF và đạt được các kết quả sau:
+\begin{itemize}
+\item Khảo sát các công trình NFV autoscaling bằng học máy, chỉ ra rằng chưa có bộ dữ liệu công khai có đủ tải thật, năng lực VNF, độ trễ và thời gian khởi động, từ đó chọn hướng mô phỏng lai dựa trên dữ liệu thực (trace-driven).
+\item Đề xuất thuật toán co giãn ngang chủ động hai bước NFVScaleGym và cài đặt mô phỏng bằng Python trên lưu lượng thật CESNET, với bảng nguồn gốc cho mọi tham số, bộ mô phỏng theo từng phút đã kiểm chứng (lệch không quá 1,5~\% so với mô phỏng từng gói tin), bộ baseline, bộ đánh giá và hơn 80 kiểm thử tự động.
+\item Bước 1 (dự báo): TFT đạt sai số thấp nhất trên tập test (MAE 0,40 instance, thấp hơn LSTM 7~\% và Holt-Winters 21~\%), phân vị P90 đáng tin cậy và tổng quát hóa tốt trên nhóm institution chưa thấy. TFT tự học được chu kỳ ngày từ dữ liệu. Foundation model TimesFM dùng zero-shot chỉ nhỉnh hơn TFT 3~\% nhưng có kích thước lớn hơn khoảng 2.000 lần.
+\item Bước 2 (co giãn): phát biểu mục tiêu tối ưu “tối thiểu chi phí sao cho SARate ≥ 98~\%”, kèm chỉ số dao động N\textsubscript{osc} và các chỉ số jitter, τ\textsubscript{U}, τ\textsubscript{O}. Chỉ dùng phân vị P90 của TFT, không luật cố định nào đạt mục tiêu; trong các phương pháp co giãn động thực tế, agent PPO-Margin-Memory đạt mục tiêu với chi phí thấp nhất (SARate 98,14~\%, 86,3 instance-hours mỗi ngày), còn PPO-Margin + Deadband có chi phí cao hơn 5,1~\% nhưng giảm 81~\% số lần dao động ($p < 0,001$).
+\item Đánh giá hai bộ lọc lệnh bớt instance: Deadband giảm 75–85~\% số lần dao động ($p < 0,001$) và đồng thời cải thiện SARate với chi phí tăng 8–10~\%; Look-ahead giảm 40~\% dao động của luật dự báo với chi phí chỉ tăng 1~\%, nhưng ít hiệu quả với agent PPO.
+\item Phân tách tỉ lệ vi phạm theo nguyên nhân: 64~\% do dự báo thấp hơn tải thực tế, 16~\% do đạt giới hạn trên c\textsubscript{max}, và 14~\% xảy ra ngay sau một lần giảm instance.
+\end{itemize}
+
+\unnumberedsection{Đánh giá kết quả}
+
+Kết quả của bước 1 rõ ràng và ổn định qua cả hai tập validation và test. Ở bước 2, trong các phương pháp co giãn động thực tế, mục tiêu SARate ≥ 98~\% chỉ đạt được khi agent học tăng cường tự học biên dự phòng trên nền dự báo P90 của TFT: mô hình dự báo ước lượng mức tải, còn agent học cách bù đắp phần sai số mà P90 chưa bao phủ. Chi phí đánh đổi cao hơn Oracle 54~\% và agent có mức dao động cao hơn luật dự báo, song nhược điểm này có thể giảm mạnh bằng bộ lọc Deadband. Các phương pháp không dùng học máy cho kết quả hoàn toàn trùng khớp trên cả hai máy thực nghiệm; các agent PPO khi huấn luyện lại trên máy thứ hai cho sai khác chi phí dưới 2~\%.
+
+\unnumberedsection{Hướng phát triển}
+\begin{itemize}
+\item Huấn luyện TFT trực tiếp các phân vị cao hơn (0,95; 0,99) để so sánh luật dự báo dùng các mức này với agent PPO.
+\item Bổ sung sai số dự báo gần đây và độ rộng khoảng P10–P90 vào vector quan sát để agent đánh giá mức độ tin cậy của dự báo theo từng thời điểm — thông tin mà luật cố định không khai thác.
+\item Tăng trọng số phạt thay đổi (w\textsubscript{s}) hoặc bổ sung thành phần phạt trực tiếp hành vi dao động vào hàm phần thưởng để agent tự học cách hạn chế dao động mà không phụ thuộc hoàn toàn vào bộ lọc hậu xử lý.
+\item Đo một firewall container thật (ví dụ nftables trong Docker giới hạn 0,25 CPU) để thay μ suy ra bằng μ đo được và kiểm chứng mô hình độ trễ.
+\item Đánh giá với bước điều khiển 1 phút khi có dữ liệu; huấn luyện forecaster theo hướng học liên kết (federated learning) giữa các institution.
+\item Mở rộng từ một VNF sang chuỗi dịch vụ nhiều VNF và cho agent chọn cả co giãn ngang, co giãn dọc và di trú, theo các hướng nghiên cứu mở mà Hoang và cộng sự đề xuất \protect\cite{hoang}.
+\end{itemize}

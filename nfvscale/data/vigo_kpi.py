@@ -1,7 +1,7 @@
 """Vigo Network Operator KPIs: chỉ số vận hành của một nhà mạng ở Vigo (Tây Ban Nha), bước 5 phút.
 
 Bộ con "sessions" có 21 chuỗi số phiên (session) đang mở; mỗi chuỗi đã được nhà mạng co về thang 0-1000.
-Dùng cho kịch bản B (UPF của 5G: năng lực tính bằng số phiên mỗi máy).
+Dùng cho scenario B (UPF của 5G: năng lực tính bằng số phiên mỗi máy).
 """
 from __future__ import annotations
 

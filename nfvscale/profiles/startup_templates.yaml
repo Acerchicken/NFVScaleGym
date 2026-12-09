@@ -1,4 +1,4 @@
-# Mẫu thời gian khởi động một instance mới, dùng chung cho các hồ sơ VNF (khóa startup.template).
+# Mẫu startup time một instance mới, dùng chung cho các VNF profile (khóa startup.template).
 # Thời gian khởi động được bốc ngẫu nhiên theo phân phối log-chuẩn (lognormal): phần lớn quanh trung vị,
 # thỉnh thoảng có lần chậm hẳn (đuôi dài bên phải), giống thực tế khi kéo image hoặc boot máy ảo.
 #   median_s: trung vị, 50 % số lần nhanh hơn mức này

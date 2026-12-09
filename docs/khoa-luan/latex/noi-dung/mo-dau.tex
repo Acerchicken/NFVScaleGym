@@ -1,0 +1,66 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\unnumberedchapter{Mở đầu}
+
+\unnumberedsection{Tính cấp thiết của đề tài}
+
+Ảo hóa chức năng mạng (Network Functions Virtualization, NFV) là xu hướng chủ đạo trong cách các nhà mạng xây dựng hạ tầng hiện nay \protect\cite{etsi,mijumbi16}. Thay vì mua một thiết bị phần cứng chuyên dụng cho mỗi chức năng (firewall, NAT, cân bằng tải...), nhà mạng chạy các chức năng đó dưới dạng phần mềm, gọi là Virtualized Network Function (VNF), trên máy chủ thông dụng. Khi VNF được đóng gói thành container và quản lý bằng Kubernetes, ta có Cloud-native Network Function (CNF). Mạng lõi 5G được thiết kế theo hướng này ngay từ đầu.
+
+Lợi ích lớn nhất của NFV là tính co giãn: số instance của một VNF có thể tăng khi tải cao và giảm khi tải thấp. Tuy nhiên lợi ích này chỉ có được khi hệ thống biết \textbf{lúc nào} cần thêm hay bớt instance. Nếu cấp quá nhiều, nhà mạng lãng phí chi phí tài nguyên không được sử dụng. Nếu cấp quá ít, gói tin phải xếp hàng lâu, độ trễ tăng, thậm chí bị rớt, và thỏa thuận chất lượng dịch vụ (Service Level Agreement, SLA) bị vi phạm.
+
+Các cơ chế co giãn đang được dùng phổ biến, như luật ngưỡng (threshold) hay Horizontal Pod Autoscaler (HPA) của Kubernetes \protect\cite{k8s}, đều là cơ chế \textbf{phản ứng} (reactive): chúng chỉ thêm instance sau khi đo được tải đã tăng. Vì một instance mới cần thời gian khởi động (từ vài giây với container tới vài phút với máy ảo \protect\cite{sheoran,gandhi}), trong khoảng thời gian chờ đó hệ thống thiếu tài nguyên. Lưu lượng mạng lại có những đỉnh đột ngột, nên cơ chế phản ứng thường đến muộn đúng vào lúc cần nhất.
+
+Học máy mở ra hai hướng cải thiện. Thứ nhất, \textbf{dự báo xu hướng lưu lượng} cho phép cấp tài nguyên trước khi tải tăng (co giãn chủ động, proactive) \protect\cite{bega,rahman}. Thứ hai, \textbf{học tăng cường sâu} (Deep Reinforcement Learning, DRL) cho phép một agent tự học chính sách co giãn từ kinh nghiệm, cân bằng giữa chi phí và vi phạm SLA mà không cần người thiết kế luật \protect\cite{pujol,soto}. Nhiều công trình đã đề xuất các hướng này, nhưng phần lớn được đánh giá trên tải tổng hợp hoặc dữ liệu riêng của nhà mạng, và thường chỉ so sánh với các baseline yếu. Vì vậy câu hỏi “học máy giúp được bao nhiêu, trong điều kiện nào” vẫn cần được trả lời bằng một thí nghiệm có thể lặp lại, trên dữ liệu thật và với baseline đủ mạnh. Đó là lý do lựa chọn đề tài này.
+
+\unnumberedsection{Mục tiêu nghiên cứu}
+
+Mục tiêu tổng quát của khóa luận là đánh giá một cách định lượng và công bằng khả năng của các thuật toán học máy (dự báo chuỗi thời gian và học tăng cường sâu) trong bài toán co giãn ngang (horizontal scaling) số instance của một VNF. Hệ thống gồm hai bước: bước 1 dự báo tải bằng TFT, bước 2 dùng dự báo để quyết định số instance (co giãn). Khóa luận đặt ra hai câu hỏi nghiên cứu, mỗi câu cho một bước:
+\begin{itemize}
+\item \textbf{RQ1 (dự báo):} Mô hình TFT dự báo phân vị của tải tốt hơn LSTM và các phương pháp đơn giản bao nhiêu, khi tính bằng số instance? Đầu vào nào (lịch, số flow) giúp nhiều nhất, và mô hình có dùng được cho institution chưa từng thấy không?
+\item \textbf{RQ2 (co giãn):} Với mục tiêu tối thiểu chi phí sao cho SARate (tỉ lệ phút đạt SLA) ≥ 98~\%, cách co giãn nào đạt mục tiêu với chi phí thấp nhất: HPA, luật dùng dự báo TFT, hay agent học tăng cường PPO? Có giảm được dao động (thêm rồi bớt instance liên tục) mà không làm giảm SARate không?
+\end{itemize}
+
+\unnumberedsection{Đối tượng và phạm vi nghiên cứu}
+
+Đối tượng nghiên cứu là bài toán co giãn ngang một VNF đơn lẻ: một firewall dạng container (CNF) chạy thành nhiều instance, tải được chia đều cho các instance đang chạy. Bộ co giãn quyết định số instance sau mỗi bước 10 phút.
+
+Phạm vi của khóa luận:
+\begin{itemize}
+\item Chỉ xét co giãn ngang (thêm hoặc bớt instance), không xét co giãn dọc (đổi CPU, bộ nhớ của một instance) và không xét bài toán đặt VNF trên nhiều máy chủ hay chuỗi dịch vụ (service function chain).
+\item Tải lấy từ lưu lượng thật của mạng nghiên cứu CESNET (Cộng hòa Séc) \protect\cite{koumar}. Năng lực xử lý của VNF lấy từ số đo đã công bố \protect\cite{ghrada}. Độ trễ được tính bằng mô hình hàng đợi, không đo trên thiết bị thật.
+\item Kịch bản chính là kịch bản firewall trên lưu lượng CESNET. Bước điều khiển 1 phút chưa được xét vì chưa có dữ liệu phù hợp.
+\end{itemize}
+
+\unnumberedsection{Phương pháp nghiên cứu}
+
+Khóa luận kết hợp nghiên cứu lý thuyết và thực nghiệm:
+\begin{itemize}
+\item \textbf{Khảo sát tài liệu} về NFV autoscaling bằng học máy, tập trung vào cách các công trình xây dựng môi trường, dữ liệu, mô hình độ trễ, thời gian khởi động và baseline.
+\item \textbf{Mô phỏng lai dựa trên dữ liệu lưu lượng thực} (trace-driven hybrid simulation): ghép tải thật với năng lực VNF đã đo và mô hình hàng đợi, đây cũng là cách làm chuẩn của các công trình NFV autoscaling \protect\cite{schneider,santos}.
+\item \textbf{Thực nghiệm có kiểm soát:} mọi phương pháp được chạy trên cùng các ngày, cùng tải và cùng thời gian khởi động ngẫu nhiên, với dữ liệu được chia theo thời gian thành ba tập train, validation và test. Các mô hình học tăng cường được huấn luyện với nhiều seed và so sánh bằng kiểm định thống kê ghép cặp theo ngày (kiểm định Wilcoxon, mục 2.4.2).
+\item \textbf{Phân tích độ nhạy:} mọi tham số là giả định đều được quét trong một khoảng để kiểm tra kết luận có thay đổi hay không.
+\end{itemize}
+
+\unnumberedsection{Nội dung và đóng góp của khóa luận}
+
+Các nội dung đã thực hiện:
+\begin{itemize}
+\item Khảo sát các công trình NFV autoscaling bằng học máy và rút ra rằng chưa có bộ dữ liệu công khai nào có đủ tải thật, năng lực VNF, độ trễ và thời gian khởi động.
+\item Đề xuất thuật toán co giãn ngang chủ động hai bước \textbf{NFVScaleGym} và cài đặt mô phỏng bằng Python (gói \code{nfvscale}, đóng gói lớp bài toán RL theo chuẩn giao diện Gymnasium \protect\cite{towers}): dữ liệu thật, bảng nguồn gốc cho từng tham số (provenance), bộ mô phỏng đã kiểm chứng, bộ baseline và bộ đánh giá, kèm hơn 80 kiểm thử tự động.
+\item Huấn luyện và so sánh các mô hình dự báo phân vị (TFT, LSTM, Holt-Winters và các phương pháp lặp lại theo chu kỳ).
+\item Huấn luyện các agent học tăng cường (PPO, DQN, A2C, PPO-Lagrangian) và đề xuất một dạng action mới, “hệ số an toàn” trên dự báo, giúp agent tận dụng được dự báo.
+\item Phát biểu mục tiêu tối ưu của bước co giãn (tối thiểu chi phí sao cho SARate ≥ 98~\%), đề xuất bộ lọc lệnh bớt instance dựa trên dự báo để giảm dao động, và chạy hai thí nghiệm TN1 (dự báo), TN2 (co giãn) để trả lời hai câu hỏi nghiên cứu.
+\end{itemize}
+
+Đóng góp chính là một khung so sánh trung thực: ngoài các baseline thường thấy (luật ngưỡng, HPA), khóa luận so sánh agent học tăng cường với một baseline mạnh là luật co giãn dùng dự báo TFT, và chỉ ra cả những chỗ học tăng cường chưa vượt được baseline này.
+
+\unnumberedsection{Cấu trúc khóa luận}
+
+Ngoài phần Mở đầu và Kết luận, khóa luận gồm bốn chương:
+\begin{itemize}
+\item \textbf{Chương 1} trình bày tổng quan về NFV, bài toán co giãn tài nguyên và các công trình liên quan.
+\item \textbf{Chương 2} trình bày cơ sở lý thuyết: mô hình hàng đợi, các mô hình dự báo chuỗi thời gian và học tăng cường sâu.
+\item \textbf{Chương 3} trình bày giải pháp co giãn ngang cho các chức năng mạng ảo: thiết kế thuật toán đề xuất NFVScaleGym, bộ mô phỏng hàng đợi bằng Python, các phương pháp đối chứng và thiết kế thí nghiệm.
+\item \textbf{Chương 4} trình bày triển khai thử nghiệm (máy tính, phần mềm, dữ liệu CESNET, cấu hình tham số VNF và siêu tham số huấn luyện), kết quả thực nghiệm, thảo luận và trả lời các câu hỏi nghiên cứu.
+\end{itemize}

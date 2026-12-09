@@ -1,6 +1,6 @@
 """CESNET-AGG23: tổng lưu lượng toàn mạng trục CESNET2, bước 1 phút, 25/2 - 3/5/2023.
 
-Chỉ có 1 chuỗi. Dùng cho kịch bản C (bước 1 phút) và để lấy mẫu dao động bên trong 10 phút cho kịch bản A.
+Chỉ có 1 chuỗi. Dùng cho scenario C (bước 1 phút) và để lấy mẫu dao động bên trong 10 phút cho scenario A.
 Tải chính: load = packets / 60 (gói/giây). Cột packet_rate của bộ dữ liệu được giữ lại để đối chiếu.
 """
 from __future__ import annotations

@@ -1,0 +1,24 @@
+# TN6: kết luận có đứng vững khi giả định sai không?
+#   mu_scale 0,8 / 1,2: năng lực thật của instance thấp hơn / cao hơn 20 % so với profile (policy không biết)
+#   amplify 1,5 / 2: intra-step fluctuation mạnh gấp 1,5 / 2 lần dữ liệu AGG23 (cần đã prepare cesnet_agg23)
+#   sla_ms 4 / 12: ngưỡng p95 latency D chặt hơn / lỏng hơn mức 6 ms của profile (cùng tỉ lệ 1 : 1,5 : 3 như
+#                  1 / 1,5 / 3 ms trong kế hoạch, vì fw_cnf_quarter chậm hơn t2.micro 4 lần)
+# Weight của reward xem TN4 (w_v 2-50).
+name: tn6_sensitivity
+title: "TN6: độ nhạy theo giả định"
+scenario: A_fw_cesnet
+report: sensitivity
+steps:
+  - id: world
+    kind: evaluate
+    split: test
+    seeds: 3
+    include_base: true
+    policies: [threshold, hpa, oracle, "fcast:tft_q", "ppo:fcast:tft_q"]
+    variants:
+      - {mu_scale: 0.8}
+      - {mu_scale: 1.2}
+      - {amplify: 1.5}
+      - {amplify: 2}
+      - {sla_ms: 4}
+      - {sla_ms: 12}

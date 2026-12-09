@@ -1,0 +1,7 @@
+03a_tn2_lag_margin exit=0 minutes=21.2
+05_tn5_cv_train_then_06_tn1 [tn5_cv2 tn5_cv3 tn5_cv4 tn5_cv5 --only ppo_margin --jobs 3] exit=1 minutes=0.1
+05_tn5_cv_train_then_06_tn1 [tn1_forecast --only train_tft_nocal] exit=0 minutes=32.9
+06_tn1_forecast exit=0 minutes=6.7
+04_tn4_train [tn4_pareto --only ppo_wv2 ppo_wv5 ppo_wv20 ppo_wv50 margin_wv2 margin_wv5 margin_wv20 --jobs 3] exit=0 minutes=59.1
+03b_tn2_test exit=0 minutes=104.3
+07_tn4_levels exit=0 minutes=73.9

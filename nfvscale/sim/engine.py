@@ -1,4 +1,4 @@
-"""Simulator một VNF co giãn ngang, chạy theo từng bước của dữ liệu (10 phút ở kịch bản A).
+"""Simulator một VNF co giãn ngang, chạy theo từng bước của dữ liệu (10 phút ở scenario A).
 
 Mỗi bước:
   1. Đầu bước nhận lệnh: muốn tổng cộng bao nhiêu instance (target), hoặc thêm/bớt bao nhiêu (delta).
@@ -6,8 +6,8 @@ Mỗi bước:
      Bớt: hủy trước các instance đang khởi động (cái mới đặt nhất trước), rồi mới bớt instance đang chạy.
   2. Chia bước thành từng phút. Phút k có tải lam_k = lam_tb x g_k (CT8) và số instance phục vụ
      c_k = số sẵn sàng + phần phút mà instance mới đã khởi động xong (CT7).
-  3. Mỗi phút tính mức bận (CT3), p95 (CT4), tỉ lệ bỏ (CT6). Phút vi phạm khi p95 > D hoặc bỏ quá max_drop
-     (UPF: khi mức bận > ngưỡng CPU). V = số phút vi phạm / số phút.
+  3. Mỗi phút tính utilization (CT3), p95 (CT4), tỉ lệ bỏ (CT6). Phút vi phạm khi p95 > D hoặc bỏ quá max_drop
+     (UPF: khi utilization > ngưỡng CPU). V = số phút vi phạm / số phút.
   4. Tính tiền (CT9): mọi instance đang chạy hoặc đang khởi động tính trọn bước, instance bị bớt tính thêm drain_s.
 
 Giả định: bộ cân bằng tải chia tải đều cho các instance; instance mới xong khởi động giữa phút thì
@@ -34,16 +34,19 @@ class StepResult:
     c_ready: int         # instance sẵn sàng ở đầu bước
     c_starting: int      # instance đang khởi động ở đầu bước
     c_eff: float         # số instance phục vụ trung bình trong bước
-    rho: float           # mức bận trung bình = lam / (c_eff x mu)
-    rho_peak: float      # mức bận cao nhất trong các phút
+    rho: float           # utilization trung bình = lam / (c_eff x mu)
+    rho_peak: float      # utilization cao nhất trong các phút
     p95_ms: float        # p95 trễ cao nhất trong các phút (inf nếu có phút quá tải)
     drop: float          # tỉ lệ tải bị bỏ trong cả bước
     V: float             # tỉ lệ phút vi phạm SLA, 0..1
     arrived: float       # lượng tải đến trong bước (gói hoặc phiên x giây)
     served: float
     dropped: float
-    inst_hours: float    # instance-giờ bị tính tiền trong bước
+    inst_hours: float    # instance-hours bị tính tiền trong bước
     cost: float          # USD
+    vm_startup: float = 0.0  # phần V do instance mới chưa khởi động xong (xem Simulator.step)
+    vm_under: float = 0.0    # phần V do tải trung bình bước vượt mức an toàn của số instance đã lệnh (cấp thiếu)
+    vm_burst: float = 0.0    # phần V do đỉnh từng phút, dù tải trung bình bước vẫn vừa
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -65,10 +68,10 @@ class Simulator:
 
     # ------------------------------------------------------------------ trạng thái
     def reset(self, c0: int, seed: int | None = None) -> None:
-        """Bắt đầu với c0 instance đã sẵn sàng. Cùng seed thì cùng chuỗi dao động và cùng thời gian khởi động."""
+        """Bắt đầu với c0 instance đã sẵn sàng. Cùng seed thì cùng chuỗi dao động và cùng startup time."""
         if seed is not None:
             s_start, s_intra = np.random.SeedSequence(seed).spawn(2)
-            # hai nguồn ngẫu nhiên riêng: chuỗi dao động không phụ thuộc chính sách đã thêm bao nhiêu instance
+            # hai nguồn ngẫu nhiên riêng: chuỗi dao động không phụ thuộc policy đã thêm bao nhiêu instance
             self._startup = StartupSampler(self.profile.startup, np.random.default_rng(s_start), self.startup_scale)
             self._rng_intra = np.random.default_rng(s_intra)
         self.ready = int(np.clip(c0, self.c_min, self.c_max))
@@ -79,8 +82,25 @@ class Simulator:
     def c_total(self) -> int:
         return self.ready + len(self.pending)
 
+    def _minute_sla(self, lam_k: np.ndarray, c_k: np.ndarray):
+        """Utilization (CT3), tỉ lệ bỏ (CT6), p95 (CT4) và cờ vi phạm của từng phút."""
+        cap_k = c_k * self.mu
+        with np.errstate(divide="ignore", invalid="ignore"):
+            rho_k = np.where(c_k > 0, lam_k / cap_k, np.where(lam_k > 0, np.inf, 0.0))
+            drop_k = np.where(lam_k > 0, np.maximum(0.0, lam_k - cap_k) / lam_k, 0.0)
+            p95_k = np.where(rho_k < 1, self.profile.base_latency_ms
+                             + 1000.0 * LN20 / (self.mu * (1.0 - np.minimum(rho_k, 1.0))), np.inf)
+        viol_k = drop_k > self.profile.max_drop
+        if self.profile.sla_kind == "utilization":
+            viol_k |= rho_k > self.profile.sla_util_max
+        else:
+            viol_k |= p95_k > self.profile.sla_p95_ms
+        return rho_k, drop_k, p95_k, viol_k
+
     # ------------------------------------------------------------------ một bước
-    def step(self, lam: float, target: int | None = None, delta: int | None = None) -> StepResult:
+    def step(self, lam: float, target: int | None = None, delta: int | None = None,
+             g: np.ndarray | None = None) -> StepResult:
+        """g: hệ số dao động từng phút đã bốc sẵn (để mọi policy gặp cùng một chuỗi); None thì tự bốc."""
         if (target is None) == (delta is None):
             raise ValueError("Truyền đúng một trong hai: target (tổng số instance) hoặc delta (thêm/bớt)")
         want = int(target if target is not None else self.c_total + delta)
@@ -100,7 +120,7 @@ class Simulator:
         c_ready0, c_start0 = self.ready, len(self.pending)
         lam = float(lam) if np.isfinite(lam) else 0.0
         dt = self.step_s / self.k
-        g = self.intrastep.sample(self._rng_intra)
+        g = self.intrastep.sample(self._rng_intra) if g is None else np.asarray(g, dtype=float)
         lam_k = max(lam, 0.0) * g
 
         edges = np.arange(self.k + 1) * dt
@@ -110,17 +130,18 @@ class Simulator:
         else:
             c_k = np.full(self.k, float(self.ready))
 
-        cap_k = c_k * self.mu
-        with np.errstate(divide="ignore", invalid="ignore"):
-            rho_k = np.where(c_k > 0, lam_k / cap_k, np.where(lam_k > 0, np.inf, 0.0))
-            drop_k = np.where(lam_k > 0, np.maximum(0.0, lam_k - cap_k) / lam_k, 0.0)
-            p95_k = np.where(rho_k < 1, self.profile.base_latency_ms
-                             + 1000.0 * LN20 / (self.mu * (1.0 - np.minimum(rho_k, 1.0))), np.inf)
-        viol_k = drop_k > self.profile.max_drop
-        if self.profile.sla_kind == "utilization":
-            viol_k |= rho_k > self.profile.sla_util_max
-        else:
-            viol_k |= p95_k > self.profile.sla_p95_ms
+        rho_k, drop_k, p95_k, viol_k = self._minute_sla(lam_k, c_k)
+        # Chẩn đoán phút vi phạm (giai đoạn A): nếu mọi instance đã lệnh đều sẵn sàng ngay từ đầu bước thì có còn vi phạm?
+        #   không   -> do instance mới chưa khởi động xong (vm_startup)
+        #   có, và tải TRUNG BÌNH bước đã vượt mức an toàn rho_SLA của số instance đó -> cấp thiếu (vm_under)
+        #   có, nhưng tải trung bình vẫn vừa -> do đỉnh từng phút trong bước (vm_burst)
+        # Ba phần cộng lại đúng bằng V vì ít instance hơn thì chỉ có thể vi phạm nhiều hơn.
+        c_full = float(self.ready + len(self.pending))
+        viol_full = self._minute_sla(lam_k, np.full(self.k, c_full))[3]
+        mean_over = c_full <= 0 or lam / (c_full * self.mu) > self.profile.rho_sla
+        vm_startup = float((viol_k & ~viol_full).mean())
+        vm_under = float(viol_full.mean()) if mean_over else 0.0
+        vm_burst = 0.0 if mean_over else float(viol_full.mean())
 
         arrived = float(lam_k.sum() * dt)
         dropped = float((lam_k * drop_k).sum() * dt)
@@ -134,6 +155,7 @@ class Simulator:
             rho_peak=float(rho_k.max()), p95_ms=float(p95_k.max()), drop=dropped / arrived if arrived > 0 else 0.0,
             V=float(viol_k.mean()), arrived=arrived, served=arrived - dropped, dropped=dropped,
             inst_hours=inst_hours, cost=inst_hours * self.profile.price_per_hour,
+            vm_startup=vm_startup, vm_under=vm_under, vm_burst=vm_burst,
         )
 
         # sang bước sau: instance khởi động xong thì chuyển sang sẵn sàng
@@ -146,7 +168,7 @@ class Simulator:
 
 
 def summarize(results: list[StepResult]) -> dict:
-    """Gộp một episode: tỉ lệ vi phạm (CT14), mất gói, instance-giờ (CT9), chi phí."""
+    """Gộp một episode: tỉ lệ vi phạm (CT14), packet loss, instance-hours (CT9), chi phí."""
     if not results:
         return {}
     arrived = sum(r.arrived for r in results)

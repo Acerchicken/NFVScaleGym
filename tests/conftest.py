@@ -25,7 +25,7 @@ def _daily(n, step_s, mean, amp, seed):
 
 @pytest.fixture
 def fake_ts24(env_dirs):
-    """4 cơ quan giả, 14 ngày, bước 10 phút."""
+    """4 institution giả, 14 ngày, bước 10 phút."""
     n = 14 * 144
     pps = {
         0: _daily(n, 600, 100_000, 0.5, 0),   # cao điểm ~150k pps -> ~15 máy: đạt

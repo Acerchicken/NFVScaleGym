@@ -1,0 +1,32 @@
+% Tệp này được sinh từ nguồn nội dung chung với bản Word (make_latex.py).
+% Có thể sửa trực tiếp ở đây nếu từ nay chỉ dùng bản LaTeX.
+
+\begin{preamble}{Tóm tắt}
+\textbf{Tóm tắt:} Ảo hóa chức năng mạng (Network Functions Virtualization, NFV) cho phép các chức năng mạng như firewall, NAT hay cân bằng tải chạy dưới dạng phần mềm trên máy ảo hoặc container, nên có thể tăng hoặc giảm số instance theo tải. Bài toán co giãn tài nguyên (autoscaling) đặt ra câu hỏi: lúc nào cần thêm hay bớt instance để vừa giữ được thỏa thuận chất lượng dịch vụ (SLA), vừa không lãng phí tài nguyên. Khó khăn chính là instance mới cần thời gian khởi động, trong khi các cơ chế phổ biến như luật ngưỡng hay Kubernetes HPA chỉ phản ứng sau khi tải đã tăng. Khóa luận nghiên cứu việc ứng dụng học máy cho bài toán này theo hai hướng kết hợp: dự báo lưu lượng bằng Temporal Fusion Transformer (TFT) có so sánh với LSTM và các phương pháp thống kê, và ra quyết định co giãn bằng học tăng cường sâu (PPO, DQN, A2C, PPO-Lagrangian). Do không có bộ dữ liệu NFV công khai nào có đồng thời tải thật, năng lực VNF, độ trễ và thời gian khởi động, khóa luận đề xuất thuật toán co giãn ngang hai bước NFVScaleGym và cài đặt mô phỏng bằng Python theo hướng trace-driven: tải lấy từ lưu lượng thật của mạng CESNET (26 institution, 40 tuần, bước 10 phút), năng lực firewall lấy từ số đo đã công bố, độ trễ tính theo mô hình hàng đợi M/M/1 đã được kiểm chứng bằng mô phỏng từng gói tin. Hệ thống gồm hai bước: dự báo tải, rồi co giãn với mục tiêu tối thiểu chi phí sao cho tỉ lệ phút đạt SLA (SARate) không dưới 98~\%. Kết quả thực nghiệm cho thấy: TFT có sai số dự báo thấp nhất trong các mô hình được huấn luyện (0,40 instance trên tập test), cho phân vị P90 đáng tin cậy và dùng được cho institution chưa thấy. Ở bước co giãn, khi chỉ dùng phân vị P90 của TFT, không luật cố định nào đạt SARate 98~\%; agent PPO tự học biên dự phòng nên đạt được, rẻ nhất là PPO-Margin-Memory (98,14~\%, 86,3 instance-hours mỗi ngày). Bộ lọc Deadband giảm 75–85~\% số lần dao động, đổi lại chi phí tăng 8–10~\%.
+
+\vspace{0.3cm}\textit{\textbf{Từ khóa:} Ảo hóa chức năng mạng, co giãn tự động, dự báo lưu lượng, học tăng cường sâu.}
+
+\end{preamble}
+
+\begin{preamble}{Abstract}
+\textbf{Abstract:} Network Functions Virtualization (NFV) lets network functions such as firewalls, NATs and load balancers run as software on virtual machines or containers, so the number of running instances can follow the traffic load. The resource autoscaling problem asks when to add or remove instances so that the service level agreement (SLA) is met without wasting resources. The main difficulty is that a new instance needs time to start, while common mechanisms such as threshold rules or the Kubernetes Horizontal Pod Autoscaler only react after the load has already increased. This thesis studies machine learning for this problem along two combined directions: traffic forecasting with the Temporal Fusion Transformer (TFT), compared against LSTM and statistical baselines, and scaling decisions with deep reinforcement learning (PPO, DQN, A2C and PPO-Lagrangian). Because no public NFV dataset provides real load, VNF capacity, latency and start-up time together, the thesis proposes a two-step horizontal scaling algorithm called NFVScaleGym, simulated in Python using a trace-driven approach: the load comes from real traffic of the CESNET research network (26 institutions, 40 weeks, 10-minute steps), the firewall capacity comes from published measurements, and latency follows an M/M/1 queueing model validated by packet-level simulation. The system has two steps: load forecasting, then scaling with the objective of minimising cost subject to a service accessed rate (SARate, the share of minutes meeting the SLA) of at least 98~\%. The results show that TFT has the lowest forecasting error among the trained models (0.40 instances on the test set), with well-calibrated P90 quantiles that also hold for unseen institutions. For scaling, using only the TFT P90 forecast, no fixed rule reaches 98~\% SARate; a PPO agent that learns its own safety margin does, the cheapest being PPO-Margin-Memory (98.14~\%, 86.3 instance-hours per day). A scale-in deadband cuts oscillations by 75–85~\% at a cost increase of 8–10~\%.
+
+\vspace{0.3cm}\textit{\textbf{Keywords:} Network Functions Virtualization, autoscaling, traffic forecasting, deep reinforcement learning.}
+
+\end{preamble}
+
+\begin{preamble}{Lời cam đoan}
+Em xin cam đoan khóa luận tốt nghiệp với đề tài “Ứng dụng thuật toán học máy cho bài toán co giãn tài nguyên của mạng ảo hóa chức năng” là kết quả nghiên cứu của bản thân em dưới sự hướng dẫn của cán bộ hướng dẫn PGS. TS Phạm Mạnh Linh và cán bộ đồng hướng dẫn ThS Hoàng Thanh Tùng.
+
+Các số liệu, kết quả thực nghiệm trong khóa luận được sinh ra từ mã nguồn NFVScaleGym do em xây dựng và chạy trên dữ liệu công khai đã nêu rõ nguồn. Mọi ý tưởng, số liệu, hình vẽ và kết quả của các tác giả khác được sử dụng trong khóa luận đều được trích dẫn đầy đủ trong danh mục tài liệu tham khảo.
+
+Em không sao chép tài liệu, công trình nghiên cứu của người khác mà không chỉ rõ trong tài liệu tham khảo. Nếu có sai phạm, em xin hoàn toàn chịu trách nhiệm.
+
+\vspace{0.5cm}
+\begin{flushright}
+\textit{Hà Nội, ngày ..... tháng ..... năm 20.....}\\[0.2cm]
+\textbf{Sinh viên}\\
+\textit{(ký và ghi rõ họ tên)}\\[2.5cm]
+\textbf{Phạm Xuân Dương}
+\end{flushright}
+\end{preamble}

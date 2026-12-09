@@ -1,0 +1,16 @@
+# TN1: các forecaster trên test set, gồm cả TFT không có calendar feature (đo calendar giúp được bao nhiêu).
+# Chạy: python -m nfvscale run-exp tn1_forecast
+name: tn1_forecast
+title: "TN1: so sánh forecaster"
+scenario: A_fw_cesnet
+report: forecast
+steps:
+  # train nếu chưa có (tft_q và lstm_q thường đã train ở bước 5 nên được bỏ qua)
+  - {id: train_tft, kind: forecast_train, model: tft_q}
+  - {id: train_lstm, kind: forecast_train, model: lstm_q}
+  - {id: train_tft_nocal, kind: forecast_train, model: tft_q_nocal}
+  - id: bench
+    kind: forecast_bench
+    split: test
+    models: [naive, season_day, season_week, holt_winters, lstm_q, tft_q, tft_q_nocal]
+  - {id: explain, kind: forecast_explain, models: [tft_q, tft_q_nocal]}
