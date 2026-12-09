@@ -1,0 +1,145 @@
+[seed 3] seed 3: train ppo:fcast:tft_q@margin_mem_o1 500,000 bước, chọn checkpoint trên 63 ngày val
+[seed 1] seed 1: train ppo:fcast:tft_q@margin_mem_o1 500,000 bước, chọn checkpoint trên 63 ngày val
+[seed 4] seed 4: train ppo:fcast:tft_q@margin_mem_o1 500,000 bước, chọn checkpoint trên 63 ngày val
+[seed 2] seed 2: train ppo:fcast:tft_q@margin_mem_o1 500,000 bước, chọn checkpoint trên 63 ngày val
+[seed 0] seed 0: train ppo:fcast:tft_q@margin_mem_o1 500,000 bước, chọn checkpoint trên 63 ngày val
+[seed 2] 0 bước  val: V  1.66%   137.61 instance-hours  reward   -95.47  (tốt nhất)  [18 s]
+[seed 4] 0 bước  val: V  3.25%    98.80 instance-hours  reward   -97.87  (tốt nhất)  [19 s]
+[seed 0] 0 bước  val: V  5.78%    82.17 instance-hours  reward  -126.77  (tốt nhất)  [19 s]
+[seed 1] 0 bước  val: V  4.07%    90.76 instance-hours  reward  -107.14  (tốt nhất)  [19 s]
+[seed 3] 0 bước  val: V  2.56%   112.61 instance-hours  reward   -94.36  (tốt nhất)  [19 s]
+D:\Git_repo\NFVScaleGym\nfvscale\env\observation.py:105: UserWarning: Cache dự báo 'tft_q' thiếu inst_0055 lúc 2023-10-09 00:00:00+00:00: dùng tải hôm qua. Chạy forecast-bench cho tập này để có đủ dự báo.
+  p50, p90 = forecaster.predict(run, cfg.horizon)
+D:\Git_repo\NFVScaleGym\nfvscale\env\observation.py:105: UserWarning: Cache dự báo 'tft_q' thiếu inst_0055 lúc 2023-10-09 00:00:00+00:00: dùng tải hôm qua. Chạy forecast-bench cho tập này để có đủ dự báo.
+  p50, p90 = forecaster.predict(run, cfg.horizon)
+D:\Git_repo\NFVScaleGym\nfvscale\env\observation.py:105: UserWarning: Cache dự báo 'tft_q' thiếu inst_0055 lúc 2023-10-09 00:00:00+00:00: dùng tải hôm qua. Chạy forecast-bench cho tập này để có đủ dự báo.
+  p50, p90 = forecaster.predict(run, cfg.horizon)
+D:\Git_repo\NFVScaleGym\nfvscale\env\observation.py:105: UserWarning: Cache dự báo 'tft_q' thiếu inst_0055 lúc 2023-10-09 00:00:00+00:00: dùng tải hôm qua. Chạy forecast-bench cho tập này để có đủ dự báo.
+  p50, p90 = forecaster.predict(run, cfg.horizon)
+[seed 4] 25,000 bước  val: V  2.99%   106.71 instance-hours  reward   -98.66  [44 s]
+[seed 1] 25,000 bước  val: V  2.62%   102.65 instance-hours  reward   -90.41  (tốt nhất)  [44 s]
+[seed 2] 25,000 bước  val: V  2.74%    99.62 instance-hours  reward   -90.73  (tốt nhất)  [44 s]
+[seed 0] 25,000 bước  val: V  1.34%   137.98 instance-hours  reward   -87.73  (tốt nhất)  [44 s]
+[seed 3] 25,000 bước  val: V  4.50%    90.26 instance-hours  reward  -111.74  [45 s]
+D:\Git_repo\NFVScaleGym\nfvscale\env\observation.py:105: UserWarning: Cache dự báo 'tft_q' thiếu inst_0236 lúc 2023-10-09 00:00:00+00:00: dùng tải hôm qua. Chạy forecast-bench cho tập này để có đủ dự báo.
+  p50, p90 = forecaster.predict(run, cfg.horizon)
+[seed 1] 50,000 bước  val: V  2.94%   100.40 instance-hours  reward   -94.25  [69 s]
+[seed 4] 50,000 bước  val: V  4.30%    92.87 instance-hours  reward  -110.07  [70 s]
+[seed 2] 50,000 bước  val: V  2.42%   103.08 instance-hours  reward   -87.63  (tốt nhất)  [70 s]
+[seed 0] 50,000 bước  val: V  1.52%   129.08 instance-hours  reward   -86.08  (tốt nhất)  [70 s]
+[seed 3] 50,000 bước  val: V  3.40%   103.59 instance-hours  reward  -103.48  [70 s]
+[seed 1] 75,000 bước  val: V  2.46%   105.26 instance-hours  reward   -88.73  (tốt nhất)  [94 s]
+[seed 2] 75,000 bước  val: V  2.50%   103.52 instance-hours  reward   -88.87  [95 s]
+[seed 4] 75,000 bước  val: V  2.97%    98.90 instance-hours  reward   -94.14  (tốt nhất)  [95 s]
+[seed 3] 75,000 bước  val: V  2.88%   102.92 instance-hours  reward   -94.48  [95 s]
+[seed 0] 75,000 bước  val: V  1.77%   117.83 instance-hours  reward   -84.95  (tốt nhất)  [95 s]
+[seed 1] 100,000 bước  val: V  2.08%   112.38 instance-hours  reward   -87.04  (tốt nhất)  [120 s]
+[seed 2] 100,000 bước  val: V  1.93%   118.07 instance-hours  reward   -87.11  (tốt nhất)  [121 s]
+[seed 0] 100,000 bước  val: V  1.55%   120.18 instance-hours  reward   -82.43  (tốt nhất)  [121 s]
+[seed 4] 100,000 bước  val: V  2.33%   107.38 instance-hours  reward   -88.20  (tốt nhất)  [121 s]
+[seed 3] 100,000 bước  val: V  2.36%   113.66 instance-hours  reward   -91.51  (tốt nhất)  [122 s]
+[seed 1] 125,000 bước  val: V  2.05%   125.75 instance-hours  reward   -92.30  [145 s]
+[seed 0] 125,000 bước  val: V  1.49%   120.86 instance-hours  reward   -81.81  (tốt nhất)  [146 s]
+[seed 2] 125,000 bước  val: V  1.17%   138.55 instance-hours  reward   -84.82  (tốt nhất)  [146 s]
+[seed 3] 125,000 bước  val: V  1.93%   117.14 instance-hours  reward   -86.42  (tốt nhất)  [147 s]
+[seed 4] 125,000 bước  val: V  2.20%   109.98 instance-hours  reward   -87.62  (tốt nhất)  [147 s]
+[seed 1] 150,000 bước  val: V  1.84%   122.39 instance-hours  reward   -88.11  [171 s]
+[seed 0] 150,000 bước  val: V  1.49%   120.86 instance-hours  reward   -81.81  [172 s]
+[seed 3] 150,000 bước  val: V  1.93%   111.42 instance-hours  reward   -84.65  (tốt nhất)  [172 s]
+[seed 2] 150,000 bước  val: V  1.43%   127.39 instance-hours  reward   -84.03  (tốt nhất)  [172 s]
+[seed 4] 150,000 bước  val: V  2.77%   101.43 instance-hours  reward   -92.07  [173 s]
+[seed 1] 175,000 bước  val: V  1.68%   126.12 instance-hours  reward   -87.26  [197 s]
+[seed 0] 175,000 bước  val: V  1.51%   120.77 instance-hours  reward   -82.07  [197 s]
+[seed 3] 175,000 bước  val: V  1.96%   110.83 instance-hours  reward   -84.42  (tốt nhất)  [197 s]
+[seed 2] 175,000 bước  val: V  1.27%   135.10 instance-hours  reward   -84.70  [198 s]
+[seed 4] 175,000 bước  val: V  2.59%   110.99 instance-hours  reward   -93.62  [199 s]
+[seed 1] 200,000 bước  val: V  1.70%   128.24 instance-hours  reward   -88.68  [223 s]
+[seed 3] 200,000 bước  val: V  1.65%   116.01 instance-hours  reward   -82.08  (tốt nhất)  [223 s]
+[seed 0] 200,000 bước  val: V  1.49%   120.86 instance-hours  reward   -81.81  [223 s]
+[seed 2] 200,000 bước  val: V  1.62%   128.17 instance-hours  reward   -86.83  [224 s]
+[seed 4] 200,000 bước  val: V  1.90%   117.34 instance-hours  reward   -86.16  (tốt nhất)  [225 s]
+[seed 3] 225,000 bước  val: V  2.02%   110.43 instance-hours  reward   -85.00  [248 s]
+[seed 1] 225,000 bước  val: V  1.71%   124.77 instance-hours  reward   -87.56  [248 s]
+[seed 0] 225,000 bước  val: V  1.49%   120.86 instance-hours  reward   -81.81  [249 s]
+[seed 2] 225,000 bước  val: V  1.66%   122.12 instance-hours  reward   -85.12  [249 s]
+[seed 4] 225,000 bước  val: V  1.68%   119.15 instance-hours  reward   -83.78  (tốt nhất)  [251 s]
+[seed 3] 250,000 bước  val: V  1.66%   117.34 instance-hours  reward   -82.59  [274 s]
+[seed 1] 250,000 bước  val: V  1.87%   119.54 instance-hours  reward   -87.36  [274 s]
+[seed 2] 250,000 bước  val: V  1.64%   121.09 instance-hours  reward   -83.88  (tốt nhất)  [275 s]
+[seed 0] 250,000 bước  val: V  1.50%   120.84 instance-hours  reward   -81.96  [275 s]
+[seed 4] 250,000 bước  val: V  1.54%   120.30 instance-hours  reward   -82.59  (tốt nhất)  [278 s]
+[seed 3] 275,000 bước  val: V  1.79%   115.67 instance-hours  reward   -83.62  [300 s]
+[seed 1] 275,000 bước  val: V  1.71%   122.50 instance-hours  reward   -86.16  (tốt nhất)  [300 s]
+[seed 2] 275,000 bước  val: V  0.96%   153.75 instance-hours  reward   -87.68  [300 s]
+[seed 0] 275,000 bước  val: V  1.49%   120.87 instance-hours  reward   -81.82  [301 s]
+[seed 4] 275,000 bước  val: V  1.57%   119.18 instance-hours  reward   -82.85  [304 s]
+[seed 3] 300,000 bước  val: V  1.65%   118.34 instance-hours  reward   -82.69  [325 s]
+[seed 1] 300,000 bước  val: V  1.52%   123.92 instance-hours  reward   -84.28  (tốt nhất)  [325 s]
+[seed 2] 300,000 bước  val: V  0.96%   154.06 instance-hours  reward   -87.80  [326 s]
+[seed 0] 300,000 bước  val: V  1.49%   120.82 instance-hours  reward   -81.79  (tốt nhất)  [326 s]
+[seed 4] 300,000 bước  val: V  1.87%   112.41 instance-hours  reward   -84.08  [329 s]
+[seed 3] 325,000 bước  val: V  1.60%   120.72 instance-hours  reward   -84.17  [350 s]
+[seed 2] 325,000 bước  val: V  0.97%   153.36 instance-hours  reward   -87.86  [350 s]
+[seed 1] 325,000 bước  val: V  1.43%   124.41 instance-hours  reward   -83.33  (tốt nhất)  [351 s]
+[seed 0] 325,000 bước  val: V  1.50%   120.74 instance-hours  reward   -81.93  [352 s]
+[seed 4] 325,000 bước  val: V  1.73%   116.87 instance-hours  reward   -84.10  [355 s]
+[seed 3] 350,000 bước  val: V  1.79%   116.13 instance-hours  reward   -84.13  [375 s]
+[seed 1] 350,000 bước  val: V  1.52%   122.76 instance-hours  reward   -83.87  [376 s]
+[seed 2] 350,000 bước  val: V  0.97%   151.36 instance-hours  reward   -87.20  [376 s]
+[seed 0] 350,000 bước  val: V  1.48%   120.91 instance-hours  reward   -81.74  (tốt nhất)  [377 s]
+[seed 4] 350,000 bước  val: V  1.73%   118.83 instance-hours  reward   -85.16  [380 s]
+[seed 1] 375,000 bước  val: V  1.54%   122.55 instance-hours  reward   -84.06  [400 s]
+[seed 3] 375,000 bước  val: V  1.62%   117.97 instance-hours  reward   -82.31  [401 s]
+[seed 2] 375,000 bước  val: V  1.08%   141.21 instance-hours  reward   -84.98  [401 s]
+[seed 0] 375,000 bước  val: V  1.49%   121.79 instance-hours  reward   -82.87  [402 s]
+[seed 4] 375,000 bước  val: V  1.74%   116.23 instance-hours  reward   -84.20  [405 s]
+[seed 3] 400,000 bước  val: V  1.65%   118.60 instance-hours  reward   -83.06  [426 s]
+[seed 1] 400,000 bước  val: V  1.47%   122.50 instance-hours  reward   -82.91  (tốt nhất)  [426 s]
+[seed 0] 400,000 bước  val: V  1.39%   123.98 instance-hours  reward   -82.91  [427 s]
+[seed 2] 400,000 bước  val: V  0.97%   147.58 instance-hours  reward   -86.79  [427 s]
+[seed 4] 400,000 bước  val: V  1.73%   117.18 instance-hours  reward   -83.89  [430 s]
+[seed 3] 425,000 bước  val: V  1.50%   120.78 instance-hours  reward   -82.73  [451 s]
+[seed 1] 425,000 bước  val: V  1.60%   120.74 instance-hours  reward   -83.63  [451 s]
+[seed 2] 425,000 bước  val: V  1.10%   139.66 instance-hours  reward   -85.43  [452 s]
+[seed 0] 425,000 bước  val: V  1.45%   122.89 instance-hours  reward   -83.05  [452 s]
+[seed 4] 425,000 bước  val: V  1.80%   117.25 instance-hours  reward   -85.05  [456 s]
+[seed 1] 450,000 bước  val: V  1.55%   120.94 instance-hours  reward   -82.93  [476 s]
+[seed 3] 450,000 bước  val: V  1.53%   119.39 instance-hours  reward   -82.53  [476 s]
+[seed 2] 450,000 bước  val: V  1.12%   140.31 instance-hours  reward   -85.82  [477 s]
+[seed 0] 450,000 bước  val: V  1.36%   126.80 instance-hours  reward   -83.52  [477 s]
+[seed 4] 450,000 bước  val: V  1.66%   119.89 instance-hours  reward   -84.18  [481 s]
+[seed 1] 475,000 bước  val: V  1.56%   121.01 instance-hours  reward   -83.19  [501 s]
+[seed 3] 475,000 bước  val: V  1.45%   120.98 instance-hours  reward   -82.23  [501 s]
+[seed 0] 475,000 bước  val: V  1.30%   127.20 instance-hours  reward   -83.29  [502 s]
+[seed 2] 475,000 bước  val: V  1.26%   131.61 instance-hours  reward   -83.89  [503 s]
+[seed 4] 475,000 bước  val: V  1.82%   118.06 instance-hours  reward   -85.57  [506 s]
+[seed 1] 500,000 bước  val: V  1.54%   122.29 instance-hours  reward   -83.94  [526 s]
+[seed 3] 500,000 bước  val: V  1.45%   120.70 instance-hours  reward   -82.13  [527 s]
+[seed 0] 500,000 bước  val: V  1.47%   122.52 instance-hours  reward   -82.89  [528 s]
+[seed 2] 500,000 bước  val: V  1.31%   129.12 instance-hours  reward   -83.57  (tốt nhất)  [528 s]
+[seed 4] 500,000 bước  val: V  1.66%   118.85 instance-hours  reward   -83.95  [533 s]
+[seed 1] 502,272 bước  val: V  1.56%   122.10 instance-hours  reward   -84.07  [535 s]
+[seed 3] 502,272 bước  val: V  1.45%   120.51 instance-hours  reward   -82.14  [535 s]
+[seed 0] 502,272 bước  val: V  1.47%   123.01 instance-hours  reward   -83.21  [536 s]
+[seed 2] 502,272 bước  val: V  1.31%   129.18 instance-hours  reward   -83.53  (tốt nhất)  [537 s]
+[seed 4] 502,272 bước  val: V  1.69%   119.05 instance-hours  reward   -84.31  [541 s]
+Thí nghiệm tn7_stability: TN7: tăng SARate và giảm dao động (oscillation)
+
+[1/3] cache_test (forecast_bench)
+Đọc tải của 26 institution (21 train, 5 unseen)...
+  tft_q         đọc cache D:\Git_repo\NFVScaleGym\results\forecast\A_fw_cesnet\tft_q\pred_test.parquet
+
+[2/3] ppo_margin_mem_o1 (train)
+
+[3/3] test (evaluate)
+  biến thể base
+A_fw_cesnet / test: 21 institution, 1155 ngày, 21 policy, 5 seed = 121,275 episode
+  seed 0 xong (1,237 s)
+  seed 1 xong (2,251 s)
+  seed 2 xong (3,256 s)
+  seed 3 xong (4,258 s)
+  seed 4 xong (5,300 s)
+
+Xong tn7_stability. Kết quả: D:\Git_repo\NFVScaleGym\results\experiments\tn7_stability
+Tiếp theo: python -m nfvscale report
+EXIT=0
