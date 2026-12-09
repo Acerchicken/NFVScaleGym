@@ -1,76 +1,85 @@
 # NFVScaleGym
 
-**Tự động co giãn VNF (VNF autoscaling) bằng dự báo tải và Reinforcement Learning, trên lưu lượng mạng thật.**
+**Tự động co giãn VNF (VNF autoscaling) bằng dự báo tải và Reinforcement Learning trên lưu lượng mạng thật.**
 
-Một VNF (ở đây là firewall) chạy thành nhiều instance. Tải mạng thay đổi liên tục, và hệ thống phải tự quyết định lúc
-nào thêm hay bớt instance. Thêm nhiều thì tốn tiền, thêm ít thì gói tin xếp hàng lâu và vi phạm SLA. Instance mới
-cần thời gian khởi động (startup), nên quyết định phải đi trước tải.
+Một VNF (trong đề tài này là firewall) được chạy dưới dạng nhiều instance. Vì tải mạng thay đổi liên tục, hệ thống
+phải tự quyết định khi nào cần thêm và khi nào cần bớt instance. Nếu cấp thừa instance thì chi phí tăng; nếu cấp thiếu
+thì gói tin phải xếp hàng lâu và SLA bị vi phạm. Ngoài ra, mỗi instance mới cần một khoảng thời gian khởi động
+(startup), vì vậy quyết định co giãn phải được đưa ra trước khi tải thực sự tăng.
 
-Repo này gồm:
+Repo này gồm bốn thành phần chính:
 
-- **NFVScaleGym**: môi trường Gymnasium mô phỏng một cụm firewall gánh lưu lượng thật của mạng CESNET
-  (trace-driven simulation), với năng lực VNF lấy từ số đo trong paper và độ trễ tính theo mô hình hàng đợi M/M/1.
-- **Forecaster**: dự báo quantile tải (P10, P50, P90) bằng TFT, so với LSTM, TimesFM và các cách đơn giản.
-- **Policy**: RL (PPO, DQN, A2C, PPO-Lagrangian) so với các cách dùng trong thực tế (luật ngưỡng, Kubernetes HPA)
-  và cận trên `oracle` (biết trước tải).
-- **Hai thí nghiệm TN1 (dự báo) và TN2 (co giãn)**, mỗi thí nghiệm chạy bằng một lệnh, kết quả ghi kèm commit git để lặp lại được.
+- **NFVScaleGym**: một môi trường Gymnasium mô phỏng cụm firewall phải xử lý lưu lượng thật của mạng CESNET
+  (trace-driven simulation). Năng lực của VNF được lấy từ số đo đã công bố trong các bài báo, còn độ trễ được tính
+  theo mô hình hàng đợi M/M/1.
+- **Forecaster**: các mô hình dự báo quantile của tải (P10, P50, P90). Mô hình chính là TFT, được so sánh với LSTM,
+  TimesFM và một số phương pháp đơn giản.
+- **Policy**: các agent RL (PPO, DQN, A2C, PPO-Lagrangian) được so sánh với các phương pháp đang dùng trong thực tế
+  (luật ngưỡng, Kubernetes HPA) và với cận trên `oracle` (policy biết trước tải).
+- **Hai thí nghiệm TN1 (dự báo) và TN2 (co giãn)**: mỗi thí nghiệm được chạy bằng một lệnh duy nhất, và kết quả được
+  ghi kèm mã commit git để có thể chạy lại và đối chiếu.
 
-## Đọc gì trước
+## Tài liệu nên đọc
 
 | tài liệu | nội dung |
 |---|---|
-| [docs/de-tai-va-cach-trien-khai.md](docs/de-tai-va-cach-trien-khai.md) | tổng quan dữ liệu, simulator và policy (viết ở giai đoạn đầu nên còn liệt kê 4 câu hỏi nghiên cứu; khóa luận đã rút gọn còn 2, xem mục dưới) |
-| [docs/ke-hoach-nfvscalegym.html](docs/ke-hoach-nfvscalegym.html) | kế hoạch đầy đủ: công thức CT1-CT15, các bước, thiết kế thí nghiệm (tải về rồi mở bằng trình duyệt) |
-| [docs/bao-cao-chay-ke-hoach.md](docs/bao-cao-chay-ke-hoach.md) | kết quả chạy toàn bộ bước 0-7 trên dữ liệu thật |
-| [docs/bao-cao-buoc6-7.md](docs/bao-cao-buoc6-7.md) | chi tiết phần RL (bước 6) và thí nghiệm (bước 7) |
-| [docs/bao-cao-train-tft.md](docs/bao-cao-train-tft.md) | quá trình train và đánh giá TFT |
-| [docs/huong-dan-chay-tung-buoc.md](docs/huong-dan-chay-tung-buoc.md) | hướng dẫn chạy chi tiết từng bước, ý nghĩa từng cột kết quả, thuật ngữ và từ viết tắt |
+| [docs/de-tai-va-cach-trien-khai.md](docs/de-tai-va-cach-trien-khai.md) | Tổng quan về dữ liệu, simulator và các policy. Tài liệu này được viết ở giai đoạn đầu nên vẫn liệt kê 4 câu hỏi nghiên cứu; khóa luận đã rút gọn còn 2 câu hỏi (xem mục bên dưới). |
+| [docs/ke-hoach-nfvscalegym.html](docs/ke-hoach-nfvscalegym.html) | Kế hoạch đầy đủ, gồm các công thức CT1-CT15, các bước triển khai và thiết kế thí nghiệm. Cần tải tệp về rồi mở bằng trình duyệt. |
+| [docs/bao-cao-chay-ke-hoach.md](docs/bao-cao-chay-ke-hoach.md) | Kết quả chạy toàn bộ các bước 0-7 trên dữ liệu thật. |
+| [docs/bao-cao-buoc6-7.md](docs/bao-cao-buoc6-7.md) | Chi tiết về phần RL (bước 6) và phần thí nghiệm (bước 7). |
+| [docs/bao-cao-train-tft.md](docs/bao-cao-train-tft.md) | Quá trình huấn luyện và đánh giá mô hình TFT. |
+| [docs/huong-dan-chay-tung-buoc.md](docs/huong-dan-chay-tung-buoc.md) | Hướng dẫn chạy chi tiết từng bước, giải thích ý nghĩa từng cột kết quả, kèm bảng thuật ngữ và từ viết tắt. |
 
 ## Câu hỏi nghiên cứu và hai thí nghiệm
 
-Khóa luận có hai câu hỏi nghiên cứu, mỗi câu một thí nghiệm:
+Khóa luận trả lời hai câu hỏi nghiên cứu, mỗi câu hỏi tương ứng với một thí nghiệm:
 
-| thí nghiệm | câu hỏi | file cấu hình |
+| thí nghiệm | câu hỏi nghiên cứu | tệp cấu hình |
 |---|---|---|
-| **TN1**: bước dự báo | RQ1: TFT dự báo quantile tải tốt hơn LSTM và các cách đơn giản bao nhiêu, tính bằng số instance? Calendar feature giúp bao nhiêu? Có dùng được cho institution chưa thấy không? | `configs/experiments/tn1_forecast.yaml` |
-| **TN2**: bước co giãn | RQ2: với mục tiêu tối thiểu chi phí sao cho SARate (tỉ lệ phút đạt SLA) ≥ 98 %, cách nào đạt mục tiêu rẻ nhất: HPA, luật dùng dự báo TFT, hay agent PPO? Có giảm được dao động (oscillation) mà không làm giảm SARate không? | `configs/experiments/tn7_stability.yaml` |
+| **TN1**: bước dự báo | **RQ1.** Mô hình TFT dự báo quantile của tải tốt hơn LSTM và các phương pháp đơn giản bao nhiêu, khi quy đổi sai số ra số instance? Calendar feature giúp cải thiện dự báo đến mức nào? Mô hình có dùng được cho các institution chưa xuất hiện trong lúc huấn luyện hay không? | `configs/experiments/tn1_forecast.yaml` |
+| **TN2**: bước co giãn | **RQ2.** Với mục tiêu tối thiểu hóa chi phí sao cho SARate (tỉ lệ số phút đạt SLA) không thấp hơn 98 %, phương pháp nào đạt mục tiêu với chi phí thấp nhất: HPA, luật co giãn dùng dự báo TFT, hay agent PPO? Có thể giảm dao động (oscillation) mà không làm giảm SARate hay không? | `configs/experiments/tn7_stability.yaml` |
 
-Lưu ý: file cấu hình của TN2 có tên `tn7_stability.yaml` vì được đặt tên trong lúc phát triển. Các file
-`tn2_main`, `tn2_lag_margin`, `tn3`-`tn6`, `tn5_cv*` là các thí nghiệm thăm dò ở giai đoạn trước, không đưa vào
-khóa luận; riêng `tn2_main` và `tn2_lag_margin` vẫn cần chạy vì chúng train các model PPO mà TN2 dùng lại.
+Lưu ý: tệp cấu hình của TN2 mang tên `tn7_stability.yaml` vì tên này được đặt trong quá trình phát triển. Các tệp
+`tn2_main`, `tn2_lag_margin`, `tn3`-`tn6` và `tn5_cv*` là các thí nghiệm thăm dò ở giai đoạn trước và không được
+đưa vào khóa luận. Tuy vậy, vẫn cần chạy `tn2_main` và `tn2_lag_margin`, vì hai thí nghiệm này huấn luyện các model
+PPO mà TN2 sử dụng lại.
 
 ## Thiết lập chính (scenario A)
 
-- **Tải**: CESNET-TimeSeries24, số gói tin mỗi 10 phút của các institution trong mạng học thuật Séc, 40 tuần.
-  Chọn 26 institution (cần 3-40 instance lúc cao điểm): 21 để train, 5 giữ riêng làm "chưa thấy".
-- **Chia thời gian**: train tuần 1-28, val tuần 29-32 (chọn checkpoint), test tuần 33-40 (số chính thức).
-- **VNF profile `fw_cnf_quarter`**: firewall container 1/4 vCPU, μ = 3.250 gói/giây mỗi instance, SLA là p95 latency ≤ 6 ms,
-  startup trung vị 30 giây.
-- **Dao động trong 10 phút** lấy từ CESNET-AGG23 (bước 1 phút).
-- **Chỉ số đánh giá**: SARate (tỉ lệ phút đạt SLA, mục tiêu ≥ 98 %), instance-hours mỗi ngày (chi phí), packet loss,
-  số lần dao động (oscillation).
+- **Tải**: dữ liệu được lấy từ CESNET-TimeSeries24, gồm số gói tin trong mỗi khoảng 10 phút của các institution
+  thuộc mạng học thuật Séc, kéo dài 40 tuần. Đề tài chọn 26 institution cần từ 3 đến 40 instance vào giờ cao điểm;
+  trong đó 21 institution được dùng để huấn luyện và 5 institution được giữ riêng làm nhóm "chưa thấy".
+- **Chia thời gian**: tập train gồm tuần 1-28, tập val gồm tuần 29-32 (dùng để chọn checkpoint), và tập test gồm
+  tuần 33-40 (dùng để báo cáo số liệu chính thức).
+- **VNF profile `fw_cnf_quarter`**: firewall chạy trong container được cấp 1/4 vCPU. Mỗi instance có năng lực
+  μ = 3.250 gói/giây, ngưỡng SLA là p95 latency không quá 6 ms, và thời gian khởi động trung vị là 30 giây.
+- **Dao động trong mỗi bước 10 phút**: hình dạng dao động theo từng phút được lấy từ CESNET-AGG23 (dữ liệu có bước
+  1 phút).
+- **Chỉ số đánh giá**: SARate (tỉ lệ số phút đạt SLA, mục tiêu từ 98 % trở lên), số instance-hours mỗi ngày (chi phí),
+  packet loss và số lần dao động (oscillation).
 
-Mọi tham số có nguồn và loại (đo thật, suy ra, giả định) trong bảng provenance (`python -m nfvscale provenance`).
+Mọi tham số đều được ghi rõ nguồn và loại (đo thật, suy ra hoặc giả định) trong bảng provenance. Có thể xem bảng
+này bằng lệnh `python -m nfvscale provenance`.
 
 ## Cài đặt
 
-Cần Python 3.10-3.13. Trên Windows (PowerShell):
+Dự án cần Python từ 3.10 đến 3.13. Trên Windows, chạy các lệnh sau trong PowerShell:
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -U pip
-pip install -e ".[dev,forecast,rl]"     # bỏ ",forecast,rl" nếu chỉ cần simulator và baseline
-pytest -q                               # test chạy trên dữ liệu giả, không cần tải gì
+pip install -e ".[dev,forecast,rl]"     # bỏ ",forecast,rl" nếu chỉ cần simulator và các baseline
+pytest -q                               # test chạy trên dữ liệu giả nên không cần tải dữ liệu thật
 python -m nfvscale info
 ```
 
-Thêm `foundation` vào danh sách extra nếu muốn chạy TimesFM.
+Nếu muốn chạy thêm TimesFM, hãy thêm `foundation` vào danh sách extra, ví dụ `".[dev,forecast,rl,foundation]"`.
 
 ## Chạy nhanh
 
 ```powershell
-# 1. Tải và chuẩn hóa dữ liệu (khoảng 1 GB, chỉ làm một lần)
+# 1. Tải và chuẩn hóa dữ liệu (khoảng 1 GB, chỉ cần làm một lần)
 python -m nfvscale download cesnet_ts24
 python -m nfvscale download cesnet_agg23
 python -m nfvscale prepare cesnet_ts24
@@ -79,53 +88,54 @@ python -m nfvscale prepare cesnet_agg23
 # 2. Kiểm chứng simulator
 python -m nfvscale check-sim --scenario A_fw_cesnet
 
-# 3. So các baseline trên val set
+# 3. So sánh các baseline trên tập val
 python -m nfvscale evaluate --scenario A_fw_cesnet --policies static threshold hpa oracle --split val
 python -m nfvscale compare results\A_fw_cesnet\val
 
-# 4. TN1: train forecaster và so 7 mô hình dự báo
+# 4. TN1: huấn luyện các forecaster và so sánh 7 mô hình dự báo
 python -m nfvscale run-exp tn1_forecast
 
-# 5. TN2: tạo cache dự báo và train các model PPO mà TN2 dùng lại, rồi chạy thí nghiệm co giãn
+# 5. TN2: tạo cache dự báo, huấn luyện các model PPO mà TN2 dùng lại, rồi chạy thí nghiệm co giãn
 python -m nfvscale run-exp tn2_main tn2_lag_margin --jobs 2
 python -m nfvscale run-exp tn7_stability --jobs 4
 
-# 6. Xuất bảng và hình
+# 6. Xuất bảng và hình kết quả
 python -m nfvscale report
 ```
 
-Dùng môi trường Gym trong code:
+Có thể dùng môi trường Gym trực tiếp trong code như sau:
 
 ```python
 from nfvscale.env import NFVScaleEnv
-env = NFVScaleEnv("A_fw_cesnet", split="train", forecast="tft_q")   # forecast=None nếu không đưa dự báo vào quan sát
+env = NFVScaleEnv("A_fw_cesnet", split="train", forecast="tft_q")   # đặt forecast=None nếu không đưa dự báo vào quan sát
 obs, info = env.reset(seed=0)
-obs, reward, terminated, truncated, info = env.step(2)             # action 0..4 = thêm -2, -1, 0, +1, +2 instance
+obs, reward, terminated, truncated, info = env.step(2)             # action 0..4 tương ứng thêm -2, -1, 0, +1, +2 instance
 ```
 
-Mọi lệnh, thời gian chạy và cách đọc kết quả: xem [docs/huong-dan-chay-tung-buoc.md](docs/huong-dan-chay-tung-buoc.md).
+Danh sách đầy đủ các lệnh, thời gian chạy và cách đọc kết quả được trình bày trong
+[docs/huong-dan-chay-tung-buoc.md](docs/huong-dan-chay-tung-buoc.md).
 
 ## Cấu trúc thư mục
 
 ```
 NFVScaleGym/
-├─ nfvscale/              mã nguồn (python -m nfvscale <lệnh>)
-│  ├─ data/               tải, chuẩn hóa, kiểm tra dữ liệu (CESNET-TS24, CESNET-AGG23, Vigo KPI)
-│  ├─ profiles/           VNF profile: năng lực, giá, startup, SLA, mỗi số có nguồn
-│  ├─ sim/                simulator: hàng đợi M/M/1, startup, dao động trong bước, mô phỏng từng gói để kiểm chứng
-│  ├─ env/                môi trường Gymnasium NFVScaleEnv, quan sát và reward
-│  ├─ policies/           baseline: static, threshold, hpa, oracle, fcast:<model>
-│  ├─ forecast/           forecaster: naive, season, Holt-Winters, LSTM, TFT, TimesFM; bench và explain
-│  ├─ rl/                 train PPO, DQN, A2C, PPO-Lagrangian (Stable-Baselines3)
-│  ├─ eval/               evaluate, compare (kiểm định Welch, Pareto), vẽ một ngày
+├─ nfvscale/              mã nguồn, chạy bằng lệnh python -m nfvscale <lệnh>
+│  ├─ data/               tải, chuẩn hóa và kiểm tra dữ liệu (CESNET-TS24, CESNET-AGG23, Vigo KPI)
+│  ├─ profiles/           các VNF profile (năng lực, giá, startup, SLA), mỗi số liệu đều có nguồn
+│  ├─ sim/                simulator: hàng đợi M/M/1, startup, dao động trong bước, mô phỏng từng gói tin để kiểm chứng
+│  ├─ env/                môi trường Gymnasium NFVScaleEnv, vector quan sát và hàm reward
+│  ├─ policies/           các baseline: static, threshold, hpa, oracle và fcast:<model>
+│  ├─ forecast/           các forecaster (naive, season, Holt-Winters, LSTM, TFT, TimesFM), lệnh bench và explain
+│  ├─ rl/                 huấn luyện PPO, DQN, A2C, PPO-Lagrangian bằng Stable-Baselines3
+│  ├─ eval/               evaluate, compare (kiểm định Welch, đường Pareto) và vẽ diễn biến một ngày
 │  └─ exp/                chạy thí nghiệm (run-exp) và xuất báo cáo (report)
-├─ configs/scenarios/     scenario: chuỗi tải nào, VNF profile nào, chia ngày thế nào
-├─ configs/experiments/   cấu hình thí nghiệm (TN1 = tn1_forecast, TN2 = tn7_stability)
+├─ configs/scenarios/     các scenario: dùng chuỗi tải nào, VNF profile nào và chia ngày ra sao
+├─ configs/experiments/   cấu hình thí nghiệm (TN1 là tn1_forecast, TN2 là tn7_stability)
 ├─ tests/                 unit test
-├─ scripts/               script vẽ hình báo cáo
-├─ docs/                  tổng quan, kế hoạch, báo cáo, hướng dẫn chạy
-├─ logs/                  log các lần chạy thí nghiệm thật
-├─ Data/, results/, runs/ (không có trên git) dữ liệu tải về, kết quả, model đã train
+├─ scripts/               script vẽ hình cho báo cáo
+├─ docs/                  tài liệu tổng quan, kế hoạch, báo cáo và hướng dẫn chạy
+├─ logs/                  log của các lần chạy thí nghiệm thật
+├─ Data/, results/, runs/ không có trên git: dữ liệu tải về, kết quả và các model đã huấn luyện
 ```
 
-Scenario B (5G UPF) và C (bước 1 phút) có trong kế hoạch nhưng chưa có dữ liệu nên chưa chạy.
+Scenario B (5G UPF) và scenario C (bước 1 phút) đã có trong kế hoạch, nhưng chưa được chạy vì chưa có dữ liệu phù hợp.
