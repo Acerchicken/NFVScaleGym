@@ -13,29 +13,31 @@ Repo này gồm:
 - **Forecaster**: dự báo quantile tải (P10, P50, P90) bằng TFT, so với LSTM, TimesFM và các cách đơn giản.
 - **Policy**: RL (PPO, DQN, A2C, PPO-Lagrangian) so với các cách dùng trong thực tế (luật ngưỡng, Kubernetes HPA)
   và cận trên `oracle` (biết trước tải).
-- **Thí nghiệm TN1-TN7** chạy bằng một lệnh, kết quả ghi kèm commit git để lặp lại được.
+- **Hai thí nghiệm TN1 (dự báo) và TN2 (co giãn)**, mỗi thí nghiệm chạy bằng một lệnh, kết quả ghi kèm commit git để lặp lại được.
 
 ## Đọc gì trước
 
 | tài liệu | nội dung |
 |---|---|
-| [docs/de-tai-va-cach-trien-khai.md](docs/de-tai-va-cach-trien-khai.md) | **tổng quan đề tài**: câu hỏi nghiên cứu, dữ liệu, simulator, policy, thí nghiệm (nên đọc đầu tiên) |
+| [docs/de-tai-va-cach-trien-khai.md](docs/de-tai-va-cach-trien-khai.md) | tổng quan dữ liệu, simulator và policy (viết ở giai đoạn đầu nên còn liệt kê 4 câu hỏi nghiên cứu; khóa luận đã rút gọn còn 2, xem mục dưới) |
 | [docs/ke-hoach-nfvscalegym.html](docs/ke-hoach-nfvscalegym.html) | kế hoạch đầy đủ: công thức CT1-CT15, các bước, thiết kế thí nghiệm (tải về rồi mở bằng trình duyệt) |
 | [docs/bao-cao-chay-ke-hoach.md](docs/bao-cao-chay-ke-hoach.md) | kết quả chạy toàn bộ bước 0-7 trên dữ liệu thật |
 | [docs/bao-cao-buoc6-7.md](docs/bao-cao-buoc6-7.md) | chi tiết phần RL (bước 6) và thí nghiệm (bước 7) |
 | [docs/bao-cao-train-tft.md](docs/bao-cao-train-tft.md) | quá trình train và đánh giá TFT |
 | [docs/huong-dan-chay-tung-buoc.md](docs/huong-dan-chay-tung-buoc.md) | hướng dẫn chạy chi tiết từng bước, ý nghĩa từng cột kết quả, thuật ngữ và từ viết tắt |
 
-## Câu hỏi nghiên cứu
+## Câu hỏi nghiên cứu và hai thí nghiệm
 
-| mã | câu hỏi | thí nghiệm |
+Khóa luận có hai câu hỏi nghiên cứu, mỗi câu một thí nghiệm:
+
+| thí nghiệm | câu hỏi | file cấu hình |
 |---|---|---|
-| RQ1 | TFT dự báo quantile tải tốt hơn LSTM và các cách đơn giản bao nhiêu? Calendar feature giúp bao nhiêu? | TN1 |
-| RQ2 | PPO có cân bằng chi phí và vi phạm SLA tốt hơn HPA, luật ngưỡng và "dự báo + luật" không? | TN2, TN4 |
-| RQ3 | Khi VNF khởi động chậm dần, lợi ích của dự báo tăng hay giảm? | TN3 |
-| RQ4 | Policy học trên một nhóm institution có dùng được cho institution chưa thấy không? | TN5 (kèm cross-validation 5 fold) |
-| | Kết luận có giữ nguyên khi giả định (μ, SLA, dao động tải) sai lệch không? | TN6 |
-| | Tăng tỉ lệ đạt SLA và giảm dao động số instance (oscillation) | TN7 |
+| **TN1**: bước dự báo | RQ1: TFT dự báo quantile tải tốt hơn LSTM và các cách đơn giản bao nhiêu, tính bằng số instance? Calendar feature giúp bao nhiêu? Có dùng được cho institution chưa thấy không? | `configs/experiments/tn1_forecast.yaml` |
+| **TN2**: bước co giãn | RQ2: với mục tiêu tối thiểu chi phí sao cho SARate (tỉ lệ phút đạt SLA) ≥ 98 %, cách nào đạt mục tiêu rẻ nhất: HPA, luật dùng dự báo TFT, hay agent PPO? Có giảm được dao động (oscillation) mà không làm giảm SARate không? | `configs/experiments/tn7_stability.yaml` |
+
+Lưu ý: file cấu hình của TN2 có tên `tn7_stability.yaml` vì được đặt tên trong lúc phát triển. Các file
+`tn2_main`, `tn2_lag_margin`, `tn3`-`tn6`, `tn5_cv*` là các thí nghiệm thăm dò ở giai đoạn trước, không đưa vào
+khóa luận; riêng `tn2_main` và `tn2_lag_margin` vẫn cần chạy vì chúng train các model PPO mà TN2 dùng lại.
 
 ## Thiết lập chính (scenario A)
 
@@ -45,7 +47,8 @@ Repo này gồm:
 - **VNF profile `fw_cnf_quarter`**: firewall container 1/4 vCPU, μ = 3.250 gói/giây mỗi instance, SLA là p95 latency ≤ 6 ms,
   startup trung vị 30 giây.
 - **Dao động trong 10 phút** lấy từ CESNET-AGG23 (bước 1 phút).
-- **Chỉ số đánh giá**: V̄ (tỉ lệ phút vi phạm SLA), instance-hours mỗi ngày (chi phí), packet loss, số lần scale.
+- **Chỉ số đánh giá**: SARate (tỉ lệ phút đạt SLA, mục tiêu ≥ 98 %), instance-hours mỗi ngày (chi phí), packet loss,
+  số lần dao động (oscillation).
 
 Mọi tham số có nguồn và loại (đo thật, suy ra, giả định) trong bảng provenance (`python -m nfvscale provenance`).
 
@@ -80,10 +83,14 @@ python -m nfvscale check-sim --scenario A_fw_cesnet
 python -m nfvscale evaluate --scenario A_fw_cesnet --policies static threshold hpa oracle --split val
 python -m nfvscale compare results\A_fw_cesnet\val
 
-# 4. Chạy thí nghiệm (bản thử nhanh, rồi bản thật) và xuất báo cáo
-python -m nfvscale run-exp tn1_forecast tn2_main --quick
+# 4. TN1: train forecaster và so 7 mô hình dự báo
 python -m nfvscale run-exp tn1_forecast
-python -m nfvscale run-exp tn2_main --jobs 2
+
+# 5. TN2: tạo cache dự báo và train các model PPO mà TN2 dùng lại, rồi chạy thí nghiệm co giãn
+python -m nfvscale run-exp tn2_main tn2_lag_margin --jobs 2
+python -m nfvscale run-exp tn7_stability --jobs 4
+
+# 6. Xuất bảng và hình
 python -m nfvscale report
 ```
 
@@ -113,7 +120,7 @@ NFVScaleGym/
 │  ├─ eval/               evaluate, compare (kiểm định Welch, Pareto), vẽ một ngày
 │  └─ exp/                chạy thí nghiệm (run-exp) và xuất báo cáo (report)
 ├─ configs/scenarios/     scenario: chuỗi tải nào, VNF profile nào, chia ngày thế nào
-├─ configs/experiments/   thí nghiệm TN1-TN7
+├─ configs/experiments/   cấu hình thí nghiệm (TN1 = tn1_forecast, TN2 = tn7_stability)
 ├─ tests/                 unit test
 ├─ scripts/               script vẽ hình báo cáo
 ├─ docs/                  tổng quan, kế hoạch, báo cáo, hướng dẫn chạy
