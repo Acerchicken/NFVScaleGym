@@ -24,64 +24,55 @@ Các ô thiếu đã phải điền (filled) không được chấm.
 from __future__ import annotations
 
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from nfvscale.forecast.features import build_frame
-from nfvscale.forecast.simple import SIMPLE, predict_simple
-from nfvscale.paths import results_root
+from nfvscale.forecast.registry import H_DEFAULT, NEURAL, SIMPLE, get_model
+from nfvscale.forecast.runtime import cache_path, forecast_dir
+from nfvscale.forecast.simple_common import predict_simple
+from nfvscale.forecast.tables import QUANTILE_COLS, load_scale, time_axis
 from nfvscale.scenario import Scenario
-
-ALL_MODELS = SIMPLE + ("lstm_q", "tft_q", "tft_q_nocal", "timesfm")
-
-
-def forecast_dir(scn: Scenario) -> Path:
-    return results_root() / "forecast" / scn.name
-
-
-def cache_path(scn: Scenario, model: str, split: str) -> Path:
-    return forecast_dir(scn) / model / f"pred_{split}.parquet"
-
-
-def _ids(scn: Scenario, which: str) -> list[str]:
-    return list({"train": scn.train_series, "unseen": scn.unseen_series, "all": scn.all_series}[which])
 
 
 def split_origins(df: pd.DataFrame, scn: Scenario, split: str, every: int = 1) -> pd.DatetimeIndex:
     """Các origin dự báo của một tập: mọi bước, hoặc cứ every bước lấy một (every = 6: mỗi giờ một origin)."""
     a, b = scn.split[split]
-    times = pd.DatetimeIndex(df.drop_duplicates("time_idx").sort_values("time_idx")["t"])
+    times = time_axis(df)
     return times[(times >= a) & (times < b)][::max(1, int(every))]
 
 
-def predict_split(scn: Scenario, model: str, split: str, H: int = 6, frame: tuple | None = None,
+# Mỗi loại model (ModelEntry.kind) một hàm, cùng tham số, trả về (bảng dự báo trên thang y, scales).
+def _predict_simple(scn, model, split, frame, H, every, context, log):
+    df, scales = frame
+    return predict_simple(model, df, split_origins(df, scn, split), H, scn.split["train"][1]), scales
+
+
+def _predict_neural(scn, model, split, frame, H, every, context, log):
+    from nfvscale.forecast.neural_common import model_scales, predict_neural
+    df, scales = build_frame(scn, scn.all_series, model_scales(scn, model))   # chuẩn hóa đúng như lúc train
+    return predict_neural(scn, model, scn.all_series, *scn.split[split], df=df, log=log), scales
+
+
+def _predict_foundation(scn, model, split, frame, H, every, context, log):
+    df, scales = frame
+    return get_model(model).load().predict(df, split_origins(df, scn, split, every), H, context, log=log), scales
+
+
+PREDICTORS = {"simple": _predict_simple, "neural": _predict_neural, "foundation": _predict_foundation}
+
+
+def predict_split(scn: Scenario, model: str, split: str, H: int = H_DEFAULT, frame: tuple | None = None,
                   every: int = 1, context: int | None = None, log=print) -> pd.DataFrame:
     """Dự báo cho mọi institution của scenario tại mọi bước của tập, đổi ra đơn vị tải và ghi cache.
     every > 1 chỉ áp dụng cho timesfm (chậm): dự báo cứ every bước một origin; các bước khác policy fcast:timesfm
-    sẽ dùng tải hôm qua thay thế."""
-    from nfvscale.forecast.neural import NEURAL, model_scales, predict_neural
-    ids = _ids(scn, "all")
-    a, b = scn.split[split]
+    sẽ dùng tải hôm qua thay thế. frame: kết quả build_frame của mọi institution, nếu đã có sẵn."""
+    predict = PREDICTORS[get_model(model).kind]
     t0 = time.time()
-    if model in SIMPLE:
-        df, scales = frame if frame is not None else build_frame(scn, ids)
-        times = pd.DatetimeIndex(df.drop_duplicates("time_idx").sort_values("time_idx")["t"])
-        p = predict_simple(model, df, times[(times >= a) & (times < b)], H, scn.split["train"][1])
-    elif model in NEURAL:
-        df, scales = build_frame(scn, ids, model_scales(scn, model))
-        p = predict_neural(scn, model, ids, a, b, df=df, log=log)
-    elif model == "timesfm":
-        from nfvscale.forecast.foundation import CONTEXT_DEFAULT, predict_timesfm
-        df, scales = frame if frame is not None else build_frame(scn, ids)
-        org = split_origins(df, scn, split, every)
-        log(f"  timesfm: {len(org):,} origin x {len(ids)} institution, nhìn lại {context or CONTEXT_DEFAULT} bước...")
-        p = predict_timesfm(df, org, H, context or CONTEXT_DEFAULT, log=log)
-    else:
-        raise KeyError(f"Không có model '{model}'. Có: {', '.join(ALL_MODELS)}")
-    k = p["series_id"].map({s: v["load"] for s, v in scales.items() if not s.startswith("_")}).to_numpy(float)
-    for q in ("p10", "p50", "p90"):
+    p, scales = predict(scn, model, split, frame or build_frame(scn, scn.all_series), H, every, context, log)
+    k = load_scale(p["series_id"], scales)
+    for q in QUANTILE_COLS:
         p[q] = (p[q].to_numpy(float) * k).astype("float32")
     p = p.sort_values(["series_id", "t", "h"], ignore_index=True)
     out = cache_path(scn, model, split)
@@ -98,9 +89,9 @@ def score(pred: pd.DataFrame, df: pd.DataFrame, scales: dict, mu_rho: float, ste
     p = pred.copy()
     p["t_target"] = p["t"] + pd.to_timedelta((p["h"] - 1) * step_s, unit="s")
     m = p.merge(act.rename(columns={"t": "t_target"}), on=["series_id", "t_target"], how="inner")
-    k = m["series_id"].map({s: v["load"] for s, v in scales.items() if not s.startswith("_")}).to_numpy(float)
+    k = load_scale(m["series_id"], scales)
     load = m["load"].to_numpy(float)
-    p10, p50, p90 = (m[q].to_numpy(float) for q in ("p10", "p50", "p90"))
+    p10, p50, p90 = (m[q].to_numpy(float) for q in QUANTILE_COLS)
     d = (load - p90) / mu_rho
     return pd.DataFrame({
         "series_id": m["series_id"].to_numpy(), "h": m["h"].to_numpy(),
@@ -118,13 +109,13 @@ def _summ(e: pd.DataFrame, H: int) -> dict:
             "width": e["width"].mean()}
 
 
-def bench(scn: Scenario, models: list[str], split: str = "val", which: str = "all", H: int = 6,
+def bench(scn: Scenario, models: list[str], split: str = "val", which: str = "all", H: int = H_DEFAULT,
           use_cache: bool = False, every: int = 1, context: int | None = None, log=print) -> pd.DataFrame:
     """Dự báo (hoặc đọc cache nếu use_cache) rồi chấm điểm theo nhóm institution train / unseen / tất cả.
     Mọi model được chấm trên cùng một tập (institution, origin): nếu một model chỉ có dự báo ở một phần các origin
     (timesfm với every > 1) thì các model khác cũng chỉ được chấm ở các origin đó, để so công bằng."""
-    from nfvscale.forecast.neural import NEURAL, model_scales
-    ids = _ids(scn, "all")
+    from nfvscale.forecast.neural_common import model_scales
+    ids = scn.all_series
     log(f"Đọc tải của {len(ids)} institution ({len(scn.train_series)} train, {len(scn.unseen_series)} unseen)...")
     frame = build_frame(scn, ids)
     df, scales = frame

@@ -317,7 +317,7 @@ def cmd_plot_day(args) -> int:
 
 
 def cmd_forecast_train(args) -> int:
-    from nfvscale.forecast.neural import train
+    from nfvscale.forecast.neural_common import train
     from nfvscale.scenario import load_scenario
 
     scn = load_scenario(args.scenario)
@@ -333,7 +333,8 @@ def cmd_forecast_train(args) -> int:
 
 
 def cmd_forecast_bench(args) -> int:
-    from nfvscale.forecast.bench import bench, checks, forecast_dir
+    from nfvscale.forecast.bench import bench, checks
+    from nfvscale.forecast.runtime import forecast_dir
     from nfvscale.scenario import load_scenario
 
     scn = load_scenario(args.scenario)
@@ -365,7 +366,7 @@ def cmd_forecast_bench(args) -> int:
 
 def cmd_forecast_explain(args) -> int:
     from nfvscale.forecast.explain import CAL_MIN, explain
-    from nfvscale.forecast.neural import is_tft
+    from nfvscale.forecast.registry import is_tft
     from nfvscale.scenario import load_scenario
 
     scn = load_scenario(args.scenario)

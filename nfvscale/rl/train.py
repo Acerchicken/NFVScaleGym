@@ -203,7 +203,8 @@ def _callbacks():
 
 # ---------------------------------------------------------------------------- train
 def _require_cache(scn: Scenario, model: str | None) -> None:
-    from nfvscale.forecast.bench import ALL_MODELS, cache_path
+    from nfvscale.forecast.registry import ALL_MODELS
+    from nfvscale.forecast.runtime import cache_path
     if model in ALL_MODELS:
         missing = [s for s in ("train", "val") if not cache_path(scn, model, s).exists()]
         if missing:

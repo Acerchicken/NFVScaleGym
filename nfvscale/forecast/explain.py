@@ -16,8 +16,8 @@ import json
 import numpy as np
 import pandas as pd
 
-from nfvscale.forecast.bench import forecast_dir
 from nfvscale.forecast.features import KNOWN
+from nfvscale.forecast.runtime import forecast_dir
 from nfvscale.scenario import Scenario
 
 CAL_MIN = 0.01  # điều kiện đạt: calendar feature chiếm ít nhất 1 % weight ở encoder hoặc decoder
@@ -25,7 +25,8 @@ BLUE, ORANGE, INK, MUTED = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e"
 
 
 def explain(scn: Scenario, n_windows: int = 4000, model: str = "tft_q") -> dict:
-    from nfvscale.forecast.neural import explain_tft, known_reals
+    from nfvscale.forecast.models.tft import explain_tft
+    from nfvscale.forecast.neural_common import known_reals
     r = explain_tft(scn, n_windows, model)
     out = forecast_dir(scn) / model
     out.mkdir(parents=True, exist_ok=True)
