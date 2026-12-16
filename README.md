@@ -120,15 +120,18 @@ Danh sách đầy đủ các lệnh, thời gian chạy và cách đọc kết q
 ```
 NFVScaleGym/
 ├─ nfvscale/              mã nguồn, chạy bằng lệnh python -m nfvscale <lệnh>
-│  ├─ data/               tải, chuẩn hóa và kiểm tra dữ liệu (CESNET-TS24, CESNET-AGG23, Vigo KPI)
+│  ├─ cli/                dòng lệnh, mỗi nhóm lệnh một file
+│  ├─ data/               tải, chuẩn hóa và kiểm tra dữ liệu; adapters/ có mỗi bộ dữ liệu một file
 │  ├─ profiles/           các VNF profile (năng lực, giá, startup, SLA), mỗi số liệu đều có nguồn
 │  ├─ sim/                simulator: hàng đợi M/M/1, startup, dao động trong bước, mô phỏng từng gói tin để kiểm chứng
 │  ├─ env/                môi trường Gymnasium NFVScaleEnv, vector quan sát và hàm reward
-│  ├─ policies/           các baseline: static, threshold, hpa, oracle và fcast:<model>
-│  ├─ forecast/           các forecaster (naive, season, Holt-Winters, LSTM, TFT, TimesFM), lệnh bench và explain
+│  ├─ policies/           mỗi policy một file: static, threshold, hpa, oracle, forecast (fcast:<model>), rl
+│  │  └─ modifiers/       các tùy chọn gắn thêm: tăng SARate (aci, b, react), giảm dao động (o1, cd, db, sm)
+│  ├─ forecast/           phần chung của dự báo, lệnh bench và explain; registry.py khai báo tên các forecaster
+│  │  └─ models/          mỗi forecaster một file: naive, seasonal, holt_winters, lstm, tft, timesfm
 │  ├─ rl/                 huấn luyện PPO, DQN, A2C, PPO-Lagrangian bằng Stable-Baselines3
 │  ├─ eval/               evaluate, compare (kiểm định Welch, đường Pareto) và vẽ diễn biến một ngày
-│  └─ exp/                chạy thí nghiệm (run-exp) và xuất báo cáo (report)
+│  └─ exp/                chạy thí nghiệm (run-exp); reports/ có mỗi kiểu báo cáo một file (report)
 ├─ configs/scenarios/     các scenario: dùng chuỗi tải nào, VNF profile nào và chia ngày ra sao
 ├─ configs/experiments/   cấu hình thí nghiệm (TN1 là tn1_forecast, TN2 là tn7_stability)
 ├─ tests/                 unit test

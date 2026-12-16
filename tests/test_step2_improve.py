@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from nfvscale.eval.stability import changes, jitter, n_osc, timeshare
-from nfvscale.policies.tuned import parse_mods
+from nfvscale.policies.modifiers import parse_mods
 
 
 def test_n_osc_counts_quick_reversals_only():

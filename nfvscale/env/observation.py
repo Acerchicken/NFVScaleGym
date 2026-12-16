@@ -31,6 +31,10 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
+from nfvscale.policies.modifiers import ScaleInFilter, parse_mods
+from nfvscale.scenario import lead_steps
+from nfvscale.sim import queueing as Q
+
 ACTIONS = np.array([-2, -1, 0, 1, 2])                    # action "delta": action i thêm ACTIONS[i] instance
 MARGINS = np.array([0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0])  # action "margin": action i chọn hệ số an toàn MARGINS[i]
 ACTION_MODES = ("delta", "margin")
@@ -48,7 +52,7 @@ class ObsConfig:
     horizon: int = 3
     action: str = "delta"
     memory: bool = False   # thêm 2 số: thay đổi số instance ở bước trước / c_max, số bước từ lần đổi gần nhất / 6
-    stabilize: str = ""    # lọc lệnh scale-in như policy "+o1+sm..." (nfvscale/policies/tuned.py), ví dụ "o1"
+    stabilize: str = ""    # lọc lệnh scale-in như policy "+o1+sm..." (nfvscale/policies/modifiers/scale_in.py), ví dụ "o1"
 
     def __post_init__(self):
         if self.action not in ACTION_MODES:
@@ -132,11 +136,9 @@ class ActionMap:
         self.lead, self.burst = 0, 1.0
         self.filter = None
         if cfg.stabilize:
-            from nfvscale.policies.tuned import ScaleInFilter, parse_mods
             self.filter = ScaleInFilter(parse_mods(cfg.stabilize), forecaster)
 
     def reset(self, run) -> None:
-        from nfvscale.env.episode import lead_steps
         self.lead, self.burst = lead_steps(run.scn), run.intra.burst()
         if self.filter is not None:
             self.filter.reset(run)
@@ -159,7 +161,6 @@ class ActionMap:
         a = int(action)
         if self.cfg.action == "delta":
             return int(run.sim.c_total + ACTIONS[a])
-        from nfvscale.sim import queueing as Q
         p = run.scn.profile
         load = max(0.0, MARGINS[a] * self.reference_load(run) * self.burst)
         return int(Q.c_need(load, p.capacity, p.rho_sla))

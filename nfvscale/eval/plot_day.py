@@ -7,11 +7,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from nfvscale.plotting import pyplot, save
+
 
 def plot_day(run_dir: Path, day: str, series: str | None = None) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
 
     run_dir = Path(run_dir)
     meta = json.loads((run_dir / "meta.json").read_text(encoding="utf-8"))
@@ -45,9 +45,6 @@ def plot_day(run_dir: Path, day: str, series: str | None = None) -> Path:
     bx.set_xlabel("giờ trong ngày (UTC)")
     bx.set_xticks(np.arange(0, 25, 3))
     bx.grid(alpha=0.3)
-    fig.tight_layout()
     out = run_dir / "plots" / f"day_{pd.Timestamp(day):%Y-%m-%d}_{series}.png"
     out.parent.mkdir(exist_ok=True)
-    fig.savefig(out)
-    plt.close(fig)
-    return out
+    return save(fig, out)

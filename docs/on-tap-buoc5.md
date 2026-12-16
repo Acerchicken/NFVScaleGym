@@ -1,7 +1,7 @@
 # Ôn tập bước 5: forecaster và forecast-bench
 
 File này gom các câu Duong hỏi khi đọc và chạy bước 5 của kế hoạch NFVScaleGym, kèm câu trả lời và vài câu tự kiểm tra.
-Câu mới sẽ được thêm vào cuối file. Code liên quan: `nfvscale/forecast/bench.py`, `nfvscale/forecast/simple.py`,
+Câu mới sẽ được thêm vào cuối file. Code liên quan: `nfvscale/forecast/bench.py`, `nfvscale/forecast/models/`,
 `nfvscale/profiles/fw_cnf_quarter.yaml`, `nfvscale/profiles/__init__.py`.
 
 Bảng dùng làm ví dụ trong file là kết quả chạy val set ngày 02/11 (26 institution, 28 ngày), nhóm `all`:
@@ -106,7 +106,7 @@ cấp c = trần(P90 × b ÷ 2.746,5) instance. Ví dụ P90 = 20.000 pps, b = 1
 ## Câu 3. season_day, season_week, holt_winters lấy ở đâu ra? Tài liệu có đề cập không?
 
 **Có trong code**: cả bốn bộ đơn giản (naive, season_day, season_week, holt_winters) nằm trong
-`nfvscale/forecast/simple.py`, tự viết bằng numpy, không train gì cả. Chúng là **baseline** (mốc so sánh):
+`nfvscale/forecast/models/` (`naive.py`, `seasonal.py`, `holt_winters.py`), tự viết bằng numpy, không train gì cả. Chúng là **baseline** (mốc so sánh):
 TFT và LSTM phải thắng được chúng thì mới đáng dùng.
 
 **Có trong kế hoạch, nhưng bằng chữ chứ không bằng tên code**: mục 7 "Forecaster" của file kế hoạch viết

@@ -16,6 +16,8 @@ import time
 import numpy as np
 import pandas as pd
 
+from nfvscale.forecast.tables import QUANTILE_COLS, load_matrix, long_table, time_axis
+
 REPO_ID = "google/timesfm-2.5-200m-pytorch"
 CONTEXT_DEFAULT = 1024   # hơn 1 tuần (1.008 bước): thấy được cùng giờ tuần trước
 QI = {"p10": 1, "p50": 5, "p90": 9}   # vị trí trong mảng quantile: [trung bình, P10, P20, ..., P90]
@@ -35,20 +37,21 @@ def load_timesfm(context: int, H: int, batch_size: int = 64):
     model.compile(timesfm.ForecastConfig(
         max_context=int(np.ceil(context / 32) * 32), max_horizon=max(128, H), normalize_inputs=True,
         use_continuous_quantile_head=True,
-        force_flip_invariance=False,  # tải không âm nên không cần; tắt đi thì nhanh gấp đôi infer_is_positive=True,
+        force_flip_invariance=False,  # tải không âm nên không cần; tắt đi thì nhanh gấp đôi
+        infer_is_positive=True,
         fix_quantile_crossing=True, per_core_batch_size=batch_size))
     return model
 
 
-def predict_timesfm(df: pd.DataFrame, origins: pd.DatetimeIndex, H: int, context: int = CONTEXT_DEFAULT,
-                    batch_size: int = 64, chunk: int = 4096, model=None, log=print) -> pd.DataFrame:
+def predict(df: pd.DataFrame, origins: pd.DatetimeIndex, H: int, context: int | None = None,
+            batch_size: int = 64, chunk: int = 4096, model=None, log=print) -> pd.DataFrame:
     """Dự báo cho mọi chuỗi trong df tại các origin (bước đầu tiên được dự báo), chỉ dùng dữ liệu trước origin.
     Trả về bảng dài series_id, t, h, p10, p50, p90 trên thang y (tải chia trung vị train), như predict_simple."""
+    context = context or CONTEXT_DEFAULT
+    ids, Y = load_matrix(df)
+    log(f"  timesfm: {len(origins):,} origin x {len(ids)} institution, nhìn lại {context} bước...")
     model = model or load_timesfm(context, H, batch_size)
-    piv = df.pivot(index="series_id", columns="time_idx", values="y")
-    ids = list(piv.index.astype(str))
-    Y = piv.to_numpy(np.float64)
-    times = pd.DatetimeIndex(df.drop_duplicates("time_idx").sort_values("time_idx")["t"])
+    times = time_axis(df)
     sel = np.searchsorted(times, origins)
     sel = sel[(sel >= 1) & (sel < len(times))]
     jobs = [(s, i) for s in range(len(ids)) for i in sel]
@@ -59,17 +62,11 @@ def predict_timesfm(df: pd.DataFrame, origins: pd.DatetimeIndex, H: int, context
         inputs = [Y[s, max(0, i - context):i] for s, i in part]
         _, q = model.forecast(H, inputs)
         q = np.asarray(q)[:, :H, :]
-        out[a:a + len(part)] = np.stack([q[..., QI[k]] for k in ("p10", "p50", "p90")], axis=-1)
+        out[a:a + len(part)] = np.stack([q[..., QI[k]] for k in QUANTILE_COLS], axis=-1)
         done = a + len(part)
         rate = done / max(time.time() - t0, 1e-9)
         log(f"    timesfm {done:,}/{len(jobs):,} lần dự báo, {rate:,.0f} lần/giây, "
             f"còn khoảng {(len(jobs) - done) / rate / 60:.1f} phút")
     out = np.maximum(out, 0.0)
     out.sort(axis=-1)  # bảo đảm P10 <= P50 <= P90
-    n = len(jobs)
-    return pd.DataFrame({
-        "series_id": np.repeat([ids[s] for s, _ in jobs], H),
-        "t": pd.to_datetime(np.repeat(times[[i for _, i in jobs]].values, H), utc=True),
-        "h": np.tile(np.arange(1, H + 1), n),
-        "p10": out[:, :, 0].reshape(-1), "p50": out[:, :, 1].reshape(-1), "p90": out[:, :, 2].reshape(-1),
-    })
+    return long_table([ids[s] for s, _ in jobs], times[[i for _, i in jobs]].values, out)

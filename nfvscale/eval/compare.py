@@ -10,6 +10,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from nfvscale.plotting import pyplot, save
+
 METRICS = {
     "violation_rate": "vi phạm V̄",
     "drop_rate": "packet loss",
@@ -159,9 +161,7 @@ def sanity(m: pd.DataFrame) -> list[dict]:
 
 
 def pareto_png(m: pd.DataFrame, s: pd.DataFrame, path: Path, title: str) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
     fig, ax = plt.subplots(figsize=(6.4, 4.4), dpi=130)
     for p in m.index:
         ax.errorbar(m.loc[p, "inst_hours"], 100 * m.loc[p, "violation_rate"], xerr=s.loc[p, "inst_hours"],
@@ -172,10 +172,7 @@ def pareto_png(m: pd.DataFrame, s: pd.DataFrame, path: Path, title: str) -> Path
     ax.set_ylabel("vi phạm SLA (% thời gian)")
     ax.set_title(title, fontsize=10)
     ax.grid(alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
-    return path
+    return save(fig, path)
 
 
 def compare(run_dir: Path, ref: str | None = None) -> dict:

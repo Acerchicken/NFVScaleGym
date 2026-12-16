@@ -137,3 +137,8 @@ def instance_bounds(scn: Scenario, train_load: pd.Series) -> tuple[int, int]:
     p99 = float(np.nanpercentile(train_load.to_numpy(float), 99)) if len(train_load) else 0.0
     c_peak = max(1, math.ceil(p99 / (scn.profile.capacity * scn.profile.rho_sla)))
     return scn.c_min, max(scn.c_min + 1, math.ceil(scn.c_max_factor * c_peak))
+
+
+def lead_steps(scn: Scenario) -> int:
+    """Số bước phải đặt trước để instance mới kịp sẵn sàng (theo p90 của startup time)."""
+    return int(math.ceil(scn.profile.startup.p90_s / scn.step_s)) if scn.profile.startup.p90_s > 0 else 0
