@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 
 from nfvscale.env.observation import ActionMap, ObsConfig, observe
-from nfvscale.policies.baselines import Policy
+from nfvscale.forecast import make_forecaster
+from nfvscale.policies.base import Policy
 from nfvscale.rl.spec import RLSpec
 
 
@@ -57,7 +58,6 @@ class RLPolicy(Policy):
             info = json.loads((d / "train_info.json").read_text(encoding="utf-8"))
             cfg = ObsConfig(**info["obs"])
             if cfg.forecast and self._forecaster is None:
-                from nfvscale.forecast import make_forecaster
                 self._forecaster = make_forecaster(cfg.forecast)
             model = algo_class(self.spec.sb3_algo).load(d / "model_best.zip", device="cpu")
             self._loaded[k] = ModelPolicy(model, cfg, self._forecaster, self.name)
@@ -73,4 +73,3 @@ class RLPolicy(Policy):
     @property
     def forecaster(self):
         return self._forecaster
-

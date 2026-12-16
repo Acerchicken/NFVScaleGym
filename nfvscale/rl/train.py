@@ -223,7 +223,7 @@ def train_one(scn: Scenario, spec: RLSpec, seed: int, cfg: TrainConfig, log=prin
 
     from nfvscale.env.gym_env import NFVScaleEnv
     from nfvscale.forecast import make_forecaster
-    from nfvscale.rl.policy import ModelPolicy, algo_class
+    from nfvscale.policies.rl import ModelPolicy, algo_class
 
     torch.set_num_threads(threads)
     out = spec.seed_dir(scn.name, seed)

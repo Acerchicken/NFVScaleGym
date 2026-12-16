@@ -591,7 +591,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="delta: thêm -2..+2 instance (mặc định); margin: chọn hệ số an toàn nhân với tải tham chiếu")
     tr.add_argument("--memory", action="store_true", help="thêm hành động trước vào quan sát (2 số)")
     tr.add_argument("--stabilize", help="lọc lệnh scale-in khi train và evaluate, ví dụ o1 hoặc o1+sm "
-                                        "(xem nfvscale/policies/tuned.py)")
+                                        "(xem nfvscale/policies/modifiers/scale_in.py)")
     tr.add_argument("--w-v", type=float, help="weight của V trong reward (mặc định 10)")
     tr.add_argument("--c-ref", type=float, help="chia chi phí cho hằng số chung này thay vì c_max của từng "
                                                  "institution, ví dụ 10")

@@ -5,7 +5,6 @@ và cùng startup time khi cùng seed.
 """
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -160,8 +159,3 @@ def _stable_hash(s: str) -> int:
     for ch in s.encode("utf-8"):
         h = (h * 131 + ch) % 2_147_483_647
     return h
-
-
-def lead_steps(scn: Scenario) -> int:
-    """Số bước phải đặt trước để instance mới kịp sẵn sàng (theo p90 của startup time)."""
-    return int(math.ceil(scn.profile.startup.p90_s / scn.step_s)) if scn.profile.startup.p90_s > 0 else 0
