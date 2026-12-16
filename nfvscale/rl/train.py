@@ -21,190 +21,25 @@ from __future__ import annotations
 import json
 import math
 import time
-from dataclasses import asdict, dataclass, field, replace
-from pathlib import Path
+from dataclasses import replace
 
-import numpy as np
 import pandas as pd
 
 from nfvscale.env.episode import ScenarioData
-from nfvscale.env.observation import ObsConfig, RewardWeights, episode_reward
-from nfvscale.eval.run import episode_row, run_episode
+from nfvscale.env.observation import ObsConfig
+from nfvscale.forecast import make_forecaster
+from nfvscale.forecast.registry import ALL_MODELS
+from nfvscale.forecast.runtime import cache_path
+from nfvscale.policies.rl import ModelPolicy
+from nfvscale.rl.config import HYPER, TrainConfig, algo_class
 from nfvscale.rl.spec import RLSpec
+from nfvscale.rl.validation import converged, score_policy, val_days, write_reference
 from nfvscale.scenario import Scenario
 from nfvscale.stamp import stamp
-
-# Tham số của từng thuật toán (gần mặc định của Stable-Baselines3). PPO: mỗi rollout 576 bước x 4 môi trường
-# = 16 ngày, chia batch 288 bước (2 ngày).
-HYPER = {
-    "ppo": dict(n_steps=576, batch_size=288, n_epochs=10, learning_rate=3e-4, gamma=0.99, gae_lambda=0.95,
-                clip_range=0.2, ent_coef=0.01, policy_kwargs=dict(net_arch=[64, 64])),
-    "a2c": dict(n_steps=16, learning_rate=7e-4, gamma=0.99, gae_lambda=1.0, ent_coef=0.01,
-                policy_kwargs=dict(net_arch=[64, 64])),
-    "dqn": dict(buffer_size=200_000, learning_starts=10_000, batch_size=128, learning_rate=1e-4, gamma=0.99,
-                train_freq=4, target_update_interval=2_000, exploration_fraction=0.2, exploration_final_eps=0.02,
-                policy_kwargs=dict(net_arch=[64, 64])),
-}
-CONVERGE_TOL = 0.05   # "đi ngang": reward trung bình 10 % episode cuối lệch 10 % trước đó không quá 5 %
-
-
-@dataclass
-class TrainConfig:
-    timesteps: int = 500_000
-    n_envs: int = 4
-    eval_every: int = 25_000
-    val_days: int = 3                 # số ngày val mỗi institution dùng để chọn checkpoint
-    calendar: bool = True
-    horizon: int = 3                  # số bước dự báo đưa vào quan sát
-    action: str = "delta"            # delta (thêm -2..+2) | margin (chọn hệ số an toàn), xem env/observation.py
-    memory: bool = False              # thêm hành động trước vào quan sát (ObsConfig.memory)
-    stabilize: str = ""               # lọc scale-in khi train và evaluate, ví dụ "o1" (ObsConfig.stabilize)
-    weights: RewardWeights = field(default_factory=RewardWeights)
-    v_max: float = 0.01               # ppo_lag: tỉ lệ vi phạm cho phép
-    eta: float = 50.0                 # ppo_lag: tốc độ cập nhật beta
-    quick: bool = False
-
-    @classmethod
-    def make(cls, quick: bool = False, **kw) -> TrainConfig:
-        """quick: 20.000 bước, chấm val mỗi 5.000 bước trên 1 ngày mỗi institution (vài phút, chỉ để thử)."""
-        base = cls(timesteps=20_000, eval_every=5_000, val_days=1, quick=True) if quick else cls()
-        return replace(base, **{k: v for k, v in kw.items() if v is not None})
-
-    def as_dict(self) -> dict:
-        return asdict(self)
-
-
-# ---------------------------------------------------------------------------- chấm trên val
-@dataclass
-class ValResult:
-    violation: float
-    inst_hours: float
-    reward: float
-
-    def score(self, lagrangian: bool, v_max: float) -> tuple:
-        """Điểm để chọn checkpoint (lớn hơn là tốt hơn). Thường: reward. ppo_lag: trong các checkpoint có
-        V ≤ V_max thì lấy cái rẻ nhất; chưa có cái nào đạt thì lấy cái vi phạm ít nhất."""
-        if not lagrangian:
-            return (self.reward,)
-        ok = self.violation <= v_max
-        return (ok, -self.inst_hours if ok else -self.violation)
-
-
-def val_days(data: ScenarioData, per_series: int) -> list:
-    """per_series ngày của val set cho mỗi institution, rải đều trong tập (cố định, để mọi checkpoint chấm như nhau)."""
-    by_sid: dict[str, list] = {}
-    for d in data.days("val"):
-        by_sid.setdefault(d.series.series_id, []).append(d)
-    out = []
-    for days in by_sid.values():
-        idx = np.unique(np.linspace(0, len(days) - 1, per_series).round().astype(int))
-        out += [days[i] for i in idx]
-    return out
-
-
-def score_policy(scn: Scenario, days: list, policy, weights: RewardWeights, seed: int = 0, intra=None) -> ValResult:
-    intra = intra or scn.make_intrastep()
-    rows, rewards = [], []
-    for dd in days:
-        run = run_episode(scn, dd, policy, intra, seed)
-        rows.append(episode_row(run, policy.name, seed))
-        rewards.append(episode_reward(run, weights))
-    df = pd.DataFrame(rows)
-    return ValResult(float(df["violation_rate"].mean()), float(df["inst_hours"].mean()), float(np.mean(rewards)))
-
-
-def converged(rewards: np.ndarray) -> dict:
-    """Điều kiện hội tụ (bước 6): reward episode tăng rồi đi ngang.
-    tăng:      trung bình 20 % episode cuối > trung bình 20 % episode đầu
-    đi ngang:  trung bình 10 % cuối lệch trung bình 10 % trước đó không quá 5 %"""
-    n = len(rewards)
-    if n < 20:
-        return {"converged": False, "reason": f"quá ít episode ({n})"}
-    k = n // 10
-    first, last2 = rewards[:2 * k].mean(), rewards[-2 * k:].mean()
-    last, prev = rewards[-k:].mean(), rewards[-2 * k:-k].mean()
-    rose = last2 > first
-    flat = abs(last - prev) <= CONVERGE_TOL * abs(last)
-    return {"converged": bool(rose and flat), "rose": bool(rose), "flat": bool(flat),
-            "reward_first20": float(first), "reward_last10": float(last), "reward_prev10": float(prev)}
-
-
-# ---------------------------------------------------------------------------- callback
-def _callbacks():
-    """Hai callback, tạo trong hàm để chỉ cần stable-baselines3 khi thật sự train."""
-    from stable_baselines3.common.callbacks import BaseCallback
-
-    class ValCallback(BaseCallback):
-        """Chấm val định kỳ, giữ checkpoint tốt nhất, ghi reward từng episode train."""
-
-        def __init__(self, evaluate, every: int, out: Path, spec: RLSpec, cfg: TrainConfig, log):
-            super().__init__()
-            self.evaluate, self.every, self.out, self.spec, self.cfg, self.log = evaluate, every, out, spec, cfg, log
-            self.next_eval, self.best, self.best_step = every, None, 0
-            self.val_rows: list[dict] = []
-            self.episodes: list[tuple[int, float]] = []
-            self.t0 = time.time()
-
-        def _on_training_start(self) -> None:
-            self._validate()   # điểm của policy chưa học gì, làm mốc
-
-        def _on_step(self) -> bool:
-            for info in self.locals.get("infos", []):
-                if "episode" in info:
-                    self.episodes.append((self.num_timesteps, float(info["episode"]["r"])))
-            if self.num_timesteps >= self.next_eval:
-                self._validate()
-                self.next_eval += self.every
-            return True
-
-        def _on_training_end(self) -> None:
-            if not self.val_rows or self.val_rows[-1]["timesteps"] != self.num_timesteps:
-                self._validate()
-
-        def _validate(self) -> None:
-            r = self.evaluate(self.model)
-            score = r.score(self.spec.lagrangian, self.cfg.v_max)
-            better = self.best is None or score > self.best
-            if better:
-                self.best, self.best_step = score, self.num_timesteps
-                self.model.save(self.out / "model_best.zip")
-            row = {"timesteps": self.num_timesteps, **asdict(r), "best": better,
-                   "seconds": round(time.time() - self.t0)}
-            self.val_rows.append(row)
-            for k, v in asdict(r).items():
-                self.logger.record(f"val/{k}", v)
-            self.logger.dump(self.num_timesteps)
-            self.log(f"    {self.num_timesteps:>9,} bước  val: V {r.violation:6.2%}  {r.inst_hours:7.2f} instance-hours"
-                     f"  reward {r.reward:8.2f}{'  (tốt nhất)' if better else ''}  [{row['seconds']} s]")
-
-    class LagrangeCallback(BaseCallback):
-        """ppo_lag: cập nhật weight của V sau mỗi rollout (CT13)."""
-
-        def __init__(self, beta: float, eta: float, v_max: float):
-            super().__init__()
-            self.beta, self.eta, self.v_max, self._v = beta, eta, v_max, []
-
-        def _on_step(self) -> bool:
-            self._v += [info["V"] for info in self.locals.get("infos", []) if "V" in info]
-            return True
-
-        def _on_rollout_end(self) -> None:
-            if not self._v:
-                return
-            v_bar = float(np.mean(self._v))
-            self.beta = max(0.0, self.beta + self.eta * (v_bar - self.v_max))
-            self.training_env.env_method("set_violation_weight", self.beta)
-            self.logger.record("lagrange/beta", self.beta)
-            self.logger.record("lagrange/V_rollout", v_bar)
-            self._v = []
-
-    return ValCallback, LagrangeCallback
 
 
 # ---------------------------------------------------------------------------- train
 def _require_cache(scn: Scenario, model: str | None) -> None:
-    from nfvscale.forecast.registry import ALL_MODELS
-    from nfvscale.forecast.runtime import cache_path
     if model in ALL_MODELS:
         missing = [s for s in ("train", "val") if not cache_path(scn, model, s).exists()]
         if missing:
@@ -222,8 +57,7 @@ def train_one(scn: Scenario, spec: RLSpec, seed: int, cfg: TrainConfig, log=prin
     from stable_baselines3.common.vec_env import DummyVecEnv
 
     from nfvscale.env.gym_env import NFVScaleEnv
-    from nfvscale.forecast import make_forecaster
-    from nfvscale.policies.rl import ModelPolicy, algo_class
+    from nfvscale.rl.callbacks import LagrangeCallback, ValCallback
 
     torch.set_num_threads(threads)
     out = spec.seed_dir(scn.name, seed)
@@ -250,7 +84,6 @@ def train_one(scn: Scenario, spec: RLSpec, seed: int, cfg: TrainConfig, log=prin
     def evaluate(m):
         return score_policy(scn, days, ModelPolicy(m, obs_cfg, forecaster, str(spec)), cfg.weights, intra=intra)
 
-    ValCallback, LagrangeCallback = _callbacks()
     val_cb = ValCallback(evaluate, cfg.eval_every, out, spec, cfg, log)
     cbs = [val_cb]
     if spec.lagrangian:
@@ -303,19 +136,6 @@ def train(scn: Scenario, spec: str | RLSpec, seeds: list[int], cfg: TrainConfig 
         for s in seeds:
             train_one(scn, spec, s, cfg, log)
     return summarize(scn, spec)
-
-
-def write_reference(scn: Scenario, spec: RLSpec, cfg: TrainConfig) -> dict:
-    """Điểm của threshold và hpa trên đúng tập ngày val dùng để chọn checkpoint."""
-    from nfvscale.policies import make_policy
-    data = ScenarioData(scn, "train")
-    days = val_days(data, cfg.val_days)
-    ref = {}
-    for name in ("threshold", "hpa"):
-        ref[name] = asdict(score_policy(scn, days, make_policy(name), cfg.weights))
-    ref["val_days"] = len(days)
-    (spec.run_dir(scn.name) / "reference.json").write_text(json.dumps(ref, indent=1), encoding="utf-8")
-    return ref
 
 
 # ---------------------------------------------------------------------------- tổng kết

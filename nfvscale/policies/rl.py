@@ -11,14 +11,8 @@ import json
 from nfvscale.env.observation import ActionMap, ObsConfig, observe
 from nfvscale.forecast import make_forecaster
 from nfvscale.policies.base import Policy
+from nfvscale.rl.config import algo_class
 from nfvscale.rl.spec import RLSpec
-
-
-def algo_class(name: str):
-    import torch
-    from stable_baselines3 import A2C, DQN, PPO
-    torch.set_num_threads(1)  # mạng nhỏ: 1 luồng nhanh hơn nhiều luồng tranh nhau (xem train.train_one)
-    return {"ppo": PPO, "dqn": DQN, "a2c": A2C}[name]
 
 
 class ModelPolicy(Policy):

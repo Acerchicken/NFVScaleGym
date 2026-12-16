@@ -1,13 +1,13 @@
-"""Danh sách bộ dữ liệu. Thêm bộ mới: viết adapter rồi thêm một dòng vào REGISTRY."""
+"""Danh sách bộ dữ liệu. Thêm bộ mới: viết adapter trong nfvscale/data/adapters/ rồi thêm một dòng vào REGISTRY."""
 from __future__ import annotations
 
 from nfvscale.data.base import DatasetAdapter, load_processed  # noqa: F401
 
 
 def _registry():
-    from nfvscale.data.cesnet_agg23 import CesnetAGG23
-    from nfvscale.data.cesnet_ts24 import CesnetTS24
-    from nfvscale.data.vigo_kpi import VigoKPI
+    from nfvscale.data.adapters.cesnet_agg23 import CesnetAGG23
+    from nfvscale.data.adapters.cesnet_ts24 import CesnetTS24
+    from nfvscale.data.adapters.vigo_kpi import VigoKPI
 
     return {
         "cesnet_ts24": lambda **kw: CesnetTS24(**kw),
