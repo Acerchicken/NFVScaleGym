@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from nfvscale.cli import main
-from nfvscale.exp.report import family
+from nfvscale.exp.reports.common import family
 from nfvscale.exp.runner import load_experiment, variants_of
 from test_phase4_env import fake_scn  # noqa: F401
 

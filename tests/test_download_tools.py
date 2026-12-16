@@ -38,7 +38,7 @@ def test_import_file_joins_parts_and_checks_hash(fake_ts24, tmp_path, monkeypatc
 
 
 def test_download_retries_until_success(env_dirs, monkeypatch, capsys):
-    from nfvscale.data.cesnet_ts24 import CesnetTS24
+    from nfvscale.data.adapters.cesnet_ts24 import CesnetTS24
     calls = {"n": 0}
     out_file = env_dirs / "done.h5"
     out_file.write_bytes(b"x")

@@ -84,7 +84,7 @@ def experiments_root(quick: bool = False) -> Path:
 
 # ---------------------------------------------------------------------------- các loại bước
 def step_forecast_train(st: dict, ctx: Context) -> dict:
-    from nfvscale.forecast.neural import runs_dir, train
+    from nfvscale.forecast.neural_common import runs_dir, train
     model = st["model"]
     if (runs_dir(ctx.scn, model) / "best.ckpt").exists() and not ctx.force:
         ctx.log(f"  {model} đã train, bỏ qua (thêm --force để train lại)")
@@ -94,7 +94,8 @@ def step_forecast_train(st: dict, ctx: Context) -> dict:
 
 
 def step_forecast_bench(st: dict, ctx: Context) -> dict:
-    from nfvscale.forecast.bench import bench, forecast_dir
+    from nfvscale.forecast.bench import bench
+    from nfvscale.forecast.runtime import forecast_dir
     split = st.get("split", "test")
     res = bench(ctx.scn, st["models"], split, st.get("series", "all"), use_cache=ctx.quick or st.get("use_cache", False),
                 every=st.get("every", 1), log=ctx.log)

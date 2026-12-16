@@ -27,8 +27,6 @@ from nfvscale.scenario import Scenario
 
 TZ = "Europe/Prague"
 KNOWN = ["hour_sin", "hour_cos", "dow_sin", "dow_cos", "holiday", "school_break"]
-UNKNOWN = ["ly", "flows"]   # ly = log(1 + y): model học trên thang log để vài đỉnh rất cao không lấn át
-STATIC = ["series_id", "size_class"]
 MAX_MISSING = 0.05
 
 
@@ -48,7 +46,7 @@ def easter(year: int) -> dt.date:
 
 
 def czech_holidays(years) -> set[dt.date]:
-    """Ngày lễ nghỉ của Cộng hòa Séc: 13 ngày cố định + Thứ Sáu Tuần Thánh + Thứ Hai Phục sinh."""
+    """Ngày lễ nghỉ của Cộng hòa Séc: 13 ngày, gồm 11 ngày cố định + Thứ Sáu Tuần Thánh + Thứ Hai Phục sinh."""
     fixed = [(1, 1), (5, 1), (5, 8), (7, 5), (7, 6), (9, 28), (10, 28), (11, 17), (12, 24), (12, 25), (12, 26)]
     out = set()
     for y in years:

@@ -23,19 +23,25 @@ class IntraStep:
     def enabled(self) -> bool:
         return self.windows is not None and self.k > 1
 
-    def burst(self) -> float:
-        """Hệ số đỉnh trong bước: trung vị của (phút cao nhất / trung bình bước) trong kho, có tính amplify.
-        Ví dụ 1,15: phút cao nhất thường cao hơn trung bình 10 phút khoảng 15 %. Không có dao động thì 1."""
+    def burst(self, q: float | None = None) -> float:
+        """Hệ số đỉnh trong bước: trung vị của (phút cao nhất / trung bình bước) trong kho, có tính amplify; q khác None
+        thì lấy quantile q % thay cho trung vị. Ví dụ 1,15: phút cao nhất thường cao hơn trung bình 10 phút khoảng
+        15 %. Không có dao động thì 1."""
+        if not self.enabled:
+            return 1.0
+        if q is not None:
+            return float(np.quantile(self._peaks(), q / 100.0))
         if not hasattr(self, "_burst"):
-            if not self.enabled:
-                self._burst = 1.0
-            else:
-                w = self.windows
-                if self.amplify != 1.0:
-                    w = np.maximum(0.0, 1.0 + self.amplify * (w - 1.0))
-                    w = w / w.mean(axis=1, keepdims=True)
-                self._burst = float(np.median(w.max(axis=1)))
+            self._burst = float(np.median(self._peaks()))
         return self._burst
+
+    def _peaks(self) -> np.ndarray:
+        """Phút cao nhất / trung bình bước của từng khung trong kho, sau khi phóng đại."""
+        w = self.windows
+        if self.amplify != 1.0:
+            w = np.maximum(0.0, 1.0 + self.amplify * (w - 1.0))
+            w = w / w.mean(axis=1, keepdims=True)
+        return w.max(axis=1)
 
     @classmethod
     def flat(cls, k: int) -> "IntraStep":

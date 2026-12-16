@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from nfvscale.paths import processed_dir, results_root
+from nfvscale.plotting import pyplot
 from nfvscale.profiles import VNFProfile
 
 MAX_MISSING = 0.05
@@ -74,9 +75,7 @@ def _fig_to_b64(fig) -> str:
 
 
 def _plots(df: pd.DataFrame, summ: pd.DataFrame, meta: dict, prof: VNFProfile) -> list[tuple[str, str]]:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    plt = pyplot()
 
     figs = []
     s = summ.dropna(subset=["c_peak"]) if "c_peak" in summ else summ.iloc[0:0]

@@ -29,7 +29,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from nfvscale.forecast.bench import cache_path, forecast_dir  # noqa: E402
+from nfvscale.forecast.runtime import cache_path, forecast_dir  # noqa: E402
 from nfvscale.paths import runs_root  # noqa: E402
 from nfvscale.scenario import load_scenario, read_series  # noqa: E402
 

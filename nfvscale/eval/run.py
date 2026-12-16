@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -68,6 +69,18 @@ def step_frame(run: EpisodeRun, policy: str) -> pd.DataFrame:
     return df
 
 
+def first_days(days: list, n: int) -> list:
+    """Chỉ giữ n ngày đầu của mỗi institution."""
+    count: Counter = Counter()
+    out = []
+    for d in days:
+        sid = d.series.series_id
+        count[sid] += 1
+        if count[sid] <= n:
+            out.append(d)
+    return out
+
+
 def evaluate(scn: Scenario, policies: list[str], split: str = "val", seeds: list[int] | None = None,
              which: str = "train", max_days: int | None = None, out_dir: Path | None = None,
              log=print) -> Path:
@@ -77,9 +90,7 @@ def evaluate(scn: Scenario, policies: list[str], split: str = "val", seeds: list
     data = ScenarioData(scn, which)
     days = data.days(split)
     if max_days:
-        keep = {}
-        days = [d for d in days if keep.setdefault(d.series.series_id, []).append(d) or
-                len(keep[d.series.series_id]) <= max_days]
+        days = first_days(days, max_days)
     if not days:
         raise ValueError(f"Không có ngày nào dùng được trong tập {split}")
     intra = scn.make_intrastep()

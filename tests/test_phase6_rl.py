@@ -8,12 +8,11 @@ import pytest
 
 from nfvscale.cli import main
 from nfvscale.env import EpisodeRun, ObsConfig, RewardWeights, ScenarioData, observe
-from nfvscale.env.episode import lead_steps
 from nfvscale.env.observation import episode_reward
 from nfvscale.policies import make_policy
-from nfvscale.policies.baselines import quantile_weight
+from nfvscale.policies.forecast import quantile_weight
 from nfvscale.rl.spec import RLSpec, is_rl
-from nfvscale.scenario import load_scenario, with_overrides
+from nfvscale.scenario import lead_steps, load_scenario, with_overrides
 from test_phase4_env import fake_scn  # noqa: F401
 
 pytest.importorskip("stable_baselines3")

@@ -16,16 +16,18 @@ import json
 import numpy as np
 import pandas as pd
 
-from nfvscale.forecast.bench import forecast_dir
 from nfvscale.forecast.features import KNOWN
+from nfvscale.forecast.runtime import forecast_dir
+from nfvscale.plotting import GRID, INK, MUTED, PALETTE, hide_spines, pyplot, save
 from nfvscale.scenario import Scenario
 
 CAL_MIN = 0.01  # điều kiện đạt: calendar feature chiếm ít nhất 1 % weight ở encoder hoặc decoder
-BLUE, ORANGE, INK, MUTED = "#2a78d6", "#eb6834", "#0b0b0b", "#52514e"
+BLUE, ORANGE = PALETTE[:2]
 
 
 def explain(scn: Scenario, n_windows: int = 4000, model: str = "tft_q") -> dict:
-    from nfvscale.forecast.neural import explain_tft, known_reals
+    from nfvscale.forecast.models.tft import explain_tft
+    from nfvscale.forecast.neural_common import known_reals
     r = explain_tft(scn, n_windows, model)
     out = forecast_dir(scn) / model
     out.mkdir(parents=True, exist_ok=True)
@@ -48,10 +50,8 @@ def explain(scn: Scenario, n_windows: int = 4000, model: str = "tft_q") -> dict:
 
 
 def _plot(tab: pd.DataFrame, lags, att, path):
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
     from matplotlib.patches import Patch
+    plt = pyplot()
 
     fig, axes = plt.subplots(1, 4, figsize=(17, 4.6), gridspec_kw={"width_ratios": [1, 1.2, 1.2, 1.8]})
     titles = {"static": "Static feature", "encoder": "Nhìn lại 144 bước", "decoder": "H bước tới (biết trước)"}
@@ -64,8 +64,7 @@ def _plot(tab: pd.DataFrame, lags, att, path):
         ax.set_xlim(0, max(1e-3, t["weight"].max()) * 1.3)
         ax.tick_params(labelsize=8, colors=MUTED)
         ax.xaxis.set_visible(False)
-        for s in ("top", "right", "bottom"):
-            ax.spines[s].set_visible(False)
+        hide_spines(ax, "top", "right", "bottom")
     axes[0].legend(handles=[Patch(color=ORANGE, label="calendar feature"), Patch(color=BLUE, label="biến khác")],
                    fontsize=8, frameon=False, loc="lower right")
     ax = axes[3]
@@ -79,10 +78,6 @@ def _plot(tab: pd.DataFrame, lags, att, path):
             ax.text(x, ax.get_ylim()[1], lab, fontsize=7, color=MUTED, ha="right" if x == lags.max() else "center",
                     va="bottom")
     ax.tick_params(labelsize=8, colors=MUTED)
-    ax.grid(axis="y", color="#ecebe6", lw=0.8)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(path, dpi=130)
-    plt.close(fig)
-    return path
+    ax.grid(axis="y", color=GRID, lw=0.8)
+    hide_spines(ax, "top", "right")
+    return save(fig, path, dpi=130)

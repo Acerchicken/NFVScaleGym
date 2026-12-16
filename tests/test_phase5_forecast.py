@@ -8,7 +8,8 @@ import pytest
 
 from nfvscale.cli import main
 from nfvscale.forecast.features import build_frame, calendar, czech_holidays, easter
-from nfvscale.forecast.simple import DAY, WEEK, _point
+from nfvscale.forecast.registry import DAY, WEEK
+from nfvscale.forecast.simple_common import point_forecast
 from nfvscale.scenario import load_scenario
 from test_phase4_env import fake_scn  # noqa: F401  (dùng lại scenario giả của bước 4)
 
@@ -35,16 +36,16 @@ def test_simple_forecasters_use_only_the_past():
     rng = np.random.default_rng(0)
     Y = rng.uniform(1, 2, (2, 3 * WEEK))
     H = 6
-    F = _point("naive", Y, H)
+    F = point_forecast("naive", Y, H)
     assert np.allclose(F[:, 100, :], Y[:, 99, None])            # mọi horizon = bước ngay trước origin
-    F = _point("season_day", Y, H)
+    F = point_forecast("season_day", Y, H)
     assert np.allclose(F[:, 500, 3], Y[:, 500 + 3 - DAY])        # bước 503 lấy đúng cùng giờ hôm qua
-    F = _point("season_week", Y, H)
+    F = point_forecast("season_week", Y, H)
     assert np.allclose(F[:, 2000, 5], Y[:, 2005 - WEEK])
     # Holt-Winters: đổi tải từ origin trở đi không được làm đổi dự báo tại origin
     Y2 = Y.copy()
     Y2[:, 1500:] *= 10
-    a, b = _point("holt_winters", Y, H), _point("holt_winters", Y2, H)
+    a, b = point_forecast("holt_winters", Y, H), point_forecast("holt_winters", Y2, H)
     assert np.allclose(a[:, 1500], b[:, 1500]) and not np.allclose(a[:, 1501], b[:, 1501])
 
 
@@ -66,7 +67,7 @@ def test_bench_cache_and_fcast_policy(fake_scn, capsys):
     out = capsys.readouterr().out
     assert "season_week" in out and "cov90" in out
     scn = load_scenario(fake_scn)
-    from nfvscale.forecast.bench import cache_path, forecast_dir
+    from nfvscale.forecast.runtime import cache_path, forecast_dir
     res = pd.read_csv(forecast_dir(scn) / "bench_val.csv")
     assert set(res["model"]) == set(SIMPLE) and set(res["series"]) == {"train", "unseen", "all"}
     assert (res["cov90"] > 0.5).all() and (res["MAE"] < 5).all()
@@ -133,7 +134,7 @@ def test_tft_and_lstm_tiny(fake_scn, env_dirs, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "MAE của tft_q" in out and "Ghi nhận: " in out
     scn = load_scenario(fake_scn)
-    from nfvscale.forecast.bench import cache_path, forecast_dir
+    from nfvscale.forecast.runtime import cache_path, forecast_dir
     p = pd.read_parquet(cache_path(scn, "tft_q", "val"))
     assert len(p) == 3 * 2 * 144 * 6 and np.isfinite(p[["p10", "p50", "p90"]]).all().all()
     main(["forecast-explain", "--scenario", fake_scn, "--windows", "64"])
@@ -157,7 +158,7 @@ class _FakeTimesFM:
 
 
 def test_timesfm_in_bench_same_origins(fake_scn, monkeypatch, capsys):
-    import nfvscale.forecast.foundation as F
+    import nfvscale.forecast.models.timesfm as F
     fake = _FakeTimesFM()
     monkeypatch.setattr(F, "load_timesfm", lambda context, H, batch_size=64: fake)
     assert main(["forecast-bench", "--scenario", fake_scn, "--models", "season_day", "timesfm",
@@ -165,7 +166,7 @@ def test_timesfm_in_bench_same_origins(fake_scn, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "timesfm" in out
     scn = load_scenario(fake_scn)
-    from nfvscale.forecast.bench import cache_path, forecast_dir
+    from nfvscale.forecast.runtime import cache_path, forecast_dir
     res = pd.read_csv(forecast_dir(scn) / "bench_val.csv").set_index(["model", "series"])
     # cả hai model chấm trên cùng số origin: 3 institution x 288 bước / 6 x 6 horizon
     assert res.loc[("timesfm", "all"), "n"] == res.loc[("season_day", "all"), "n"] == 3 * 48 * 6
