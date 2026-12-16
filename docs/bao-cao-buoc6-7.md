@@ -46,11 +46,12 @@
 | `.run_dir(scn)`, `.seed_dir(scn, k)`, `.trained_seeds(scn)` | thư mục model, các seed đã train xong |
 | `is_rl(spec)` | tên này có phải policy RL không (dùng trong `make_policy`) |
 
-**`nfvscale/rl/train.py`**: lệnh `train`.
+**`nfvscale/rl/`**: lệnh `train`. `HYPER`, `TrainConfig`, `algo_class` ở `config.py`; phần chấm val và hội tụ ở `validation.py`; hai callback ở `callbacks.py`; phần còn lại ở `train.py`.
 
 | hàm / lớp | làm gì |
 |---|---|
 | `HYPER` | tham số của PPO, A2C, DQN |
+| `algo_class(name)` | lớp PPO, DQN hay A2C của Stable-Baselines3 |
 | `TrainConfig` và `TrainConfig.make(quick, ...)` | số bước, số môi trường, chấm val mỗi bao nhiêu bước, weight của reward, V_max và η của ppo_lag |
 | `val_days(data, per_series)` | chọn cố định 3 ngày val cho mỗi institution (63 ngày) để chấm checkpoint |
 | `score_policy(...)` → `ValResult` | chạy một policy trên các ngày đó, ra V̄, instance-hours, reward |
@@ -63,13 +64,12 @@
 | `write_reference(...)` | điểm của threshold và hpa trên cùng 63 ngày val, để so |
 | `summarize(scn, spec)` | bảng các seed và điều kiện đạt (≥ 80 % seed hội tụ, reward không kém threshold) |
 
-**`nfvscale/rl/policy.py`**
+**`nfvscale/policies/rl.py`**
 
 | hàm / lớp | làm gì |
 |---|---|
 | `ModelPolicy` | bọc một model Stable-Baselines3 đang có trong bộ nhớ thành policy |
 | `RLPolicy(spec)` | nạp `model_best.zip` theo seed: evaluate seed k dùng model train seed k |
-| `algo_class(name)` | PPO, DQN hay A2C |
 
 **`nfvscale/stamp.py`**: `git_info()`, `versions()`, `stamp()`. Ghi commit git, phiên bản thư viện và thời điểm vào mọi kết quả.
 
@@ -84,8 +84,8 @@
 | `env/__init__.py` | xuất `ObsConfig`, `RewardWeights`, `observe` |
 | `policies/__init__.py` | `make_policy` nhận thêm `ppo:...`, `dqn`, `a2c`, `ppo_lag` |
 | `paths.py` | thêm `runs_root()` và `rl_root()` |
-| `forecast/neural.py` | dùng `runs_root()` |
-| `cli.py` | lệnh `train` và hàm `print_train_summary` |
+| `forecast/neural_common.py` | dùng `runs_root()` |
+| `cli/rl.py` | lệnh `train` và hàm `print_train_summary` |
 | `pyproject.toml` | extra `rl` (stable-baselines3, tensorboard) |
 | `tests/test_phase4_env.py` | test cũ coi `ppo` là tên sai; giờ `ppo` là policy hợp lệ nên đổi sang `khong_co` |
 
@@ -110,17 +110,17 @@
   - `--quick` ghi kết quả ra chỗ riêng.
   - `manifest.json` ghi commit git, cấu hình và thời gian từng bước.
 
-**`nfvscale/exp/report.py`**: lệnh `report`.
+**`nfvscale/exp/reports/`**: lệnh `report`. Mỗi kiểu báo cáo một file, đều có hàm `report(exp_dir, out, name)`; hàm phụ dùng chung ở `common.py`.
 
-| hàm | làm gì |
+| file / hàm | làm gì |
 |---|---|
-| `report_forecast` | báo cáo TN1 |
-| `report_main` | báo cáo TN2 |
-| `report_sweep` | báo cáo TN3 |
-| `report_pareto` | báo cáo TN4 |
-| `report_generalization` | báo cáo TN5 |
-| `report_sensitivity` | báo cáo TN6 |
-| `report(...)` | ghi `reports/thesis/<tên>.md, .csv, .png` và mục lục `README.md` kèm commit |
+| `forecast.py` | báo cáo TN1 |
+| `main.py` | báo cáo TN2 |
+| `sweep.py` | báo cáo TN3 |
+| `pareto.py` | báo cáo TN4 |
+| `generalization.py` | báo cáo TN5 |
+| `sensitivity.py` | báo cáo TN6 |
+| `report(...)` trong `__init__.py` | ghi `reports/thesis/<tên>.md, .csv, .png` và mục lục `README.md` kèm commit |
 | `step_record`, `step_dir`, `variant_runs`, `load_summary`, `policy_table`, `family`, `md_table` | hàm phụ dùng chung |
 
 **`configs/experiments/`**: 6 file, từ `tn1_forecast.yaml` đến `tn6_sensitivity.yaml`.
@@ -133,19 +133,19 @@
   - `mu_scale`: năng lực thật của instance khác profile, policy không biết.
   - `overrides`: các tham số đã ghi đè.
 
-**`cli.py`**:
+**`cli/`**:
   - `evaluate --set tên=giá_trị`, cùng hàm `parse_overrides`.
   - Lệnh `run-exp` và `report`.
   - `forecast-train` nhận `tft_q_nocal`.
 
-**`policies/baselines.py`**: `fcast:<model>:pXX` nhận mọi mức từ p50 đến p99, qua hàm `quantile_weight`. Mức khác P50, P90 được suy ra, coi sai số dự báo phân phối chuẩn:
+**`policies/forecast.py`**: `fcast:<model>:pXX` nhận mọi mức từ p50 đến p99, qua hàm `quantile_weight`. Mức khác P50, P90 được suy ra, coi sai số dự báo phân phối chuẩn:
   - Công thức: P_q = P50 + z_q ÷ z_0,9 × (P90 − P50).
   - z_q là quantile của phân phối chuẩn chuẩn tắc: z_0,7 = 0,524, z_0,9 = 1,282, z_0,95 = 1,645.
   - Ví dụ P50 = 100, P90 = 130:
     - P70 = 100 + 0,409 × 30 = 112.
     - P95 = 100 + 1,283 × 30 = 138.
 
-**`forecast/neural.py`**:
+**`forecast/neural_common.py`, `registry.py`**:
   - Thêm model `tft_q_nocal`: TFT không có calendar feature, cho TN1.
   - Thêm hàm `is_tft` và `known_reals`.
   - Dự báo in tiến độ mỗi 10 %.

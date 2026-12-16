@@ -13,7 +13,8 @@ PPO-Lagrangian), và thí nghiệm TN1-TN6 kèm lệnh báo cáo. Scenario B (5G
 ```
 NFVScaleGym/
 ├─ nfvscale/
-│  ├─ cli.py              dòng lệnh: python -m nfvscale <lệnh>
+│  ├─ cli/                dòng lệnh: python -m nfvscale <lệnh>, mỗi nhóm lệnh một file
+│  ├─ plotting.py         thiết lập matplotlib dùng chung cho mọi hình
 │  ├─ paths.py            đường dẫn (dữ liệu .\Data, kết quả .\results, model .\runs; đổi bằng NFV_DATA, NFV_RESULTS, NFV_RUNS)
 │  ├─ stamp.py            commit git, phiên bản thư viện, thời điểm: ghi kèm mọi kết quả
 │  ├─ scenario.py         đọc configs/scenarios/*.yaml, lấy chuỗi tải của một institution theo train/val/test
@@ -24,10 +25,23 @@ NFVScaleGym/
 │  │  ├─ episode.py       dữ liệu theo ngày + một episode (dùng chung cho Gym và evaluate)
 │  │  ├─ observation.py   vector quan sát và reward (dùng chung cho Gym và policy RL lúc evaluate)
 │  │  └─ gym_env.py       môi trường Gymnasium NFVScaleEnv
-│  ├─ policies/           baseline static, threshold, hpa, oracle và fcast:<model>
-│  ├─ forecast/           forecaster: features (bảng + calendar feature), simple, neural (TFT, LSTM), foundation (TimesFM), bench, explain
-│  ├─ rl/                 bước 6: spec (tên cấu hình RL), train (PPO, DQN, A2C, ppo_lag), policy (RLPolicy cho evaluate)
-│  ├─ exp/                bước 7: runner (run-exp), report
+│  ├─ policies/
+│  │  ├─ base.py          lớp Policy, giao diện chung
+│  │  ├─ static.py, threshold.py, hpa.py, oracle.py   các baseline
+│  │  ├─ forecast.py      fcast:<model>[:pXX]
+│  │  ├─ rl.py            policy dùng model RL đã train
+│  │  └─ modifiers/       tùy chọn gắn thêm: sarate.py (aci, b<q>, react), scale_in.py (o1, cd, db, sm)
+│  ├─ forecast/
+│  │  ├─ models/          mỗi forecaster một file: naive, seasonal, holt_winters, lstm, tft, timesfm
+│  │  ├─ registry.py      danh sách tên forecaster (nơi duy nhất khai báo)
+│  │  ├─ simple_common.py phần chung của các forecaster đơn giản
+│  │  ├─ neural_common.py phần chung của TFT và LSTM: dataset, train, predict
+│  │  ├─ features.py      bảng đầu vào + calendar feature
+│  │  ├─ tables.py        trục thời gian, bảng dự báo P10/P50/P90
+│  │  ├─ runtime.py       forecaster dùng lúc co giãn: perfect, yesterday, đọc cache
+│  │  └─ bench.py, explain.py   lệnh forecast-bench, forecast-explain
+│  ├─ rl/                 bước 6: spec (tên cấu hình RL), config (hyperparameter), validation (chấm val), callbacks, train
+│  ├─ exp/                bước 7: runner (run-exp), reports/ (mỗi kiểu báo cáo một file)
 │  ├─ eval/               evaluate, compare (Welch, Pareto), plot-day
 │  ├─ sim/
 │  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, utilization, trễ p95, rho_SLA, packet loss)
@@ -39,9 +53,10 @@ NFVScaleGym/
 │  └─ data/
 │     ├─ base.py          bảng chuẩn chung cho mọi bộ dữ liệu
 │     ├─ tszoo.py         lớp mỏng bọc thư viện cesnet-tszoo
-│     ├─ cesnet_ts24.py   CESNET-TimeSeries24 (scenario A, chính)
-│     ├─ cesnet_agg23.py  CESNET-AGG23 (scenario C, bước 1 phút)
-│     ├─ vigo_kpi.py      Vigo Network Operator KPIs (scenario B, 5G UPF)
+│     ├─ adapters/        mỗi bộ dữ liệu một file:
+│     │  ├─ cesnet_ts24.py   CESNET-TimeSeries24 (scenario A, chính)
+│     │  ├─ cesnet_agg23.py  CESNET-AGG23 (scenario C, bước 1 phút)
+│     │  └─ vigo_kpi.py      Vigo Network Operator KPIs (scenario B, 5G UPF)
 │     ├─ validate.py      kiểm tra chất lượng dữ liệu
 │     └─ explore.py       mỗi chuỗi cần bao nhiêu máy
 ├─ configs/scenarios/     scenario: chuỗi nào, VNF profile nào, chia ngày thế nào
@@ -513,7 +528,7 @@ trong các checkpoint có V̄ ≤ 1 % trên val.
 
 Tham số đổi được của lệnh `train`: `--timesteps` (mặc định 500.000), `--eval-every` (25.000), `--val-days` (3),
 `--horizon` (số bước dự báo đưa vào quan sát, 3), `--no-calendar`, `--w-v`, `--w-c`, `--c-ref`, `--action`. Tham số của từng
-thuật toán nằm trong `HYPER` ở `nfvscale\rl\train.py`.
+thuật toán nằm trong `HYPER` ở `nfvscale\rl\config.py`.
 
 **Hai kiểu action** (`--action`, ghi vào `train_info.json`; evaluate tự đọc lại nên không cần khai báo lần nữa):
 
@@ -599,7 +614,7 @@ trong TN1-TN6; Telecom Italia và CESNET-TS26 không tải được.
 
 ## Thêm một bộ dữ liệu mới
 
-Viết một lớp con của `DatasetAdapter` (xem `nfvscale/data/cesnet_agg23.py`, khoảng 50 dòng), trả về bảng có
+Viết một lớp con của `DatasetAdapter` (xem `nfvscale/data/adapters/cesnet_agg23.py`, khoảng 50 dòng), trả về bảng có
 ba cột `series_id`, `t`, `load`, rồi thêm một dòng vào hàm `_registry()` trong `nfvscale/data/__init__.py`.
 Các lệnh `prepare`, `validate`, `explore` tự dùng được ngay.
 
