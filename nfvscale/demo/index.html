@@ -216,8 +216,7 @@ function drawLane(i,s){
     }else{g.strokeStyle=C.grid;g.strokeRect(x+.5,base+.5,bw-1,boxH-1)}
     if(k<ready+wait){g.fillStyle=C.muted;g.fillText(k+1,cx,h-3)}
   }
-  g.textAlign="left";g.fillStyle=rho>=1?C.bad:C.muted;
-  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:`Ảnh chụp một thời điểm, mỗi chấm là một gói. Mỗi instance bận ${vn(100*rho)} % thời gian, ${vn(100-Math.round(100*rho))} % còn lại trống (0 gói)`,0,11);
+  if(rho>=1){g.textAlign="left";g.fillStyle=C.bad;g.fillText(`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`,0,11)}
 }
 
 /* ---------- hai đồ thị ---------- */
