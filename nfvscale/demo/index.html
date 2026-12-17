@@ -41,7 +41,7 @@ h2{font-size:15px;font-weight:600;margin:0}
 .legend i.dash{border-top-style:dashed;border-top-width:2px}
 #cload,#cinst{cursor:pointer}
 canvas{display:block;width:100%;flex:1;min-height:0}
-.lane{display:grid;grid-template-columns:250px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;height:clamp(172px,calc(35vh - 70px),260px)}
+.lane{display:grid;grid-template-columns:275px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;height:clamp(172px,calc(35vh - 70px),260px)}
 #lanes{display:flex;flex-direction:column;gap:10px}
 .lane>div{min-height:0;min-width:0;display:flex;flex-direction:column}
 .name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
@@ -53,7 +53,7 @@ canvas{display:block;width:100%;flex:1;min-height:0}
 .why li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;color:var(--muted)}
 .why li b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .why li:last-child{border-color:var(--ink);color:var(--ink)}
-.name select{font-weight:600;padding:4px 8px;flex:1;min-width:0}
+.name select{font-size:15px;font-weight:600;padding:4px 6px;flex:1;min-width:0}
 .name button{padding:3px 9px;line-height:1.3;color:var(--muted)}
 #add{align-self:flex-start;font-weight:600;border-style:dashed;padding:8px 18px}
 .tot{margin:auto 0 0;display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:13px}
@@ -85,7 +85,7 @@ select:disabled{cursor:progress}
   <div class="panel"><div class="head"><h2>Tải vào và dự báo (nghìn gói/giây)</h2>
     <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band past"></i>dự báo đã qua</span><span><i class="band"></i>dự báo 1 giờ tới (P10 đến P90)</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
   <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
-    <div class="legend"><span id="lg"></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
+    <div class="legend"><span id="lg"></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span><span id="same" hidden>(sọc nhiều màu: các phương pháp trùng nhau)</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
 </section>
 </div>
 
@@ -238,6 +238,21 @@ function line(g,f,ax,...style){
   if(cur<hist.length-1){g.globalAlpha=.22;steps(g,hist.map(f),ax.X,ax.Y,...style);g.globalAlpha=1}
   steps(g,hist.slice(0,cur+1).map(f),ax.X,ax.Y,...style);
 }
+/* chỗ nhiều phương pháp cùng số instance: vẽ sọc xen kẽ màu của chúng, để không đường nào bị che. Trả về có chỗ trùng không */
+function stripes(g,ax){
+  let any=false;
+  for(let t=0;t<=cur;t++){
+    const v=i=>hist[t].lanes[i].target, same=lanes().filter(i=>lanes().some(k=>k!==i&&v(k)===v(i)));
+    for(const val of new Set(same.map(v))){
+      const a=same.filter(i=>v(i)===val), i=a[Math.floor(t/3)%a.length]; any=true;
+      g.strokeStyle=color(i);g.lineWidth=2.5;g.beginPath();
+      if(t>0&&a.every(k=>hist[t-1].lanes[k].target===hist[t-1].lanes[i].target)) g.moveTo(ax.X(t),ax.Y(hist[t-1].lanes[i].target)),g.lineTo(ax.X(t),ax.Y(val));
+      else g.moveTo(ax.X(t),ax.Y(val));
+      g.lineTo(ax.X(t+1),ax.Y(val));g.stroke();
+    }
+  }
+  return any;
+}
 function cross(g,id,ax,h){const t=hover[id];if(t==null||t>=hist.length)return;g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(ax.X(t+.5),ax.T);g.lineTo(ax.X(t+.5),h-ax.B);g.stroke()}
 function drawCharts(s){
   {const [g,w,h]=fit($("cload")), f=s.forecast, hv=hist[hover.cload], old=hv&&hv.t<s.t?hv:null, p90=x=>x.forecast.p90;
@@ -256,8 +271,8 @@ function drawCharts(s){
    cross(g,"cload",ax,h)}
   {const [g,w,h]=fit($("cinst")), ymax=Math.max(4,...hist.flatMap(x=>[x.need,...x.lanes.map(l=>l.target)]))*1.1, ax=axes(g,w,h,ymax,"int");
    line(g,x=>x.need,ax,C.ink,1.2,[4,3]);
-   /* làn đầu vẽ nét dày hơn một chút, để hai đường trùng nhau vẫn thấy được cả hai */
-   lanes().forEach(i=>line(g,x=>x.lanes[i].target,ax,color(i),2+(info.policies.length-1-i)*.6));
+   lanes().forEach(i=>line(g,x=>x.lanes[i].target,ax,color(i),2.5));
+   $("same").hidden=!stripes(g,ax);
    cross(g,"cinst",ax,h)}
 }
 function draw(){const s=hist[cur];if(!s)return;
