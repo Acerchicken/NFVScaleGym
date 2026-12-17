@@ -1,10 +1,8 @@
-flush ruleset
-
 table inet nfv_fw {
     chain input {
         type filter hook input priority 0; policy drop;
 
-        # Loopback and established/related connections
+        # Loopback and established/related connections (keeps Docker embedded DNS 127.0.0.11 intact)
         iifname "lo" accept
         ct state established,related counter accept
         ct state invalid counter drop

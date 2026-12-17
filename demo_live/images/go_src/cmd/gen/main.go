@@ -23,9 +23,10 @@ const (
 )
 
 type runStepReq struct {
+	Lane      int       `json:"lane"`       // 0 or 1
 	Mode      string    `json:"mode"`       // "l4" or "l7"
-	Rates     []float64 `json:"rates"`      // target rate per second slice
-	SliceS    float64   `json:"slice_s"`    // duration of each slice (default 1.0s)
+	Rates     []float64 `json:"rates"`      // target rate per slice (10 slices = 10 minutes)
+	SliceS    float64   `json:"slice_s"`    // duration of each slice in real seconds
 	TimeoutMs int       `json:"timeout_ms"` // per-packet/req timeout (default 250ms)
 	SlaMs     float64   `json:"sla_ms"`     // SLA p95 threshold in ms (default 6.0)
 	MaxDrop   float64   `json:"max_drop"`   // SLA max drop fraction (default 0.001)
@@ -45,6 +46,7 @@ type sliceMetric struct {
 }
 
 type stepResp struct {
+	Lane       int           `json:"lane"`
 	Mode       string        `json:"mode"`
 	DurationS  float64       `json:"duration_s"`
 	Sent       int           `json:"sent"`
@@ -61,9 +63,23 @@ type stepResp struct {
 }
 
 var (
-	lbL4Addr = envOr("LB_L4_ADDR", "demo-lb:9000")
-	lbL7URL  = envOr("LB_L7_URL", "http://demo-lb:8080")
+	lbL4Addrs = []string{envOr("LB_L4_ADDR", "demo-lb:9000"), envOr("LB_L4_ADDR_1", "demo-lb:9001")}
+	lbL7URLs  = []string{envOr("LB_L7_URL", "http://demo-lb:8080"), envOr("LB_L7_URL_1", "http://demo-lb:8081")}
 )
+
+func lbL4For(lane int) string {
+	if lane == 1 {
+		return lbL4Addrs[1]
+	}
+	return lbL4Addrs[0]
+}
+
+func lbL7For(lane int) string {
+	if lane == 1 {
+		return lbL7URLs[1]
+	}
+	return lbL7URLs[0]
+}
 
 func percentile(sorted []float64, q float64) float64 {
 	if len(sorted) == 0 {
@@ -80,7 +96,7 @@ func percentile(sorted []float64, q float64) float64 {
 }
 
 func runL4Step(req runStepReq) (stepResp, error) {
-	raddr, err := net.ResolveUDPAddr("udp", lbL4Addr)
+	raddr, err := net.ResolveUDPAddr("udp", lbL4For(req.Lane))
 	if err != nil {
 		return stepResp{}, err
 	}
@@ -100,24 +116,19 @@ func runL4Step(req runStepReq) (stepResp, error) {
 	rttsPerSlice := make([][]float64, nSlices)
 	var mu sync.Mutex
 
-	// Map seq -> slice index for accurate attribution
 	var seqMapMu sync.RWMutex
 	seqSlice := make(map[uint64]int, 16384)
 
 	doneRecv := make(chan struct{})
 	var stopRecv atomic.Bool
 
-	// Receiver goroutine
 	go func() {
 		defer close(doneRecv)
 		buf := make([]byte, 2048)
 		for !stopRecv.Load() {
 			_ = conn.SetReadDeadline(time.Now().Add(40 * time.Millisecond))
 			n, err := conn.Read(buf)
-			if err != nil {
-				continue
-			}
-			if n < 20 {
+			if err != nil || n < 20 {
 				continue
 			}
 			seq := binary.BigEndian.Uint64(buf[0:8])
@@ -127,7 +138,7 @@ func runL4Step(req runStepReq) (stepResp, error) {
 				rttMs = 0
 			}
 			if rttMs > float64(req.TimeoutMs) {
-				continue // too late, count as dropped
+				continue
 			}
 			seqMapMu.RLock()
 			sIdx, ok := seqSlice[seq]
@@ -144,8 +155,8 @@ func runL4Step(req runStepReq) (stepResp, error) {
 	var seq uint64
 	pkt := make([]byte, 64)
 	binary.BigEndian.PutUint32(pkt[16:20], magicNormal)
-	binary.BigEndian.PutUint32(pkt[20:24], 0x0A000002) // 10.0.0.2
-	binary.BigEndian.PutUint32(pkt[24:28], 0x0A000001) // 10.0.0.1
+	binary.BigEndian.PutUint32(pkt[20:24], 0x0A000002)
+	binary.BigEndian.PutUint32(pkt[24:28], 0x0A000001)
 	binary.BigEndian.PutUint16(pkt[28:30], 9000)
 
 	for sIdx, rate := range req.Rates {
@@ -180,18 +191,18 @@ func runL4Step(req runStepReq) (stepResp, error) {
 		}
 	}
 
-	// Wait for in-flight replies up to timeout
 	time.Sleep(timeout)
 	stopRecv.Store(true)
 	<-doneRecv
 
-	return summarize("l4", time.Since(t0).Seconds()-timeout.Seconds(), req, sentPerSlice, rttsPerSlice), nil
+	return summarize(req.Lane, "l4", time.Since(t0).Seconds()-timeout.Seconds(), req, sentPerSlice, rttsPerSlice), nil
 }
 
 func runL7Step(req runStepReq) (stepResp, error) {
 	nSlices := len(req.Rates)
 	sliceDur := time.Duration(req.SliceS * float64(time.Second))
 	timeout := time.Duration(req.TimeoutMs) * time.Millisecond
+	targetBase := lbL7For(req.Lane)
 
 	tr := &http.Transport{
 		MaxIdleConns:        128,
@@ -217,7 +228,7 @@ func runL7Step(req runStepReq) (stepResp, error) {
 			defer wg.Done()
 			for j := range jobs {
 				tReq := time.Now()
-				u := fmt.Sprintf("%s/api/data?id=%d", lbL7URL, j.seq)
+				u := fmt.Sprintf("%s/api/data?id=%d", targetBase, j.seq)
 				resp, err := client.Get(u)
 				rttMs := float64(time.Since(tReq).Microseconds()) / 1000.0
 				if err != nil {
@@ -257,7 +268,6 @@ func runL7Step(req runStepReq) (stepResp, error) {
 			select {
 			case jobs <- job{sIdx: sIdx, seq: seq}:
 			default:
-				// Queue full under extreme saturation: request is dropped
 			}
 		}
 		if rem := sliceDur - time.Since(sStart); rem > 0 {
@@ -268,10 +278,10 @@ func runL7Step(req runStepReq) (stepResp, error) {
 	wg.Wait()
 	tr.CloseIdleConnections()
 
-	return summarize("l7", time.Since(t0).Seconds(), req, sentPerSlice, rttsPerSlice), nil
+	return summarize(req.Lane, "l7", time.Since(t0).Seconds(), req, sentPerSlice, rttsPerSlice), nil
 }
 
-func summarize(mode string, durS float64, req runStepReq, sentPerSlice []int, rttsPerSlice [][]float64) stepResp {
+func summarize(lane int, mode string, durS float64, req runStepReq, sentPerSlice []int, rttsPerSlice [][]float64) stepResp {
 	if durS <= 0.05 {
 		durS = float64(len(req.Rates)) * req.SliceS
 	}
@@ -344,6 +354,7 @@ func summarize(mode string, durS float64, req runStepReq, sentPerSlice []int, rt
 	}
 
 	return stepResp{
+		Lane:       lane,
 		Mode:       mode,
 		DurationS:  math.Round(durS*100) / 100,
 		Sent:       totalSent,
@@ -360,11 +371,12 @@ func summarize(mode string, durS float64, req runStepReq, sentPerSlice []int, rt
 	}
 }
 
-func runAttackProbe(mode string, count int) map[string]any {
+func runAttackProbe(lane int, mode string, count int) map[string]any {
 	if count <= 0 {
 		count = 20
 	}
 	if mode == "l7" {
+		targetBase := lbL7For(lane)
 		client := &http.Client{Timeout: 800 * time.Millisecond}
 		payloads := []struct {
 			kind string
@@ -381,7 +393,7 @@ func runAttackProbe(mode string, count int) map[string]any {
 		for i := 0; i < count; i++ {
 			p := payloads[i%len(payloads)]
 			ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
-			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, lbL7URL+p.path, nil)
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, targetBase+p.path, nil)
 			req.Header.Set("User-Agent", p.ua)
 			resp, err := client.Do(req)
 			cancel()
@@ -402,10 +414,9 @@ func runAttackProbe(mode string, count int) map[string]any {
 				samples = append(samples, map[string]any{"kind": p.kind, "path": p.path, "status": resp.StatusCode})
 			}
 		}
-		// Verify normal request still passes
 		cleanOK := 0
 		for i := 0; i < 5; i++ {
-			resp, err := client.Get(lbL7URL + "/api/data?id=42")
+			resp, err := client.Get(targetBase + "/api/data?id=42")
 			if err == nil {
 				_, _ = io.Copy(io.Discard, resp.Body)
 				resp.Body.Close()
@@ -415,6 +426,7 @@ func runAttackProbe(mode string, count int) map[string]any {
 			}
 		}
 		return map[string]any{
+			"lane":         lane,
 			"mode":         "l7",
 			"attack_sent":  count,
 			"blocked":      blocked,
@@ -426,8 +438,7 @@ func runAttackProbe(mode string, count int) map[string]any {
 		}
 	}
 
-	// L4 attack probe: send packets with malicious signature (BAD!) + verify clean packets pass
-	raddr, err := net.ResolveUDPAddr("udp", lbL4Addr)
+	raddr, err := net.ResolveUDPAddr("udp", lbL4For(lane))
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
@@ -444,7 +455,6 @@ func runAttackProbe(mode string, count int) map[string]any {
 		_, _ = conn.Write(badPkt)
 		time.Sleep(2 * time.Millisecond)
 	}
-	// Send 5 normal packets to prove legitimate traffic passes
 	cleanPkt := make([]byte, 64)
 	binary.BigEndian.PutUint32(cleanPkt[16:20], magicNormal)
 	binary.BigEndian.PutUint32(cleanPkt[20:24], 0x0A000002)
@@ -475,6 +485,7 @@ func runAttackProbe(mode string, count int) map[string]any {
 		}
 	}
 	return map[string]any{
+		"lane":         lane,
 		"mode":         "l4",
 		"attack_sent":  count,
 		"blocked":      count - badPassed,
@@ -492,7 +503,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"ok":true,"role":"gen"}`))
+		w.Write([]byte(`{"ok":true,"role":"gen","max_lanes":2}`))
 	})
 	mux.HandleFunc("/run_step", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -505,11 +516,16 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
+		if req.Lane < 0 || req.Lane > 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "invalid lane (0 or 1)"})
+			return
+		}
 		if req.Mode == "" {
 			req.Mode = "l4"
 		}
 		if req.SliceS <= 0 {
-			req.SliceS = 1.0
+			req.SliceS = 0.5
 		}
 		if req.TimeoutMs <= 0 {
 			req.TimeoutMs = 250
@@ -543,6 +559,7 @@ func main() {
 	})
 	mux.HandleFunc("/attack", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
+			Lane  int    `json:"lane"`
 			Mode  string `json:"mode"`
 			Count int    `json:"count"`
 		}
@@ -551,11 +568,11 @@ func main() {
 			req.Mode = "l4"
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(runAttackProbe(req.Mode, req.Count))
+		json.NewEncoder(w).Encode(runAttackProbe(req.Lane, req.Mode, req.Count))
 	})
 
 	addr := envOr("GEN_ADDR", ":8091")
-	log.Printf("[gen] traffic generator API listening on %s (lb_l4=%s, lb_l7=%s)", addr, lbL4Addr, lbL7URL)
+	log.Printf("[gen] dual-lane traffic generator listening on %s (l4=%v, l7=%v)", addr, lbL4Addrs, lbL7URLs)
 	if err := http.ListenAndServe(addr, mux); err != nil {
 		log.Fatalf("[gen] server error: %v", err)
 	}

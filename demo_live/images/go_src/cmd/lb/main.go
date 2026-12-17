@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const maxLanes = 2
+
 type backendSpec struct {
 	Name string `json:"name"`
 	IP   string `json:"ip"`
@@ -46,7 +48,8 @@ func (b *backendEntry) close() {
 	})
 }
 
-type loadBalancer struct {
+type laneLB struct {
+	lane       int
 	mu         sync.RWMutex
 	backends   []*backendEntry
 	byIP       map[string]*backendEntry
@@ -57,13 +60,14 @@ type loadBalancer struct {
 	lastClient *net.UDPAddr
 }
 
-func newLB() *loadBalancer {
-	return &loadBalancer{
+func newLaneLB(lane int) *laneLB {
+	return &laneLB{
+		lane: lane,
 		byIP: make(map[string]*backendEntry),
 	}
 }
 
-func (lb *loadBalancer) makeEntry(spec backendSpec) (*backendEntry, error) {
+func (lb *laneLB) makeEntry(spec backendSpec) (*backendEntry, error) {
 	raddr, err := net.ResolveUDPAddr("udp", net.JoinHostPort(spec.IP, "9000"))
 	if err != nil {
 		return nil, err
@@ -111,12 +115,11 @@ func (lb *loadBalancer) makeEntry(spec backendSpec) (*backendEntry, error) {
 	}
 	b.proxy = rp
 
-	// Start reply reader for this firewall's UDP socket
 	go lb.readReplies(b)
 	return b, nil
 }
 
-func (lb *loadBalancer) readReplies(b *backendEntry) {
+func (lb *laneLB) readReplies(b *backendEntry) {
 	buf := make([]byte, 2048)
 	for {
 		n, err := b.udpConn.Read(buf)
@@ -138,7 +141,7 @@ func (lb *loadBalancer) readReplies(b *backendEntry) {
 	}
 }
 
-func (lb *loadBalancer) setBackends(specs []backendSpec) error {
+func (lb *laneLB) setBackends(specs []backendSpec) error {
 	lb.mu.Lock()
 	defer lb.mu.Unlock()
 
@@ -147,7 +150,6 @@ func (lb *loadBalancer) setBackends(specs []backendSpec) error {
 		want[s.IP] = s
 	}
 
-	// Keep existing backends that are still in the list; close removed ones asynchronously
 	var toClose []*backendEntry
 	for ip, entry := range lb.byIP {
 		if _, ok := want[ip]; !ok {
@@ -165,7 +167,7 @@ func (lb *loadBalancer) setBackends(specs []backendSpec) error {
 		}
 		entry, err := lb.makeEntry(s)
 		if err != nil {
-			log.Printf("[lb] failed adding backend %s (%s): %v", s.Name, s.IP, err)
+			log.Printf("[lb lane %d] failed adding backend %s (%s): %v", lb.lane, s.Name, s.IP, err)
 			continue
 		}
 		lb.byIP[s.IP] = entry
@@ -175,7 +177,7 @@ func (lb *loadBalancer) setBackends(specs []backendSpec) error {
 
 	if len(toClose) > 0 {
 		go func(list []*backendEntry) {
-			time.Sleep(250 * time.Millisecond) // graceful drain
+			time.Sleep(250 * time.Millisecond)
 			for _, e := range list {
 				e.close()
 			}
@@ -184,7 +186,7 @@ func (lb *loadBalancer) setBackends(specs []backendSpec) error {
 	return nil
 }
 
-func (lb *loadBalancer) pickL4() *backendEntry {
+func (lb *laneLB) pickL4() *backendEntry {
 	lb.mu.RLock()
 	defer lb.mu.RUnlock()
 	if len(lb.backends) == 0 {
@@ -194,7 +196,7 @@ func (lb *loadBalancer) pickL4() *backendEntry {
 	return lb.backends[i%uint64(len(lb.backends))]
 }
 
-func (lb *loadBalancer) pickL7() *backendEntry {
+func (lb *laneLB) pickL7() *backendEntry {
 	lb.mu.RLock()
 	defer lb.mu.RUnlock()
 	if len(lb.backends) == 0 {
@@ -204,20 +206,20 @@ func (lb *loadBalancer) pickL7() *backendEntry {
 	return lb.backends[i%uint64(len(lb.backends))]
 }
 
-func (lb *loadBalancer) runUDPFront(addr string) {
+func (lb *laneLB) runUDPFront(addr string) {
 	uaddr, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
-		log.Fatalf("[lb] resolve %s: %v", addr, err)
+		log.Fatalf("[lb lane %d] resolve %s: %v", lb.lane, addr, err)
 	}
 	conn, err := net.ListenUDP("udp", uaddr)
 	if err != nil {
-		log.Fatalf("[lb] listen udp %s: %v", addr, err)
+		log.Fatalf("[lb lane %d] listen udp %s: %v", lb.lane, addr, err)
 	}
 	_ = conn.SetReadBuffer(4 * 1024 * 1024)
 	_ = conn.SetWriteBuffer(4 * 1024 * 1024)
 	lb.udpFront = conn
 
-	log.Printf("[lb] L4 UDP balancer listening on %s", addr)
+	log.Printf("[lb lane %d] L4 UDP balancer listening on %s", lb.lane, addr)
 	buf := make([]byte, 2048)
 	for {
 		n, caddr, err := conn.ReadFromUDP(buf)
@@ -242,7 +244,7 @@ func (lb *loadBalancer) runUDPFront(addr string) {
 	}
 }
 
-func (lb *loadBalancer) runHTTPFront(addr string) {
+func (lb *laneLB) runHTTPFront(addr string) {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -256,18 +258,32 @@ func (lb *loadBalancer) runHTTPFront(addr string) {
 			b.proxy.ServeHTTP(w, r)
 		}),
 	}
-	log.Printf("[lb] L7 HTTP balancer listening on %s", addr)
+	log.Printf("[lb lane %d] L7 HTTP balancer listening on %s", lb.lane, addr)
 	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("[lb] http front error: %v", err)
+		log.Fatalf("[lb lane %d] http front error: %v", lb.lane, err)
 	}
 }
 
-func (lb *loadBalancer) statsJSON() []map[string]any {
+func (lb *laneLB) resetStats() {
+	lb.mu.RLock()
+	for _, b := range lb.backends {
+		b.l4Sent.Store(0)
+		b.l4Recv.Store(0)
+		b.l7Req.Store(0)
+		b.l7OK.Store(0)
+		b.l7Blocked.Store(0)
+		b.l7Err.Store(0)
+	}
+	lb.mu.RUnlock()
+}
+
+func (lb *laneLB) statsJSON() []map[string]any {
 	lb.mu.RLock()
 	defer lb.mu.RUnlock()
 	out := make([]map[string]any, 0, len(lb.backends))
 	for _, b := range lb.backends {
 		out = append(out, map[string]any{
+			"lane":       lb.lane,
 			"name":       b.name,
 			"ip":         b.ip,
 			"l4_sent":    b.l4Sent.Load(),
@@ -282,21 +298,36 @@ func (lb *loadBalancer) statsJSON() []map[string]any {
 }
 
 func main() {
-	lb := newLB()
-	go lb.runUDPFront(envOr("LB_UDP_ADDR", ":9000"))
-	go lb.runHTTPFront(envOr("LB_HTTP_ADDR", ":8080"))
+	lanes := []*laneLB{newLaneLB(0), newLaneLB(1)}
+
+	// Lane 0: :9000/udp & :8080/tcp; Lane 1: :9001/udp & :8081/tcp
+	go lanes[0].runUDPFront(envOr("LB_UDP_ADDR", ":9000"))
+	go lanes[0].runHTTPFront(envOr("LB_HTTP_ADDR", ":8080"))
+	go lanes[1].runUDPFront(envOr("LB_UDP_ADDR_1", ":9001"))
+	go lanes[1].runHTTPFront(envOr("LB_HTTP_ADDR_1", ":8081"))
 
 	probeClient := &http.Client{Timeout: 800 * time.Millisecond}
+
+	allBackends := func() []map[string]any {
+		out := []map[string]any{}
+		for _, l := range lanes {
+			out = append(out, l.statsJSON()...)
+		}
+		return out
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"ok":true,"role":"lb"}`))
+		w.Write([]byte(`{"ok":true,"role":"lb","max_lanes":2}`))
 	})
 	mux.HandleFunc("/backends", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		if r.Method == http.MethodGet {
-			json.NewEncoder(w).Encode(map[string]any{"backends": lb.statsJSON()})
+			json.NewEncoder(w).Encode(map[string]any{
+				"backends": allBackends(),
+				"lanes":    map[string]any{"0": lanes[0].statsJSON(), "1": lanes[1].statsJSON()},
+			})
 			return
 		}
 		if r.Method != http.MethodPost {
@@ -304,6 +335,7 @@ func main() {
 			return
 		}
 		var req struct {
+			Lane     int           `json:"lane"`
 			Backends []backendSpec `json:"backends"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -311,32 +343,32 @@ func main() {
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		if err := lb.setBackends(req.Backends); err != nil {
+		if req.Lane < 0 || req.Lane >= maxLanes {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]string{"error": "invalid lane (0 or 1)"})
+			return
+		}
+		if err := lanes[req.Lane].setBackends(req.Backends); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"ok": true, "backends": lb.statsJSON()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "lane": req.Lane, "backends": lanes[req.Lane].statsJSON()})
 	})
 	mux.HandleFunc("/stats", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"backends": lb.statsJSON()})
+		json.NewEncoder(w).Encode(map[string]any{
+			"backends": allBackends(),
+			"lanes":    map[string]any{"0": lanes[0].statsJSON(), "1": lanes[1].statsJSON()},
+		})
 	})
 	mux.HandleFunc("/reset_stats", func(w http.ResponseWriter, r *http.Request) {
-		lb.mu.RLock()
-		for _, b := range lb.backends {
-			b.l4Sent.Store(0)
-			b.l4Recv.Store(0)
-			b.l7Req.Store(0)
-			b.l7OK.Store(0)
-			b.l7Blocked.Store(0)
-			b.l7Err.Store(0)
+		for _, l := range lanes {
+			l.resetStats()
 		}
-		lb.mu.RUnlock()
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"ok":true}`))
 	})
-	// Proxy health/metrics checks to internal firewall container IPs for host orchestrator
 	mux.HandleFunc("/probe", func(w http.ResponseWriter, r *http.Request) {
 		ip := r.URL.Query().Get("ip")
 		path := r.URL.Query().Get("path")
@@ -361,7 +393,7 @@ func main() {
 	})
 
 	ctrlAddr := envOr("LB_CTRL_ADDR", ":8090")
-	log.Printf("[lb] control API listening on %s", ctrlAddr)
+	log.Printf("[lb] dual-lane control API listening on %s", ctrlAddr)
 	if err := http.ListenAndServe(ctrlAddr, mux); err != nil {
 		log.Fatalf("[lb] ctrl server error: %v", err)
 	}
