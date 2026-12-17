@@ -106,9 +106,11 @@ function fail(e){playing=false;$("play").textContent="Chạy";$("err").textConte
 function setup(j){
   info=j; hist=j.history; cur=hist.length-1; minute=info.minutes-1; burst=0;
   const d=j.day.split("-");
-  const grp=(name,a)=>`<optgroup label="${name}">${a.map(x=>`<option${x===j.series?" selected":""}>${x}</option>`).join("")}</optgroup>`;
-  $("series").innerHTML=grp("Có trong tập train",j.seen)+(j.unseen.length?grp("Unseen: không có khi train",j.unseen):"");
-  $("where").textContent=`ngày ${d[2]}/${d[1]}/${d[0]} (tập test), giờ UTC`;
+  const sizes={large:"Lớn",medium:"Vừa",small:"Nhỏ"}, me=j.institutions.find(x=>x.id===j.series);
+  $("series").innerHTML=Object.entries(sizes).map(([k,name])=>{const a=j.institutions.filter(x=>x.size===k);
+    return a.length?`<optgroup label="${name}: cao điểm cần ${a.at(-1).peak===a[0].peak?"":a.at(-1).peak+" đến "}${a[0].peak} instance">${a.map(x=>
+      `<option value="${x.id}"${x===me?" selected":""}>${x.id} (${name.toLowerCase()}, ${x.peak} instance${x.unseen?", unseen":""})</option>`).join("")}</optgroup>`:""}).join("");
+  $("where").textContent=`${me.unseen?"Unseen: không có khi train":"Có trong tập train"}, ngày ${d[2]}/${d[1]}/${d[0]} (tập test), giờ UTC`;
   $("lg0").textContent=j.methods[j.policies[0]];$("lg1").textContent=j.methods[j.policies[1]];
   $("foot").textContent=`Mô phỏng: tải là số liệu thật của mạng CESNET, mỗi instance là một hàng đợi M/M/1 với năng lực ${vn(j.mu)} gói/giây (thông số firewall 1/4 vCPU). SLA: p95 độ trễ không quá ${vn(j.sla_ms)} ms. Số chấm trong hàng đợi được bốc theo phân phối M/M/1.`;
   [0,1].forEach(i=>{

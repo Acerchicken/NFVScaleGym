@@ -39,6 +39,14 @@ METHODS = {   # phương pháp chọn được trên màn hình, tên như trong
     "ppo_lag:fcast:tft_q@margin+db": "PPO-Lag-Margin + Deadband",
 }
 
+# Nhóm cỡ theo số instance cần lúc cao điểm (P99 của tải train). Mốc khớp cách chọn institution unseen trong
+# configs/scenarios/A_fw_cesnet.yaml: 2 nhỏ, 2 vừa, 1 lớn. Khác size_class của TFT (chia theo 224 institution).
+SMALL_PEAK, MEDIUM_PEAK = 3, 12
+
+
+def size_group(peak: int) -> str:
+    return "small" if peak <= SMALL_PEAK else "medium" if peak <= MEDIUM_PEAK else "large"
+
 
 class DemoSession:
     def __init__(self, scn: Scenario, series_id: str, day: str,
@@ -49,6 +57,10 @@ class DemoSession:
         self._nets: dict[str, tuple] = {}                   # model dự báo đã nạp
         self._pols: dict[tuple[int, str], Policy] = {}      # policy đã nạp, theo (làn, tên)
         self.methods = {k: v for k, v in METHODS.items() if self._trained(k)}
+        unseen = set(scn.unseen_series)
+        self.institutions = [{"id": k, "peak": v.c_static, "size": size_group(v.c_static), "unseen": k in unseen}
+                             for k, v in ScenarioData(scn, "all").series.items()]
+        self.institutions.sort(key=lambda x: (-x["peak"], x["id"]))
         for spec in policies:
             self.methods.setdefault(spec, spec)
         self.configure(series_id, policies)
@@ -181,7 +193,8 @@ class DemoSession:
         p, s = self.scn.profile, self.day.series
         return {"scenario": self.scn.name, "series": s.series_id, "day": str(self.day.day.date()),
                 "policies": list(self.policies), "methods": self.methods,
-                "seen": list(self.full_scn.train_series), "unseen": list(self.full_scn.unseen_series), "mu": p.capacity, "sla_ms": p.sla_p95_ms, "rho_sla": p.rho_sla,
+                "institutions": self.institutions,
+                "mu": p.capacity, "sla_ms": p.sla_p95_ms, "rho_sla": p.rho_sla,
                 "c_min": s.c_min, "c_max": s.c_max, "steps": self.day.steps, "minutes": self.runs[0].sim.k,
                 "model": self.live.name, "mult_range": MULT_RANGE, "history": self.history}
 

@@ -68,7 +68,7 @@ def test_demo_session_and_server(scn):
 
 def test_demo_change_series_and_methods(scn, fake_scn):
     """Đổi institution (cả unseen) và phương pháp; PPO-Lag-Margin dùng TFT tính trực tiếp, trùng evaluate."""
-    from nfvscale.demo.session import DemoSession
+    from nfvscale.demo.session import DemoSession, size_group
 
     lag, day = "ppo_lag:fcast:tft_q@margin", str(scn.split["val"][0].date())
     assert lag not in DemoSession(scn, scn.train_series[0], day, ("hpa", "static"), 1).methods   # chưa train thì không có
@@ -78,6 +78,9 @@ def test_demo_change_series_and_methods(scn, fake_scn):
     sid = scn.unseen_series[0]
     s.configure(sid, (lag + "+db", lag))
     assert s.info()["series"] == sid and len(s.history) == 6
+    inst = s.info()["institutions"]
+    assert {x["id"] for x in inst} == set(scn.all_series) and [x["id"] for x in inst if x["unseen"]] == scn.unseen_series
+    assert [size_group(p) for p in (3, 4, 12, 15)] == ["small", "medium", "medium", "large"]
     while not s.done:
         st = s.step()
     assert st["lanes"][1]["reason"]["kind"] == "margin" and st["lanes"][1]["reason"]["load"] > 0
