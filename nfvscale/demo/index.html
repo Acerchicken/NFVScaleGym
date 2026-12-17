@@ -72,7 +72,7 @@ select:disabled{cursor:progress}
 <div id="top">
 <header>
   <h1>Co giãn VNF theo tải</h1>
-  <span id="clock">--:--</span><label>Institution <select id="series" title="Đổi institution sẽ chạy lại từ đầu"></select></label><span id="where"></span><span id="review"></span><span id="err" role="alert"></span>
+  <span id="clock">--:--</span><label>Institution <select id="series" title="Đổi institution sẽ chạy lại từ đầu"></select></label><label>Ngày <select id="day" title="Các ngày trong tập test có đủ dữ liệu của institution này. Đổi ngày sẽ chạy lại từ đầu"></select></label><span id="where"></span><span id="review"></span><span id="err" role="alert"></span>
   <div class="controls">
     <label>Tải gửi vào <input id="mult" type="range" min="0.5" max="3" step="0.1" value="1"><span id="multv">x1,0</span></label>
     <button id="burst" title="Nhân đôi tải trong 3 bước (30 phút trong dữ liệu)">Bơm đột biến x2</button>
@@ -115,12 +115,13 @@ function fail(e){playing=false;$("play").textContent="Chạy";$("err").textConte
 
 function setup(j){
   info=j; if(slot.length!==j.policies.length) slot=lanes(); hist=j.history; cur=hist.length-1; minute=info.minutes-1; burst=0;
-  const d=j.day.split("-");
   const sizes={large:"Lớn",medium:"Vừa",small:"Nhỏ"}, me=j.institutions.find(x=>x.id===j.series);
   $("series").innerHTML=Object.entries(sizes).map(([k,name])=>{const a=j.institutions.filter(x=>x.size===k);
     return a.length?`<optgroup label="${name}: cao điểm cần ${a.at(-1).peak===a[0].peak?"":a.at(-1).peak+" đến "}${a[0].peak} instance">${a.map(x=>
       `<option value="${x.id}"${x===me?" selected":""}>${x.id} (${name.toLowerCase()}, ${x.peak} instance${x.unseen?", unseen":""})</option>`).join("")}</optgroup>`:""}).join("");
-  $("where").textContent=`${me.unseen?"Unseen: không có khi train":"Có trong tập train"}, ngày ${d[2]}/${d[1]}/${d[0]} (tập test), giờ UTC`;
+  const week=["CN","Thứ 2","Thứ 3","Thứ 4","Thứ 5","Thứ 6","Thứ 7"];
+  $("day").innerHTML=j.days.map(x=>{const [y,m,d]=x.split("-");return `<option value="${x}"${x===j.day?" selected":""}>${week[new Date(x+"T00:00Z").getUTCDay()]}, ${d}/${m}/${y}</option>`}).join("");
+  $("where").textContent=`${me.unseen?"Unseen: không có khi train":"Institution có trong tập train"}, giờ UTC`;
   $("lg").innerHTML=lanes().map(legend).join("");
   $("foot").textContent=`Mô phỏng: tải là số liệu thật của mạng CESNET, mỗi instance là một hàng đợi M/M/1 với năng lực ${vn(j.mu)} gói/giây (thông số firewall 1/4 vCPU). SLA: p95 độ trễ không quá ${vn(j.sla_ms)} ms. Số chấm trong hàng đợi được bốc theo phân phối M/M/1.`;
   $("lanes").innerHTML=lanes().map(i=>`<section class="lane" id="lane${i}"></section>`).join("");
@@ -323,7 +324,7 @@ $("add").onclick=async()=>{
   $("add").scrollIntoView({block:"end",behavior:"smooth"});
 };
 $("reset").onclick=()=>reload("/api/reset",{});
-$("series").onchange=()=>reload("/api/config",{series:$("series").value,policies:info.policies});
+$("series").onchange=$("day").onchange=()=>reload("/api/config",{series:$("series").value,day:$("day").value,policies:info.policies});
 addEventListener("resize",()=>info&&draw());
 api("/api/info").then(j=>{setup(j);requestAnimationFrame(tick)}).catch(fail);
 </script>

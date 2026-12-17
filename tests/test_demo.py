@@ -108,3 +108,30 @@ def test_demo_add_method_keeps_time_and_load(scn):
         assert a["lam"] == b["lam"] and a["forecast"] == b["forecast"] and a["lanes"] == b["lanes"][:2]
     s.configure(sid, ("static",))
     assert len(s.history) == 10 and len(s.history[-1]["lanes"]) == 1
+
+
+def test_demo_change_day(scn, fake_scn):
+    """Đổi ngày: về giờ bắt đầu, khớp evaluate của ngày mới; ngày sai thì phiên đang chạy giữ nguyên."""
+    from nfvscale.demo.session import DemoSession
+
+    main(["forecast-bench", "--scenario", fake_scn, "--models", "tft_q", "--split", "test"])   # cache để evaluate đối chiếu
+    sid, day = scn.train_series[0], str(scn.split["val"][0].date())
+    s = DemoSession(scn, sid, day, ("hpa", "fcast:tft_q"), start_hour=1)
+    s.step(3.0)
+    days = s.info()["days"]
+    new = next(d for d in days if d != day)
+    assert day in days and set(days) - {day} <= {str(d.day.date()) for d in ScenarioData(scn).days("test")}
+    s.configure(sid, s.policies, new)
+    assert s.info()["day"] == new and len(s.history) == 6 and {h["mult"] for h in s.history} == {1.0}
+    while not s.done:
+        s.step()
+    dd = ScenarioData(scn).day(sid, new)
+    for name, run in zip(s.policies, s.runs):
+        ref = run_episode(scn, dd, make_policy(name), scn.make_intrastep(), 0)
+        assert [r.target for r in run.results] == [r.target for r in ref.results]
+    last = str(ScenarioData(scn).days("test")[-1].day.date())   # ngày cuối dữ liệu: TFT thiếu 1 giờ phía sau
+    assert last not in days
+    for bad in ("1999-01-01", "khong-phai-ngay", last):
+        with pytest.raises(ValueError):
+            s.configure(sid, s.policies, bad)
+    assert s.info()["day"] == new and s.done

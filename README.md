@@ -115,7 +115,7 @@ python -m nfvscale demo
 
 Lệnh này mở một trang web trên máy (http://localhost:8050) cho thấy tải đi vào, TFT dự báo trực tiếp, hàng đợi của từng
 instance và từng bước quyết định thêm bớt instance, so sánh tối đa 6 phương pháp trên cùng một tải (mặc định
-HPA và PPO-Lag-Margin, nút + để thêm). Chọn được institution (gồm nhóm unseen) và phương pháp, và bơm thêm tải trong lúc chạy. Nút Lùi và Tiến (hoặc phím mũi tên) xem lại
+HPA và PPO-Lag-Margin, nút + để thêm). Chọn được institution (gồm nhóm unseen), ngày trong tập test và phương pháp, và bơm thêm tải trong lúc chạy. Nút Lùi và Tiến (hoặc phím mũi tên) xem lại
 từng bước đã chạy. Đây là mô phỏng: tải là số liệu CESNET thật, còn instance là mô hình hàng đợi M/M/1. Cần có model
 `tft_q` và các policy PPO đã huấn luyện; phương pháp chưa huấn luyện không hiện trong danh sách.
 

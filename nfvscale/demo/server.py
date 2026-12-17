@@ -4,7 +4,8 @@
   GET  /api/info    thông số phiên và các bước đã chạy
   POST /api/step    {"mult": 1.5}: chạy bước kế tiếp với tải x 1,5
   POST /api/reset   chạy lại từ đầu
-  POST /api/config  {"series": "inst_0080", "policies": ["hpa", "ppo:fcast:tft_q@margin"]}: đổi rồi chạy lại từ đầu
+  POST /api/config  {"series": "inst_0080", "day": "2024-07-05", "policies": ["hpa", "ppo:fcast:tft_q@margin"]}.
+                    Đổi institution hoặc ngày thì chạy lại từ đầu; chỉ đổi phương pháp thì giữ thời điểm đang xem
 """
 from __future__ import annotations
 
@@ -59,7 +60,7 @@ def make_server(session: DemoSession, port: int) -> ThreadingHTTPServer:
                     self._json(session.info())
                 elif self.path == "/api/config":
                     try:
-                        session.configure(str(data.get("series")), tuple(data.get("policies") or ()))
+                        session.configure(str(data.get("series")), tuple(data.get("policies") or ()), data.get("day"))
                     except (ValueError, KeyError, TypeError) as e:
                         return self._json({"error": str(e)}, 400)
                     self._json(session.info())

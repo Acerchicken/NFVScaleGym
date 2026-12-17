@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from nfvscale.demo.live import LiveForecaster
-from nfvscale.env.episode import LOOKBACK, EpisodeRun, ScenarioData
+from nfvscale.env.episode import LOOKBACK, DayData, EpisodeRun, ScenarioData
 from nfvscale.env.observation import ACTIONS, MARGINS
 from nfvscale.forecast.neural_common import load_model
 from nfvscale.policies import Policy, make_policy
@@ -52,31 +52,36 @@ def size_group(peak: int) -> str:
 class DemoSession:
     def __init__(self, scn: Scenario, series_id: str, day: str,
                  policies: tuple[str, ...] = ("hpa", "ppo_lag:fcast:tft_q@margin"), start_hour: int = 6):
-        self.full_scn, self.day_name = scn, day
+        self.full_scn, self.day_name = scn, ""
         self.start_step = int(start_hour * 3600 // scn.step_s)
         self.intra = scn.make_intrastep()
         self._nets: dict[str, tuple] = {}                   # model dự báo đã nạp
         self._pols: dict[tuple[int, str], Policy] = {}      # policy đã nạp, theo (làn, tên)
         self.methods = {k: v for k, v in METHODS.items() if self._trained(k)}
         unseen = set(scn.unseen_series)
+        data = ScenarioData(scn, "all")
+        self.test_days: dict[str, list[DayData]] = {}       # ngày test đủ dữ liệu của từng institution
+        for d in data.days("test"):
+            self.test_days.setdefault(d.series.series_id, []).append(d)
         self.institutions = [{"id": k, "peak": v.c_static, "size": size_group(v.c_static), "unseen": k in unseen}
-                             for k, v in ScenarioData(scn, "all").series.items()]
+                             for k, v in data.series.items()]
         self.institutions.sort(key=lambda x: (-x["peak"], x["id"]))
         for spec in policies:
             self.methods.setdefault(spec, spec)
         self.live: LiveForecaster | None = None
-        self.configure(series_id, policies)
+        self.configure(series_id, policies, day)
 
     def _trained(self, spec: str) -> bool:
         base = spec.partition("+")[0]
         return not is_rl(base) or bool(RLSpec.parse(base).trained_seeds(self.full_scn.name))
 
     # ------------------------------------------------------------------ điều khiển
-    def configure(self, series_id: str, policies: tuple[str, ...]) -> None:
-        """Chọn institution và các phương pháp (1 đến MAX_LANES). Chỉ đổi phương pháp thì giữ nguyên thời điểm và tải
-        đã bơm: mọi phương pháp được chạy lại từ 00:00 tới bước hiện tại trên cùng tải đó. Đổi institution thì về giờ
-        bắt đầu. Chọn sai thì phiên đang chạy không đổi."""
+    def configure(self, series_id: str, policies: tuple[str, ...], day: str | None = None) -> None:
+        """Chọn institution, các phương pháp (1 đến MAX_LANES) và ngày (None: giữ ngày đang xem). Chỉ đổi phương pháp thì giữ nguyên thời điểm và tải
+        đã bơm: mọi phương pháp được chạy lại từ 00:00 tới bước hiện tại trên cùng tải đó. Đổi institution hoặc
+        ngày thì về giờ bắt đầu. Chọn sai thì phiên đang chạy không đổi."""
         policies = tuple(policies)
+        day = str(pd.Timestamp(day).date()) if day else self.day_name
         if series_id not in self.full_scn.all_series:
             raise ValueError(f"Không có institution {series_id}")
         if not 1 <= len(policies) <= MAX_LANES or any(p not in self.methods for p in policies):
@@ -85,18 +90,25 @@ class DemoSession:
         if len(models) > 1:
             raise ValueError("Demo chỉ nhận một model dự báo cho mỗi phiên")
         model = models.pop() if models else DEFAULT_MODEL
-        if self.live is not None and (self.live.sid, self.live.name) == (series_id, model):
+        same_live = self.live is not None and (self.live.sid, self.live.name) == (series_id, model)
+        if same_live and day == self.day_name:
             self.policies = policies
             return self.reset(keep=True)
         scn = replace(self.full_scn, train_series=[series_id], unseen_series=[])
-        d = ScenarioData(scn).day(series_id, self.day_name)
-        if d.start < LOOKBACK or d.start + d.steps > len(d.series.load):
-            raise ValueError(f"Ngày {self.day_name} nằm ngoài dữ liệu của {series_id}")
+        d = ScenarioData(scn).day(series_id, day)
         if model not in self._nets:
             self._nets[model] = load_model(scn, model)
-        self.live = LiveForecaster(scn, model, series_id, self._nets[model])
-        self.scn, self._real_day, self.policies = scn, d, policies
+        if not self._enough_data(d, int(self._nets[model][3]["H"])):
+            raise ValueError(f"Ngày {day} nằm ngoài dữ liệu của {series_id}")
+        if not same_live:
+            self.live = LiveForecaster(scn, model, series_id, self._nets[model])
+        self.day_name, self.scn, self._real_day, self.policies = day, scn, d, policies
         self.reset()
+
+    @staticmethod
+    def _enough_data(d: DayData, horizon: int) -> bool:
+        """Bước cuối ngày vẫn phải có đủ horizon bước phía sau, vì TFT cần lịch của các bước đó."""
+        return d.start >= LOOKBACK and d.start + d.steps + horizon <= len(d.series.load)
 
     @staticmethod
     def _forecast_model(spec: str) -> str | None:
@@ -202,6 +214,8 @@ class DemoSession:
         return {"scenario": self.scn.name, "series": s.series_id, "day": str(self.day.day.date()),
                 "policies": list(self.policies), "methods": self.methods, "max_lanes": MAX_LANES,
                 "institutions": self.institutions,
+                "days": sorted({self.day_name, *(str(d.day.date()) for d in self.test_days.get(s.series_id, [])
+                                                 if self._enough_data(d, self.live.H))}),
                 "mu": p.capacity, "sla_ms": p.sla_p95_ms, "rho_sla": p.rho_sla,
                 "c_min": s.c_min, "c_max": s.c_max, "steps": self.day.steps, "minutes": self.runs[0].sim.k,
                 "model": self.live.name, "mult_range": MULT_RANGE, "history": self.history}
