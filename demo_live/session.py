@@ -39,7 +39,7 @@ class LiveDemoSession:
         mode: str = "l4",
         start_hour: int = 6,
         step_real_s: float = 6.0,
-        fw_rules: int = 1200,
+        fw_rules: int | None = None,
         max_containers: int = 16,
     ):
         self.full_scn: Scenario = load_scenario(scenario_name)
@@ -48,6 +48,13 @@ class LiveDemoSession:
         self.start_step = int(self.start_hour * 3600 // self.full_scn.step_s)
         self.step_real_s = max(2.0, float(step_real_s))
         self.intra = self.full_scn.make_intrastep()
+        # Năng lực đo được phụ thuộc số luật, nên mặc định dùng đúng số luật của lần hiệu chuẩn.
+        calibrated_rules = load_calibration("l4").get("fw_rules")
+        if fw_rules is None:
+            fw_rules = calibrated_rules or 1200
+        elif calibrated_rules not in (None, fw_rules):
+            raise ValueError(f"Lần hiệu chuẩn gần nhất dùng {calibrated_rules} luật, không phải {fw_rules}. "
+                             f"Hãy chạy: python -m demo_live calibrate --fw-rules {fw_rules}")
         self.ctrl = DockerFirewallController(
             mode=mode,
             fw_rules=fw_rules,

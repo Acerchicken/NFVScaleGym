@@ -2,85 +2,142 @@
   "l4": {
     "mode": "l4",
     "unit": "pps",
-    "mu_real": 1261.9,
+    "mu_real": 1530.1,
+    "sla_rate": 1292.9,
     "profile_mu": 3250.0,
-    "scale_k": 0.38828,
+    "scale_k": 0.4708,
     "sla_ms": 6.0,
-    "fw_rules": 1200,
+    "fw_rules": 20000,
     "calibrated": true,
-    "timestamp": "2026-12-17 17:21:37",
+    "timestamp": "2026-12-17 19:48:49",
     "sweep": [
       {
+        "rate": 100,
+        "cpu_util": 0.148,
+        "p50_ms": 0.84,
+        "p95_ms": 1.32,
+        "drop_rate": 0.0,
+        "overloaded": false
+      },
+      {
         "rate": 150,
-        "cpu_util": 0.23,
+        "cpu_util": 0.255,
         "p50_ms": 0.95,
-        "p95_ms": 1.43,
+        "p95_ms": 1.37,
         "drop_rate": 0.0,
         "overloaded": false
       },
       {
-        "rate": 300,
-        "cpu_util": 0.382,
-        "p50_ms": 0.77,
-        "p95_ms": 1.05,
+        "rate": 225,
+        "cpu_util": 0.336,
+        "p50_ms": 0.83,
+        "p95_ms": 1.21,
         "drop_rate": 0.0,
         "overloaded": false
       },
       {
-        "rate": 500,
-        "cpu_util": 0.317,
-        "p50_ms": 0.7,
-        "p95_ms": 0.93,
+        "rate": 338,
+        "cpu_util": 0.445,
+        "p50_ms": 0.78,
+        "p95_ms": 1.03,
         "drop_rate": 0.0,
         "overloaded": false
       },
       {
-        "rate": 750,
-        "cpu_util": 0.845,
-        "p50_ms": 0.64,
-        "p95_ms": 0.85,
+        "rate": 506,
+        "cpu_util": 0.661,
+        "p50_ms": 0.73,
+        "p95_ms": 1.03,
         "drop_rate": 0.0,
         "overloaded": false
       },
       {
-        "rate": 1000,
-        "cpu_util": 0.459,
-        "p50_ms": 0.65,
-        "p95_ms": 0.93,
+        "rate": 759,
+        "cpu_util": 0.936,
+        "p50_ms": 0.72,
+        "p95_ms": 2.47,
         "drop_rate": 0.0,
         "overloaded": false
       },
       {
-        "rate": 1400,
-        "cpu_util": 1.05,
-        "p50_ms": 0.66,
-        "p95_ms": 4.53,
+        "rate": 1139,
+        "cpu_util": 0.981,
+        "p50_ms": 0.73,
+        "p95_ms": 5.03,
+        "drop_rate": 0.0,
+        "overloaded": false
+      },
+      {
+        "rate": 1709,
+        "cpu_util": 1.004,
+        "p50_ms": 2.05,
+        "p95_ms": 7.61,
         "drop_rate": 0.0,
         "overloaded": true
       },
       {
-        "rate": 1800,
-        "cpu_util": 1.066,
+        "rate": 1709,
+        "cpu_util": 1.005,
+        "p50_ms": 1.58,
+        "p95_ms": 7.06,
+        "drop_rate": 0.0,
+        "overloaded": true
+      },
+      {
+        "rate": 1395,
+        "cpu_util": 1.003,
+        "p50_ms": 0.79,
+        "p95_ms": 6.02,
+        "drop_rate": 0.0,
+        "overloaded": true
+      },
+      {
+        "rate": 1395,
+        "cpu_util": 1.003,
+        "p50_ms": 1.11,
+        "p95_ms": 6.72,
+        "drop_rate": 0.0,
+        "overloaded": true
+      },
+      {
+        "rate": 1261,
+        "cpu_util": 1.001,
         "p50_ms": 0.71,
-        "p95_ms": 5.78,
+        "p95_ms": 5.04,
+        "drop_rate": 0.0,
+        "overloaded": false
+      },
+      {
+        "rate": 1326,
+        "cpu_util": 1.004,
+        "p50_ms": 0.83,
+        "p95_ms": 6.29,
         "drop_rate": 0.0,
         "overloaded": true
       },
       {
-        "rate": 2400,
-        "cpu_util": 1.052,
-        "p50_ms": 0.97,
-        "p95_ms": 6.34,
+        "rate": 1326,
+        "cpu_util": 1.004,
+        "p50_ms": 0.91,
+        "p95_ms": 6.38,
         "drop_rate": 0.0,
         "overloaded": true
       },
       {
-        "rate": 3200,
-        "cpu_util": 1.069,
-        "p50_ms": 2.3,
-        "p95_ms": 7.51,
+        "rate": 1293,
+        "cpu_util": 1.002,
+        "p50_ms": 0.74,
+        "p95_ms": 6.1,
         "drop_rate": 0.0,
         "overloaded": true
+      },
+      {
+        "rate": 1293,
+        "cpu_util": 1.001,
+        "p50_ms": 0.67,
+        "p95_ms": 4.87,
+        "drop_rate": 0.0,
+        "overloaded": false
       }
     ]
   },

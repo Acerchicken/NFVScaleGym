@@ -1,8 +1,8 @@
-# Bàn giao: sửa `demo_live` (2026-12-17, đang làm dở)
+# Bàn giao: sửa `demo_live` (2026-12-17)
 
 ## Yêu cầu của Duong
 - Đã duyệt: (1) sửa prefetch và đọc CPU từ cgroup; (2) tách lõi CPU, kéo dài lát đo; (3) chỉnh trần container, thời gian khởi động, hiệu chuẩn.
-- Mới nhất: dữ liệu CESNET không có nội dung gói, vậy có nên chỉ dùng L4 không; nghiên cứu một kịch bản demo khả thi và đơn giản nhất. **Chưa trả lời trong thread.**
+- Mới nhất: dữ liệu CESNET không có nội dung gói, vậy có nên chỉ dùng L4 không; nghiên cứu một kịch bản demo khả thi và đơn giản nhất. Đã trả lời: chỉ dùng L4.
 - Đã đề xuất, chưa được duyệt: đổi nút "Thử tấn công" ở L4 sang quét cổng bị cấm và IP nguồn trong danh sách đen do `nftables` chặn, hiện bộ đếm từng luật.
 
 ## Đã sửa trong code
@@ -18,12 +18,14 @@
 - 16+16 container ở 1.000 pps/container (16.000 pps/làn) vẫn vi phạm gần hết các lát.
 - 1 container, 1.200 luật: CPU khoảng 96 % ở 1.200 pps, bắt đầu vượt SLA quanh 1.800 đến 2.000 pps.
 
+## Cập nhật 20:15 cùng ngày, trên máy của Duong
+- Đã build lại image. Hiệu chuẩn theo ngưỡng SLA: 2.040 pps/container với 1.200 luật, 1.293 pps với 20.000 luật. Chọn 20.000 luật (K = 0,4708).
+- Kịch bản `inst_0068`, 2024-05-20, 16:00 đến 18:40 trên container thật (160 phút): HPA 43 phút vi phạm, PPO-Lag-Margin 3 (simulator: 35 và 0). Số container của HPA khớp simulator ở cả 16 bước. Với 1.200 luật: 54 và 8.
+- Trang web: 10 lần chuyển bước liên tiếp không còn khoảng chờ ở tốc độ 1x; chỉ chờ khoảng 8 s cho bước đầu tiên.
+
 ## Còn lại
-1. `calibration.json` là số CŨ (mu_real 1.262, cách tính cũ). Hiệu chuẩn lại sẽ cho mu_real khoảng 2.100 đến 2.400, làm tải mỗi làn tăng và dễ nhiễu. Cần chọn: giữ K thấp hơn, hoặc tăng số luật (20.000 luật: ngưỡng SLA khoảng 1.200 pps).
-2. Build lại image rồi mới chạy: image cũ không trả `cpu_ns`.
-3. Chưa chạy trọn demo mới trên container thật: cần đo lại khoảng chờ, kiểm tra `_pin_cpus` và trang web.
-4. Cập nhật `README.md` của demo, chú thích `docker stats` trong `server.py`.
-5. Chạy thử kịch bản trên container thật.
+1. Nút "Thử tấn công" ở L4: đã đề xuất, chờ Duong quyết.
+2. Chế độ L7 vẫn dùng hiệu chuẩn theo cách cũ, không dùng trong kịch bản.
 
 ## Kịch bản L4
 Dữ liệu đã xử lý chỉ có số gói, số flow và số byte mỗi khoảng thời gian, không có địa chỉ, cổng hay payload. Tốc độ gói là thật; nội dung gói ở cả L4 và L7 đều do bộ bơm tải tạo ra. L4 khớp mô hình luận văn vì năng lực tính bằng pps.

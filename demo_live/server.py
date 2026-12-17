@@ -2,7 +2,7 @@
 
   GET  /                  trang dashboard trực quan (tối đa 2 cụm Docker Firewall chạy song song)
   GET  /api/info          trạng thái phiên, lịch sử bước thật (kèm 10 phút con đo thật), cấu hình, lượt so sánh
-  GET  /api/containers    đọc lại docker stats & kernel counters trực tiếp cho tất cả các làn
+  GET  /api/containers    đọc lại bộ đếm nftables và LB cho tất cả các làn
   POST /api/step          {"mult": 1.5}: chạy 1 bước bơm tải thật & scale container thật song song
   POST /api/reset         dọn container và chạy lại từ giờ bắt đầu
   POST /api/config        đổi mode (l4/l7), institution, day, policies (1..2 làn)

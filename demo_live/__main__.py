@@ -104,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cal = sub.add_parser("calibrate", help="hiệu chuẩn 1 container firewall 0.25 vCPU để đo mu_real")
     cal.add_argument("--mode", choices=("l4", "l7", "both"), default="l4")
-    cal.add_argument("--fw-rules", type=int, default=1200)
+    cal.add_argument("--fw-rules", type=int, default=20000, help="số luật ACL L4 mỗi container; nhiều luật thì mỗi gói tốn CPU hơn")
     cal.set_defaults(func=cmd_calibrate)
 
     atk = sub.add_parser("attack", help="gửi gói tấn công kiểm chứng firewall chặn thật")
@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--mode", choices=("l4", "l7"), default="l4", help="l4 (nftables/iptables) hoặc l7 (NGINX WAF)")
     run.add_argument("--start", type=int, default=6, choices=range(0, 24), help="giờ bắt đầu UTC")
     run.add_argument("--step-s", type=float, default=6.0, help="số giây thật cho mỗi bước 10 phút (chia thành 10 lát đo)")
-    run.add_argument("--fw-rules", type=int, default=1200, help="số luật ACL L4 trong mỗi container firewall")
+    run.add_argument("--fw-rules", type=int, default=None, help="số luật ACL L4 mỗi container (mặc định: như lần hiệu chuẩn gần nhất)")
     run.add_argument("--max-containers", type=int, default=16, help="giới hạn container tối đa cho mỗi làn")
     run.add_argument("--port", type=int, default=8055)
     run.add_argument("--calibrate", action="store_true", help="chạy hiệu chuẩn tự động trước khi mở web")
