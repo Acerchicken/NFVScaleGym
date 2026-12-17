@@ -44,7 +44,7 @@ canvas{display:block;width:100%;flex:1;min-height:0}
 .lane>div{min-height:0;min-width:0;display:flex;flex-direction:column}
 .name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
 .name i{width:12px;height:12px;border-radius:3px}
-.count{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.count{display:flex;gap:16px;white-space:nowrap;font-size:32px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 .count small{font-size:14px;font-weight:400;color:var(--muted)}
 .state{font-weight:600}.state.ok{color:var(--good)}.state.bad{color:var(--bad)}
 .why{list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 0 8px;padding:0;font-size:13px}
@@ -114,8 +114,8 @@ function setup(j){
   [0,1].forEach(i=>{
     const nm=j.methods[j.policies[i]], opts=Object.entries(j.methods).map(([k,v])=>`<option value="${k}"${k===j.policies[i]?" selected":""}>${v}</option>`).join("");
     $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${COLORS[i]}"></i><select data-k="method" aria-label="Phương pháp ${i+1}" title="Đổi phương pháp sẽ chạy lại từ đầu">${opts}</select></div>
-      <div class="count"><span data-k="n"></span> <small data-k="sub"></small></div><div class="state" data-k="state"></div>
-      <dl class="tot"><dt>Thời gian đạt SLA</dt><dd data-k="sla"></dd><dt>Chi phí (instance-giờ)</dt><dd data-k="ih"></dd><dt>Gói bị mất</dt><dd data-k="loss"></dd><dt>Số lần scale</dt><dd data-k="sc"></dd></dl></div>
+      <div class="count"><span><span data-k="n"></span> <small>instance</small></span><span title="Trung bình của mọi instance trong phút này. Tải được chia đều nên các instance bận như nhau."><span data-k="busy"></span> <small>bận</small></span></div><div class="state" data-k="state"></div>
+      <dl class="tot"><dt title="SARate: phần trăm số phút đạt SLA, tính từ 00:00. Mục tiêu của khóa luận là từ 98 % trở lên.">SARate (mục tiêu 98 %)</dt><dd data-k="sla"></dd><dt>Chi phí (instance-giờ)</dt><dd data-k="ih"></dd><dt>Gói bị mất</dt><dd data-k="loss"></dd><dt>Số lần scale</dt><dd data-k="sc"></dd></dl></div>
       <div><ol class="why" data-k="why" aria-label="Các bước quyết định"></ol><canvas role="img" aria-label="Hàng đợi của từng instance, ${nm}"></canvas></div>`;
     $("lane"+i).querySelector("select").onchange=reconfigure;
   });
@@ -177,7 +177,7 @@ function drawLane(i,s){
   const el=$("lane"+i), l=s.lanes[i], set=(k,v)=>el.querySelector(`[data-k=${k}]`).textContent=v;
   const sec=(minute+1)*60, up=l.startup_s.filter(x=>x<=sec).length, ready=l.ready+up, wait=l.startup_s.length-up;
   set("n",l.target);
-  set("sub",wait?`instance, ${wait} đang khởi động`:"instance");
+  set("busy",`${vn(100*Math.min(l.minutes.rho[minute],9.99))}%`);
   const viol=l.minutes.viol[minute], p95=l.minutes.p95_ms[minute], st=el.querySelector("[data-k=state]");
   st.className="state "+(viol?"bad":"ok");
   st.textContent=(viol?"✕ Vi phạm SLA":"✓ Đạt SLA")+(p95===null?", quá tải":`, p95 ${vn(Math.min(p95,9999),1)} ms`);
@@ -190,12 +190,11 @@ function drawLane(i,s){
   for(let k=0;k<n;k++){
     const x=k*slot+(slot-bw)/2, cx=x+bw/2;
     if(k<ready){
-      const over=rho>=1, q=Math.min(queues[i][k],cols*rows);
+      const over=rho>=1, total=queues[i][k], q=Math.min(total,cols*rows);
       g.fillStyle=over?C.bad:COLORS[i];
       for(let a=0;a<q;a++){const c=a%cols,rr=Math.floor(a/cols);g.beginPath();g.arc(cx+(c-(cols-1)/2)*gap,base-4-r-rr*gap,r,0,7);g.fill()}
       g.globalAlpha=.16;g.fillRect(x,base,bw,boxH);g.globalAlpha=1;
-      g.fillRect(x,base+boxH-4,bw*Math.min(1,rho),4);
-      g.fillStyle=C.ink;g.fillText(`${vn(100*Math.min(rho,9.99))}%`,cx,base+15);
+      g.fillStyle=C.ink;g.fillText(over?(bw<26?"!":"đầy"):total,cx,base+17);   /* số gói thật, kể cả khi không đủ chỗ vẽ hết chấm */
     }else if(k<ready+wait){
       g.strokeStyle=C.muted;g.setLineDash([4,3]);g.strokeRect(x+.5,base+.5,bw-1,boxH-1);g.setLineDash([]);
       g.fillStyle=C.muted;g.fillText("khởi",cx,base-18);g.fillText("động",cx,base-5);
@@ -203,9 +202,8 @@ function drawLane(i,s){
     if(k<ready+wait){g.fillStyle=C.muted;g.fillText(k+1,cx,h-3)}
   }
   g.textAlign="left";g.fillStyle=rho>=1?C.bad:C.muted;
-  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:"Hàng đợi của từng instance (mỗi chấm là một gói), bên dưới là mức bận",0,11);
+  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:"Số gói đang ở trong từng instance tại một thời điểm (mỗi chấm là một gói)",0,11);
 }
-const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
 
 /* ---------- hai đồ thị ---------- */
 const hover={};
