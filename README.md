@@ -103,6 +103,17 @@ python -m nfvscale run-exp tn7_stability --jobs 4
 python -m nfvscale report
 ```
 
+### Màn hình demo
+
+```powershell
+python -m nfvscale demo
+```
+
+Lệnh này mở một trang web trên máy (http://localhost:8050) cho thấy tải đi vào, TFT dự báo trực tiếp, hàng đợi của từng
+instance và việc thêm bớt instance, so sánh HPA với policy dùng dự báo trên cùng một tải. Người xem có thể bơm thêm tải
+trong lúc chạy. Đây là mô phỏng: tải là số liệu CESNET thật, còn instance là mô hình hàng đợi M/M/1. Cần có model
+`tft_q` đã huấn luyện.
+
 Có thể dùng môi trường Gym trực tiếp trong code như sau:
 
 ```python
@@ -131,6 +142,7 @@ NFVScaleGym/
 │  │  └─ models/          mỗi forecaster một file: naive, seasonal, holt_winters, lstm, tft, timesfm
 │  ├─ rl/                 huấn luyện PPO, DQN, A2C, PPO-Lagrangian bằng Stable-Baselines3
 │  ├─ eval/               evaluate, compare (kiểm định Welch, đường Pareto) và vẽ diễn biến một ngày
+│  ├─ demo/               màn hình demo trên trình duyệt (lệnh demo)
 │  └─ exp/                chạy thí nghiệm (run-exp); reports/ có mỗi kiểu báo cáo một file (report)
 ├─ configs/scenarios/     các scenario: dùng chuỗi tải nào, VNF profile nào và chia ngày ra sao
 ├─ configs/experiments/   cấu hình thí nghiệm (TN1 là tn1_forecast, TN2 là tn7_stability)

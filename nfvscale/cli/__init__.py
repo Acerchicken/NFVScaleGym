@@ -9,9 +9,9 @@ import sys
 import warnings
 
 from nfvscale import __version__
-from nfvscale.cli import data, evaluate, experiment, forecast, rl, simulator
+from nfvscale.cli import data, demo, evaluate, experiment, forecast, rl, simulator
 
-GROUPS = (data, simulator, evaluate, forecast, rl, experiment)   # thứ tự các lệnh trong -h
+GROUPS = (data, simulator, evaluate, forecast, rl, experiment, demo)   # thứ tự các lệnh trong -h
 
 
 def build_parser() -> argparse.ArgumentParser:

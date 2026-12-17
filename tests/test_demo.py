@@ -1,0 +1,72 @@
+"""Lệnh demo: phiên demo khớp evaluate khi không bơm tải, TFT thấy tải bơm thêm, server trả lời đúng."""
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import numpy as np
+import pytest
+
+from nfvscale.cli import main
+from nfvscale.env.episode import ScenarioData
+from nfvscale.eval.run import run_episode
+from nfvscale.policies import make_policy
+from nfvscale.scenario import load_scenario
+from test_phase4_env import fake_scn  # noqa: F401
+
+
+@pytest.fixture
+def scn(fake_scn, env_dirs, monkeypatch):
+    pytest.importorskip("pytorch_forecasting")
+    monkeypatch.setenv("NFV_RUNS", str(env_dirs / "runs"))
+    assert main(["forecast-train", "--scenario", fake_scn, "--model", "tft_q", "--epochs", "1", "--batches", "2",
+                 "--batch-size", "16"]) == 0
+    main(["forecast-bench", "--scenario", fake_scn, "--models", "tft_q"])
+    return load_scenario(fake_scn)
+
+
+def test_demo_session_and_server(scn):
+    from nfvscale.demo.server import make_server
+    from nfvscale.demo.session import DemoSession
+
+    sid, day = scn.train_series[0], str(scn.split["val"][0].date())
+    s = DemoSession(scn, sid, day, start_hour=1)
+    assert s.t == 6 and len(s.history) == 6
+    while not s.done:
+        s.step()
+    dd = ScenarioData(scn).day(sid, day)
+    for name, run in zip(s.policies, s.runs):   # không bơm tải: trùng evaluate (dự báo đọc từ cache)
+        ref = run_episode(scn, dd, make_policy(name), scn.make_intrastep(), 0)
+        assert [r.target for r in run.results] == [r.target for r in ref.results]
+
+    s.reset()
+    before = s.live.quantiles(s.runs[0]).copy()
+    real = s._real_day.lam[s.t]
+    st = s.step(3.0)
+    assert np.isclose(st["lam"], 3 * real) and np.isclose(s._real_day.lam[6], real)   # dữ liệu gốc không đổi
+    assert np.allclose(st["forecast"]["p50"], before[:, 1])     # dự báo của bước này có trước khi bơm
+    after = s.live.quantiles(s.runs[0]).copy()
+    s.reset()
+    s.step(1.0)
+    assert not np.allclose(after, s.live.quantiles(s.runs[0]))  # bước sau TFT đã thấy tải bơm thêm
+
+    srv = make_server(s, 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert "Co giãn VNF" in urllib.request.urlopen(url + "/").read().decode("utf-8")
+        r = json.load(urllib.request.urlopen(url + "/api/step", data=b'{"mult": 2}'))
+        assert r["t"] == 7 and r["mult"] == 2 and len(r["lanes"]) == 2
+        with pytest.raises(urllib.error.HTTPError):
+            urllib.request.urlopen(url + "/api/step", data=b"khong phai json")
+        assert len(json.load(urllib.request.urlopen(url + "/api/info"))["history"]) == 8   # tải lại trang vẫn đủ
+        assert len(json.load(urllib.request.urlopen(url + "/api/reset", data=b"{}"))["history"]) == 6
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_demo_needs_forecast_policy(scn):
+    from nfvscale.demo.session import DemoSession
+    with pytest.raises(ValueError, match="dự báo"):
+        DemoSession(scn, scn.train_series[0], str(scn.split["val"][0].date()), ("hpa", "static"))

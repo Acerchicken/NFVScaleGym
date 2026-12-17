@@ -158,6 +158,10 @@ class Simulator:
             vm_startup=vm_startup, vm_under=vm_under, vm_burst=vm_burst,
         )
 
+        # chi tiết từng phút của bước vừa chạy, chỉ để hiển thị (lệnh demo)
+        self.minutes = {"lam": lam_k, "c": c_k, "rho": rho_k, "drop": drop_k, "p95_ms": p95_k, "viol": viol_k,
+                        "ready": self.ready, "startup_s": self.pending.copy()}
+
         # sang bước sau: instance khởi động xong thì chuyển sang sẵn sàng
         self.pending = self.pending - self.step_s
         done = self.pending <= 0

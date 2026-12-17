@@ -39,6 +39,7 @@ include = ["nfvscale*"]
 
 [tool.setuptools.package-data]
 "nfvscale.profiles" = ["*.yaml"]
+"nfvscale.demo" = ["*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

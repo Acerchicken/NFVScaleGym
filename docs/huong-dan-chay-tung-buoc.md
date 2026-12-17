@@ -42,6 +42,7 @@ NFVScaleGym/
 │  │  └─ bench.py, explain.py   lệnh forecast-bench, forecast-explain
 │  ├─ rl/                 bước 6: spec (tên cấu hình RL), config (hyperparameter), validation (chấm val), callbacks, train
 │  ├─ exp/                bước 7: runner (run-exp), reports/ (mỗi kiểu báo cáo một file)
+│  ├─ demo/               màn hình demo: live (TFT tính trực tiếp), session, server, index.html
 │  ├─ eval/               evaluate, compare (Welch, Pareto), plot-day
 │  ├─ sim/
 │  │  ├─ queueing.py      công thức CT2-CT6 (số instance cần, utilization, trễ p95, rho_SLA, packet loss)

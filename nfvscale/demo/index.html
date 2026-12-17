@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo co giãn VNF</title>
+<style>
+:root{
+  color-scheme:light;
+  --surface:#ffffff; --page:#f4f5f6; --ink:#191919; --muted:#5f6368; --grid:#e8eaec; --line:#d5d8dc;
+  --hpa:#257de0; --fc:#f47230; --load:#5f6368; --bad:#dc3c3d; --good:#0b7a1b;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--page);
+  display:grid;grid-template-rows:auto minmax(190px,1fr) minmax(170px,1fr) minmax(170px,1fr) auto;gap:10px;padding:12px 16px;min-height:640px}
+header{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
+h1{font-size:20px;font-weight:600;margin:0}
+#clock{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;min-width:74px}
+#where{color:var(--muted)}
+.controls{margin-left:auto;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+#play{background:var(--ink);color:#fff;border-color:var(--ink);min-width:84px}
+:focus-visible{outline:2px solid var(--hpa);outline-offset:2px}
+#burst{min-width:158px}
+label{display:flex;align-items:center;gap:8px}
+input[type=range]{width:130px;accent-color:var(--ink)}
+#multv{font-variant-numeric:tabular-nums;min-width:38px;font-weight:600}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+.panel{background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
+.head{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
+h2{font-size:15px;font-weight:600;margin:0}
+.legend{display:flex;gap:4px 14px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.legend i{display:inline-block;width:16px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
+.legend i.band{height:10px;border:0;background:var(--fc);opacity:.3}
+.legend i.dash{border-top-style:dashed;border-top-width:2px}
+canvas{display:block;width:100%;flex:1;min-height:0}
+.lane{display:grid;grid-template-columns:250px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0}
+.lane>div{min-height:0;min-width:0;display:flex;flex-direction:column}
+.name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
+.name i{width:12px;height:12px;border-radius:3px}
+.count{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.count small{font-size:14px;font-weight:400;color:var(--muted)}
+.state{font-weight:600}.state.ok{color:var(--good)}.state.bad{color:var(--bad)}
+.why{color:var(--muted);font-size:13px;margin-top:2px}
+.tot{margin:auto 0 0;display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:13px}
+.tot dt{color:var(--muted)}.tot dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+footer{color:var(--muted);font-size:13px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;display:none;white-space:pre;z-index:5}
+#err{color:var(--bad);font-weight:600}
+@media(max-width:900px){body{display:block;min-height:0}body>*{margin-bottom:10px}.charts,.lane{grid-template-columns:1fr}.panel,.lane>div:last-child{height:230px}.controls{margin-left:0}}
+@media(max-height:760px) and (min-width:901px){.count{font-size:26px}.tot{font-size:12px;line-height:1.3}body{gap:8px;padding:8px 14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Co giãn VNF theo tải</h1>
+  <span id="clock">--:--</span><span id="where"></span><span id="err" role="alert"></span>
+  <div class="controls">
+    <label>Tải gửi vào <input id="mult" type="range" min="0.5" max="3" step="0.1" value="1"><span id="multv">x1,0</span></label>
+    <button id="burst" title="Nhân đôi tải trong 3 bước (30 phút trong dữ liệu)">Bơm đột biến x2</button>
+    <label>Tốc độ <select id="speed"><option value="4000">Chậm</option><option value="2000" selected>Vừa</option><option value="800">Nhanh</option></select></label>
+    <button id="play" disabled>Chạy</button><button id="reset" disabled>Chạy lại</button>
+  </div>
+</header>
+
+<section class="charts">
+  <div class="panel"><div class="head"><h2>Tải vào và dự báo 1 giờ tới (nghìn gói/giây)</h2>
+    <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band"></i>dự báo P50 đến P90</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
+  <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
+    <div class="legend"><span><i style="color:var(--hpa)"></i>HPA</span><span><i style="color:var(--fc)"></i>dự báo TFT</span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
+</section>
+
+<section class="lane" id="lane0"></section>
+<section class="lane" id="lane1"></section>
+<footer id="foot"></footer>
+<div id="tip"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C={ink:css("--ink"),muted:css("--muted"),grid:css("--grid"),line:css("--line"),hpa:css("--hpa"),fc:css("--fc"),load:css("--load"),bad:css("--bad")};
+const COLORS=[C.hpa,C.fc];
+const vn=(x,d=0)=>x.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
+let info=null, hist=[], playing=false, busy=false, burst=0, stepStart=0, minute=0, queues=[[],[]], gen=0;
+
+async function api(path,body){
+  const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
+}
+function fail(e){playing=false;$("play").textContent="Chạy";$("err").textContent="Mất kết nối với chương trình demo. Kiểm tra cửa sổ lệnh rồi tải lại trang.";console.error(e)}
+
+function setup(j){
+  info=j; hist=j.history; minute=info.minutes-1; burst=0;
+  const d=j.day.split("-");
+  $("where").textContent=`Tải của ${j.series}, ngày ${d[2]}/${d[1]}/${d[0]}, giờ UTC`;
+  $("foot").textContent=`Mô phỏng: tải là số liệu thật của mạng CESNET, mỗi instance là một hàng đợi M/M/1 với năng lực ${vn(j.mu)} gói/giây (thông số firewall 1/4 vCPU). SLA: p95 độ trễ không quá ${vn(j.sla_ms)} ms. Số chấm trong hàng đợi được bốc theo phân phối M/M/1.`;
+  [0,1].forEach(i=>{
+    const nm=i===0?"HPA (Kubernetes)":laneName();
+    $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${COLORS[i]}"></i><span>${nm}</span></div>
+      <div class="count"><span data-k="n"></span> <small data-k="sub"></small></div><div class="state" data-k="state"></div><div class="why" data-k="why"></div>
+      <dl class="tot"><dt>Thời gian đạt SLA</dt><dd data-k="sla"></dd><dt>Chi phí (instance-giờ)</dt><dd data-k="ih"></dd><dt>Gói bị mất</dt><dd data-k="loss"></dd><dt>Số lần scale</dt><dd data-k="sc"></dd></dl></div>
+      <div><canvas role="img" aria-label="Hàng đợi của từng instance, ${nm}"></canvas></div>`;
+  });
+  $("play").disabled=$("reset").disabled=false; $("err").textContent="";
+  sample(); draw();
+}
+
+const laneName=()=>{const p=info.policies[1],m=info.model.startsWith("tft")?"Dự báo TFT":`Dự báo ${info.model}`;return p===`fcast:${info.model}`?m:`${m}, ${p.replace(`fcast:${info.model}`,"").replace(/^:/,"")}`};
+
+/* ---------- nhịp chạy ---------- */
+function currentMult(){return +$("mult").value*(burst>0?2:1)}
+async function next(){
+  if(busy||!playing) return;
+  if(!hist.length||!hist[hist.length-1].done){
+    busy=true; const g=gen;
+    try{const s=await api("/api/step",{mult:currentMult()}); if(g!==gen) return; hist.push(s); if(burst>0)burst--; minute=0; stepStart=performance.now(); sample(); draw();}
+    catch(e){fail(e)} finally{busy=false}
+  } else {playing=false;$("play").textContent="Hết ngày";$("play").disabled=true}
+}
+function tick(now){
+  requestAnimationFrame(tick);
+  if(!playing||busy||!hist.length) return;
+  const dur=+$("speed").value, m=Math.floor((now-stepStart)/dur*info.minutes);
+  if(m>=info.minutes){next();return}
+  if(m!==minute){minute=m;sample();draw()}
+}
+
+/* ---------- hàng đợi: số gói trong hệ M/M/1 có P(N>=n)=rho^n ---------- */
+function sample(){
+  const s=hist[hist.length-1]; if(!s) return;
+  s.lanes.forEach((l,i)=>{const rho=l.minutes.rho[minute];
+    queues[i]=Array.from({length:info.c_max},()=>rho>=1?Infinity:rho<=0?0:Math.floor(Math.log(1-Math.random())/Math.log(rho)))});
+}
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math.max(1,r.width),h=Math.max(1,r.height);
+  if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+  const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.font='12px "Segoe UI",system-ui,sans-serif';return[g,w,h]}
+
+/* số ô instance trên màn hình: nới ra khi cần, không vẽ hết c_max cho đỡ trống */
+const slots=()=>Math.min(info.c_max,Math.max(12,2+Math.max(...hist.map(x=>Math.max(x.lanes[0].target,x.lanes[1].target)))));
+function drawLane(i,s){
+  const el=$("lane"+i), l=s.lanes[i], set=(k,v)=>el.querySelector(`[data-k=${k}]`).textContent=v;
+  const sec=(minute+1)*60, up=l.startup_s.filter(x=>x<=sec).length, ready=l.ready+up, wait=l.startup_s.length-up;
+  set("n",l.target);
+  set("sub",`instance${l.change?(l.change>0?`, vừa thêm ${l.change}`:`, vừa bớt ${-l.change}`):""}`);
+  const viol=l.minutes.viol[minute], p95=l.minutes.p95_ms[minute], st=el.querySelector("[data-k=state]");
+  st.className="state "+(viol?"bad":"ok");
+  st.textContent=(viol?"✕ Vi phạm SLA":"✓ Đạt SLA")+(p95===null?", quá tải":`, p95 ${vn(Math.min(p95,9999),1)} ms`);
+  const prev=hist[hist.length-2];
+  if(i===0) set("why",prev?`Nhìn bước trước: bận ${vn(100*mean(prev.lanes[0].minutes.rho))} %, mục tiêu 60 %`:"");
+  else if(s.forecast) set("why",`Nhìn bước tới: P90 là ${vn(Math.max(s.forecast.p90[0],s.forecast.p90[1])/1000,1)} nghìn gói/giây`);
+  set("sla",vn(100*l.total.sla_ok,1)+" %");set("ih",vn(l.total.inst_hours,1));set("loss",vn(100*l.total.loss,2)+" %");set("sc",l.total.scales);
+
+  const [g,w,h]=fit(el.querySelector("canvas")), n=slots(), slot=w/n, bw=Math.min(44,slot-6), boxH=26, top=16, base=h-boxH-18;
+  const rho=l.minutes.rho[minute], r=Math.min(4,(bw-6)/6), gap=2*r+2, cols=Math.max(1,Math.floor((bw-2)/gap)), rows=Math.max(1,Math.floor((base-top-4)/gap));
+  g.textAlign="center";
+  for(let k=0;k<n;k++){
+    const x=k*slot+(slot-bw)/2, cx=x+bw/2;
+    if(k<ready){
+      const over=rho>=1, q=Math.min(queues[i][k],cols*rows);
+      g.fillStyle=over?C.bad:COLORS[i];
+      for(let a=0;a<q;a++){const c=a%cols,rr=Math.floor(a/cols);g.beginPath();g.arc(cx+(c-(cols-1)/2)*gap,base-4-r-rr*gap,r,0,7);g.fill()}
+      g.globalAlpha=.16;g.fillRect(x,base,bw,boxH);g.globalAlpha=1;
+      g.fillRect(x,base+boxH-4,bw*Math.min(1,rho),4);
+      g.fillStyle=C.ink;g.fillText(`${vn(100*Math.min(rho,9.99))}%`,cx,base+15);
+    }else if(k<ready+wait){
+      g.strokeStyle=C.muted;g.setLineDash([4,3]);g.strokeRect(x+.5,base+.5,bw-1,boxH-1);g.setLineDash([]);
+      g.fillStyle=C.muted;g.fillText("khởi",cx,base-18);g.fillText("động",cx,base-5);
+    }else{g.strokeStyle=C.grid;g.strokeRect(x+.5,base+.5,bw-1,boxH-1)}
+    if(k<ready+wait){g.fillStyle=C.muted;g.fillText(k+1,cx,h-3)}
+  }
+  g.textAlign="left";g.fillStyle=rho>=1?C.bad:C.muted;
+  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:"Hàng đợi của từng instance (mỗi chấm là một gói), bên dưới là mức bận",0,11);
+}
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+
+/* ---------- hai đồ thị ---------- */
+const hover={};
+function axes(g,w,h,ymax,fmt){
+  const L=34,R=8,T=8,B=20,X=t=>L+(w-L-R)*t/info.steps,Y=v=>h-B-(h-T-B)*v/ymax;
+  const raw=ymax/4,p=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(m=>m*p).find(v=>v>=raw)||raw;
+  g.strokeStyle=C.grid;g.fillStyle=C.muted;g.lineWidth=1;g.textAlign="right";
+  for(let v=0;v<=ymax+1e-9;v+=Math.max(st,fmt==="int"?1:0)){g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-R,Y(v));g.stroke();g.fillText(vn(v),L-6,Y(v)+4)}
+  g.textAlign="center";for(let hh=0;hh<=24;hh+=3)g.fillText(hh,Math.min(X(hh*info.steps/24),w-R-6),h-5);
+  return{X,Y,L,R,T,B};
+}
+function steps(g,a,X,Y,color,width=2,dash=[]){
+  g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
+  a.forEach((v,t)=>{t?g.lineTo(X(t),Y(v)):g.moveTo(X(t),Y(v));g.lineTo(X(t+1),Y(v))});g.stroke();g.setLineDash([]);
+}
+function cross(g,id,ax,h){const t=hover[id];if(t==null||t>=hist.length)return;g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(ax.X(t+.5),ax.T);g.lineTo(ax.X(t+.5),h-ax.B);g.stroke()}
+function drawCharts(s){
+  {const [g,w,h]=fit($("cload")), f=s.forecast, all=hist.map(x=>x.lam/1000).concat(f?f.p90.map(x=>x/1000):[]), ax=axes(g,w,h,Math.max(...all,1)*1.1);
+   steps(g,hist.map(x=>x.lam/1000),ax.X,ax.Y,C.load);
+   if(f){const n=Math.min(f.p50.length,info.steps-s.t);
+     for(let k=0;k<n;k++){const x=ax.X(s.t+k),x2=ax.X(s.t+k+1),a=ax.Y(f.p90[k]/1000),b=ax.Y(f.p50[k]/1000);
+       g.fillStyle=C.fc;g.globalAlpha=.3;g.fillRect(x,a,x2-x,Math.max(1,b-a));g.globalAlpha=1;g.fillRect(x,a-1,x2-x,2)}
+     if(n>1){g.fillStyle=C.ink;g.textAlign=s.t>info.steps*.8?"right":"left";g.fillText("P90",ax.X(s.t+(s.t>info.steps*.8?0:n))+(s.t>info.steps*.8?-5:5),ax.Y(f.p90[n-1]/1000)+4)}}
+   cross(g,"cload",ax,h)}
+  {const [g,w,h]=fit($("cinst")), ymax=Math.max(4,...hist.map(x=>Math.max(x.need,x.lanes[0].target,x.lanes[1].target)))*1.1, ax=axes(g,w,h,ymax,"int");
+   steps(g,hist.map(x=>x.need),ax.X,ax.Y,C.ink,1.2,[4,3]);
+   [0,1].forEach(i=>steps(g,hist.map(x=>x.lanes[i].target),ax.X,ax.Y,COLORS[i]));
+   cross(g,"cinst",ax,h)}
+}
+function draw(){const s=hist[hist.length-1];if(!s)return;
+  const mm=String((+s.time.slice(3)+minute)%60).padStart(2,"0");$("clock").textContent=s.time.slice(0,3)+mm;
+  $("burst").textContent=burst>0?`Đang bơm, còn ${burst}`:"Bơm đột biến x2";
+  drawCharts(s);drawLane(0,s);drawLane(1,s)}
+
+for(const id of ["cload","cinst"]){const cv=$(id);
+  cv.addEventListener("mousemove",e=>{const r=cv.getBoundingClientRect(),t=Math.floor((e.clientX-r.left-34)/(r.width-42)*info.steps),x=hist[t];
+    hover[id]=x?t:null;const tip=$("tip");
+    if(!x){tip.style.display="none";draw();return}
+    tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}${x.forecast?`\nP90 dự báo trước đó: ${vn(x.forecast.p90[0]/1000,1)}`:""}`
+      :`${x.time}\nHPA: ${x.lanes[0].target}\nDự báo TFT: ${x.lanes[1].target}\nCần thật: ${x.need}`;
+    tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=e.clientY+14+"px";draw()});
+  cv.addEventListener("mouseleave",()=>{hover[id]=null;$("tip").style.display="none";draw()})}
+$("mult").oninput=()=>$("multv").textContent="x"+vn(+$("mult").value,1);
+$("burst").onclick=()=>{burst=3;draw()};
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Dừng":"Chạy";if(playing)next()};
+$("reset").onclick=async()=>{playing=false;gen++;$("play").textContent="Chạy";$("play").disabled=$("reset").disabled=true;$("mult").value=1;$("mult").oninput();
+  try{setup(await api("/api/reset",{}))}catch(e){fail(e);$("reset").disabled=false}};
+addEventListener("resize",()=>info&&draw());
+api("/api/info").then(j=>{setup(j);requestAnimationFrame(tick)}).catch(fail);
+</script>
+</body>
+</html>
