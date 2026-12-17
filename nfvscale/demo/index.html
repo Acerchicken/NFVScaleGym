@@ -204,7 +204,7 @@ function drawLane(i,s){
     if(k<ready+wait){g.fillStyle=C.muted;g.fillText(k+1,cx,h-3)}
   }
   g.textAlign="left";g.fillStyle=rho>=1?C.bad:C.muted;
-  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:"Số gói đang ở trong từng instance tại một thời điểm (mỗi chấm là một gói)",0,11);
+  g.fillText(rho>=1?`Quá tải: hàng đợi đầy, mất ${vn(100*l.minutes.drop[minute],1)} % số gói`:`Ảnh chụp một thời điểm, mỗi chấm là một gói. Mỗi instance bận ${vn(100*rho)} % thời gian, ${vn(100-Math.round(100*rho))} % còn lại trống (0 gói)`,0,11);
 }
 
 /* ---------- hai đồ thị ---------- */
