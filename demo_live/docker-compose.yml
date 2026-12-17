@@ -1,0 +1,54 @@
+name: nfvscale-live
+
+services:
+  demo-backend:
+    build:
+      context: ./images
+      dockerfile: backend/Dockerfile
+    image: nfvscale-demo-backend:latest
+    container_name: nfv-demo-backend
+    networks:
+      - demo-live-net
+    restart: unless-stopped
+
+  demo-lb:
+    build:
+      context: ./images
+      dockerfile: lb/Dockerfile
+    image: nfvscale-demo-lb:latest
+    container_name: nfv-demo-lb
+    ports:
+      - "127.0.0.1:18090:8090"
+    depends_on:
+      - demo-backend
+    networks:
+      - demo-live-net
+    restart: unless-stopped
+
+  demo-gen:
+    build:
+      context: ./images
+      dockerfile: gen/Dockerfile
+    image: nfvscale-demo-gen:latest
+    container_name: nfv-demo-gen
+    ports:
+      - "127.0.0.1:18091:8091"
+    depends_on:
+      - demo-lb
+    networks:
+      - demo-live-net
+    restart: unless-stopped
+
+  # Build-only profile so `docker compose build` builds the firewall image automatically,
+  # while actual nfv-fw-1..N containers are spawned dynamically by docker_ctrl.py
+  demo-fw-image:
+    build:
+      context: ./images
+      dockerfile: firewall/Dockerfile
+    image: nfvscale-demo-fw:latest
+    profiles: ["build-only"]
+
+networks:
+  demo-live-net:
+    name: nfv-demo-live-net
+    driver: bridge

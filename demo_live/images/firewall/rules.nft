@@ -1,0 +1,37 @@
+flush ruleset
+
+table inet nfv_fw {
+    chain input {
+        type filter hook input priority 0; policy drop;
+
+        # Loopback and established/related connections
+        iifname "lo" accept
+        ct state established,related counter accept
+        ct state invalid counter drop
+
+        # Drop common attack / blocked ports explicitly
+        tcp dport { 21, 22, 23, 25, 445, 3389 } counter drop
+        udp dport { 19, 123, 1900, 9999 } counter drop
+
+        # Allow L4 firewall data plane (UDP 9000) and backend/DNS replies
+        udp dport 9000 counter accept
+        udp sport { 53, 9000 } counter accept
+
+        # Allow L7 WAF data plane (TCP 8080) with packet/byte counter
+        tcp dport 8080 counter accept
+
+        # Allow health & metrics probe from load balancer (TCP 9100)
+        tcp dport 9100 counter accept
+
+        # Allow ICMP echo with rate limit
+        ip protocol icmp icmp type echo-request limit rate 50/second counter accept
+    }
+
+    chain forward {
+        type filter hook forward priority 0; policy drop;
+    }
+
+    chain output {
+        type filter hook output priority 0; policy accept;
+    }
+}
