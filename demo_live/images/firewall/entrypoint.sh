@@ -24,7 +24,9 @@ apply_iptables() {
 }
 
 # 1. Load real Linux kernel firewall rules (nftables preferred, fallback to iptables)
+#    Never run `nft flush ruleset` because it would wipe Docker's embedded DNS (127.0.0.11:53) NAT rules!
 FW_KERNEL_ENGINE="userspace"
+nft delete table inet nfv_fw 2>/dev/null || true
 if nft -f /etc/firewall/rules.nft 2>/dev/null; then
     FW_KERNEL_ENGINE="nftables"
     echo "[fw] Loaded real nftables kernel ruleset (/etc/firewall/rules.nft)"

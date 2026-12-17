@@ -1,4 +1,4 @@
-"""Unit test cho module demo_live (không cần Docker daemon đang chạy)."""
+"""Unit test cho module demo_live (hỗ trợ tối đa 2 cụm Docker Firewall chạy song song & 10 lát đo/bước)."""
 from __future__ import annotations
 
 import json
@@ -20,16 +20,15 @@ from test_phase4_env import fake_scn  # noqa: F401
 
 
 class FakeDockerController:
-    """Giả lập cụm Docker Firewall thật (0.25 vCPU) để test logic orchestrator & server."""
+    """Giả lập tối đa 2 cụm Docker Firewall chạy song song thật (0.25 vCPU) để test orchestrator & server."""
 
     def __init__(self, mode: str = "l4", mu_real: float = 800.0, max_containers: int = 8):
         self.mode = mode
         self.mu_real = mu_real
         self.max_containers = max_containers
         self.fw_rules = 1200
-        self.init_delay_s = 1.0
-        self.ready = 1
-        self.starting = 0
+        self._ready = {0: 1, 1: 0}
+        self._starting = {0: 0, 1: 0}
         self.calls: list[tuple] = []
 
     def ensure_infra(self, rebuild: bool = False) -> None:
@@ -40,52 +39,52 @@ class FakeDockerController:
             raise ValueError("bad mode")
         self.mode = mode
 
-    def cleanup_firewalls(self) -> None:
-        self.ready = 0
-        self.starting = 0
+    def cleanup_firewalls(self, lane: int | None = None) -> None:
+        targets = [lane] if lane is not None else [0, 1]
+        for ln in targets:
+            self._ready[ln] = 0
+            self._starting[ln] = 0
 
-    @property
-    def ready_count(self) -> int:
-        return self.ready
+    def ready_count(self, lane: int = 0) -> int:
+        return self._ready.get(lane, 0)
 
-    @property
-    def starting_count(self) -> int:
-        return self.starting
+    def starting_count(self, lane: int = 0) -> int:
+        return self._starting.get(lane, 0)
 
-    @property
-    def total_count(self) -> int:
-        return self.ready + self.starting
+    def total_count(self, lane: int = 0) -> int:
+        return self.ready_count(lane) + self.starting_count(lane)
 
-    def pending_remaining_s(self) -> list[float]:
-        return [1.0] * self.starting
+    def pending_remaining_s(self, lane: int = 0) -> list[float]:
+        return [1.0] * self._starting.get(lane, 0)
 
-    def scale_to(self, target: int, wait_ready: bool = False) -> tuple[int, int]:
+    def scale_to(self, target: int, wait_ready: bool = False, lane: int = 0) -> tuple[int, int]:
         want = max(1, min(int(target), self.max_containers))
-        cur = self.ready + self.starting
+        cur = self.total_count(lane)
         added = max(0, want - cur)
         removed = max(0, cur - want)
         if wait_ready:
-            self.ready = want
-            self.starting = 0
+            self._ready[lane] = want
+            self._starting[lane] = 0
         else:
             if added:
-                self.starting += added
+                self._starting[lane] += added
             elif removed:
-                cut_s = min(removed, self.starting)
-                self.starting -= cut_s
-                self.ready = max(1, self.ready - (removed - cut_s))
-        self.calls.append(("scale_to", want, wait_ready))
+                cut_s = min(removed, self._starting[lane])
+                self._starting[lane] -= cut_s
+                self._ready[lane] = max(1, self._ready[lane] - (removed - cut_s))
+        self.calls.append(("scale_to", lane, want, wait_ready))
         return added, removed
 
     def reset_lb_stats(self) -> None:
         pass
 
-    def poll_metrics(self) -> list[dict]:
+    def poll_metrics(self, lane: int = 0) -> list[dict]:
         return [
             {
+                "lane": lane,
                 "slot": i + 1,
-                "name": f"nfv-fw-{i + 1}",
-                "ip": f"172.25.0.{10 + i}",
+                "name": f"nfv-fw-l{lane}-{i + 1}",
+                "ip": f"172.25.{lane}.{10 + i}",
                 "mode": self.mode,
                 "state": "ready",
                 "fw_engine": "nftables",
@@ -100,14 +99,16 @@ class FakeDockerController:
                 "age_s": 5.0,
                 "startup_s": 2.1,
             }
-            for i in range(self.ready)
+            for i in range(self._ready.get(lane, 0))
         ]
 
-    def run_traffic_step(self, rates, slice_s=1.0, sla_ms=6.0, max_drop=0.001, timeout_ms=250) -> dict:
-        # Container mới starting sẽ sẵn sàng ở nửa sau bước
-        c_eff = max(0.5, self.ready + 0.5 * self.starting)
-        self.ready += self.starting
-        self.starting = 0
+    def poll_metrics_all(self) -> dict[int, list[dict]]:
+        return {0: self.poll_metrics(0), 1: self.poll_metrics(1)}
+
+    def _run_lane(self, lane: int, rates, slice_s, sla_ms, max_drop) -> dict:
+        c_eff = max(0.5, self._ready[lane] + 0.5 * self._starting[lane])
+        self._ready[lane] += self._starting[lane]
+        self._starting[lane] = 0
 
         mean_rate = float(np.mean(rates))
         util = mean_rate / (c_eff * self.mu_real)
@@ -117,6 +118,7 @@ class FakeDockerController:
         sent = int(round(sum(rates) * slice_s))
         dropped = int(round(sent * drop))
         return {
+            "lane": lane,
             "mode": self.mode,
             "duration_s": len(rates) * slice_s,
             "sent": sent,
@@ -132,16 +134,24 @@ class FakeDockerController:
             "c_eff": c_eff,
             "cpu_util": min(1.0, util),
             "seconds": [
-                {"sec": i, "target_rate": r, "sent": int(r), "received": int(r * (1 - drop)),
-                 "dropped": int(r * drop), "drop_rate": drop, "p50_ms": p95 * 0.6, "p95_ms": p95,
+                {"sec": i, "target_rate": r, "sent": max(1, int(r * slice_s)), "received": max(0, int(r * slice_s * (1 - drop))),
+                 "dropped": int(r * slice_s * drop), "drop_rate": drop, "p50_ms": p95 * 0.6, "p95_ms": p95,
                  "p99_ms": p95 * 1.2, "viol": viol > 0}
                 for i, r in enumerate(rates)
             ],
-            "containers": self.poll_metrics(),
+            "containers": self.poll_metrics(lane),
         }
 
-    def run_attack_probe(self, count: int = 20) -> dict:
+    def run_parallel_traffic_step(self, active_lanes, rates, slice_s=0.5, sla_ms=6.0, max_drop=0.001, timeout_ms=250, startup_s=0.0) -> dict[int, dict]:
+        self.startup_s = startup_s
+        return {ln: self._run_lane(ln, rates, slice_s, sla_ms, max_drop) for ln in active_lanes}
+
+    def run_traffic_step(self, rates, slice_s=0.5, sla_ms=6.0, max_drop=0.001, timeout_ms=250, lane=0) -> dict:
+        return self._run_lane(lane, rates, slice_s, sla_ms, max_drop)
+
+    def run_attack_probe(self, count: int = 20, lane: int = 0) -> dict:
         return {
+            "lane": lane,
             "mode": self.mode,
             "attack_sent": count,
             "blocked": count,
@@ -149,7 +159,7 @@ class FakeDockerController:
             "clean_sent": 5,
             "clean_passed": 5,
             "samples": [{"kind": "SQLi" if self.mode == "l7" else "BAD!", "action": "DROPPED"}],
-            "containers": self.poll_metrics(),
+            "containers": self.poll_metrics(lane),
         }
 
 
@@ -159,7 +169,7 @@ def test_calibration_sweep(tmp_path, monkeypatch):
     fake = FakeDockerController(mode="l4", mu_real=900.0)
     res = run_calibration(fake, mode="l4", sla_ms=6.0, verbose=False)
     assert res["calibrated"] is True
-    assert 600.0 <= res["mu_real"] <= 1400.0
+    assert res["mu_real"] == pytest.approx(0.8 * 900.0 / cal_mod.RHO_SLA, rel=0.05)   # fake vượt SLA ở 80 % mu
     assert (tmp_path / "calibration.json").exists()
 
 
@@ -181,11 +191,10 @@ def test_live_episode_run_with_hpa(fake_scn):
         rho_measured=0.95, p95_ms=12.0, drop=0.0, viol_frac=1.0,
         sent=500, dropped_pkts=0, ready_end=target, pending_end=[],
     )
-    # Bước sau HPA thấy rho = 0.95 > 0.60 nên phải scale up!
     assert pol.act(run) > target
 
 
-def test_live_session_and_server_api(fake_scn, env_dirs, monkeypatch, tmp_path):
+def test_dual_lane_live_session_and_server_api(fake_scn, env_dirs, monkeypatch, tmp_path):
     pytest.importorskip("pytorch_forecasting")
     import demo_live.calibrate as cal_mod
     import demo_live.session as sess_mod
@@ -205,30 +214,32 @@ def test_live_session_and_server_api(fake_scn, env_dirs, monkeypatch, tmp_path):
         scenario_name=fake_scn,
         series_id=sid,
         day=day,
-        policy="hpa",
+        policies=("hpa", "fcast:tft_q"),
         mode="l4",
         start_hour=1,
         step_real_s=2.0,
     )
 
-    # Chạy 2 bước HPA rồi đổi sang fcast:tft_q -> kiểm tra saved_runs lưu lại lượt HPA để so sánh
+    # Chạy 2 bước song song cho 2 làn (HPA & Forecast-P90), kiểm tra đủ 10 lát phút con đo thật
     s1 = sess.step(1.0)
     s2 = sess.step(2.0)
     assert s1["t"] == 6 and s2["t"] == 7 and s2["mult"] == 2.0
-    assert "p10" in s1["forecast"] and "change" in s1
-    assert s1["p95_ms"] > 0 and s1["sent"] > 0
+    assert s1["wall_s"] >= 0.0      # trang web dùng để chọn nhịp phát
+    # Container mới nhận tải trễ đúng tỉ lệ startup time / bước 10 phút
+    assert fake_ctrl.startup_s == pytest.approx(scn.profile.startup.median_s / scn.step_s * 2.0)
+    assert len(s1["lanes"]) == 2
+    assert len(s1["lanes"][0]["minutes"]["p95_ms"]) == 10
+    assert len(s1["lanes"][1]["minutes"]["p95_ms"]) == 10
+    assert s1["lanes"][1]["reason"]["kind"] == "forecast"
+    assert "p10" in s1["forecast"]
 
-    sess.configure(policy="fcast:tft_q", mode="l4", save_current=True)
-    assert sess.ctrl.mode == "l4" and sess.policy_spec == "fcast:tft_q"
-    assert len(sess.info()["saved_runs"]) == 1
-    assert any(x["id"] == sid and x["unseen"] for x in sess.info()["institutions"])
+    # Đổi sang 1 làn chế độ L7 -> 2 lượt L4 trước được giữ lại nếu quay lại L4
+    sess.configure(policies=("fcast:tft_q+o1",), mode="l4", save_current=True)
+    assert len(sess.info()["saved_runs"]) == 2
+    assert len(sess.info()["policies"]) == 1
 
-    sess.configure(policy="fcast:tft_q", mode="l7", save_current=False)
-    assert sess.ctrl.mode == "l7" and sess.policy_spec == "fcast:tft_q"
-    s3 = sess.step(1.0)
-    assert s3["t"] == 6 and s3["reason"]["kind"] == "forecast"
-
-    # Kiểm tra Web Server API
+    # Kiểm tra Web Server API (kèm /api/containers, /api/attack cho cả 2 làn)
+    sess.configure(policies=("hpa", "fcast:tft_q"), mode="l7", save_current=False)
     srv = make_server(sess, 0)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{srv.server_address[1]}"
@@ -236,13 +247,14 @@ def test_live_session_and_server_api(fake_scn, env_dirs, monkeypatch, tmp_path):
         html = urllib.request.urlopen(url + "/").read().decode("utf-8")
         assert "Co giãn Firewall thật" in html
         info = json.load(urllib.request.urlopen(url + "/api/info"))
-        assert info["mode"] == "l7" and len(info["history"]) == 1 and info["institutions"] and info["days"]
+        assert info["mode"] == "l7" and info["max_lanes"] == 2 and info["minutes"] == 10
+        assert len(info["policies"]) == 2 and info["institutions"] and info["days"]
         atk = json.load(urllib.request.urlopen(url + "/api/attack", data=b'{"count":10}'))
-        assert atk["blocked"] == 10 and atk["clean_passed"] == 5
+        assert atk["blocked"] == 20 and atk["clean_passed"] == 10 and atk["lanes_tested"] == [0, 1]
         st = json.load(urllib.request.urlopen(url + "/api/step", data=b'{"mult":1.5}'))
-        assert st["t"] == 7 and st["mult"] == 1.5
-        del_res = json.load(urllib.request.urlopen(url + "/api/delete_saved", data=b'{"key":"nonexistent"}'))
-        assert "saved_runs" in del_res
+        assert st["t"] == 6 and len(st["lanes"]) == 2 and len(st["lanes"][0]["minutes"]["p95_ms"]) == 10
+        ct = json.load(urllib.request.urlopen(url + "/api/containers"))
+        assert len(ct["containers_by_lane"]) == 2
     finally:
         srv.shutdown()
         srv.server_close()

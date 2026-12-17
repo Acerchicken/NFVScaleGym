@@ -42,6 +42,7 @@ type fwStats struct {
 
 var (
 	stats     fwStats
+	l4Active  atomic.Bool
 	startTime = time.Now()
 	fwMode    = envOr("FW_MODE", "l4")
 	fwEngine  = envOr("FW_KERNEL_ENGINE", "unknown")
@@ -176,6 +177,7 @@ func runL4Firewall() {
 
 	log.Printf("[fw_l4] active on %s -> %s (rules=%d, rcvbuf=%d, kernel=%s)",
 		listenAddr, backendAddr, ruleCount, rcvBuf, fwEngine)
+	l4Active.Store(true)
 
 	buf := make([]byte, 2048)
 	for {
@@ -275,6 +277,42 @@ func checkL7Ready() bool {
 	return resp.StatusCode == 200
 }
 
+func readUintFile(path string) (uint64, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, false
+	}
+	v, err := strconv.ParseUint(strings.TrimSpace(string(b)), 10, 64)
+	return v, err == nil
+}
+
+// cpuUsageNs returns the CPU time used by the whole container, from its own cgroup (v1 or v2).
+// This costs one small file read, unlike `docker stats`, which needs about 2 s per call.
+func cpuUsageNs() uint64 {
+	if v, ok := readUintFile("/sys/fs/cgroup/cpuacct/cpuacct.usage"); ok {
+		return v
+	}
+	b, err := os.ReadFile("/sys/fs/cgroup/cpu.stat")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		if f := strings.Fields(line); len(f) == 2 && f[0] == "usage_usec" {
+			v, _ := strconv.ParseUint(f[1], 10, 64)
+			return v * 1000
+		}
+	}
+	return 0
+}
+
+func memUsageBytes() uint64 {
+	if v, ok := readUintFile("/sys/fs/cgroup/memory/memory.usage_in_bytes"); ok {
+		return v
+	}
+	v, _ := readUintFile("/sys/fs/cgroup/memory.current")
+	return v
+}
+
 func main() {
 	runtime.GOMAXPROCS(1)
 	metricsAddr := envOr("METRICS_ADDR", ":9100")
@@ -290,6 +328,11 @@ func main() {
 			w.Write([]byte(`{"ready":false,"reason":"loading_firewall_rules"}`))
 			return
 		}
+		if fwMode == "l4" && !l4Active.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			w.Write([]byte(`{"ready":false,"reason":"l4_initializing"}`))
+			return
+		}
 		if fwMode == "l7" && !checkL7Ready() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			w.Write([]byte(`{"ready":false,"reason":"nginx_starting"}`))
@@ -302,9 +345,15 @@ func main() {
 			"fw_engine": fwEngine,
 			"rules":     ruleCount,
 			"uptime_s":  time.Since(startTime).Seconds(),
+			"allowed":   stats.allowed.Load(),
+			"blocked":   stats.blocked.Load(),
+			"cpu_ns":    cpuUsageNs(),
+			"now_ns":    time.Now().UnixNano(),
+			"mem_bytes": memUsageBytes(),
 		})
 	})
 
+	// /metrics also runs `nft list`, so the controller only calls it outside the traffic window.
 	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
 		kPkts, kBytes := readKernelCounters()
 		allowed := stats.allowed.Load()

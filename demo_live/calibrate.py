@@ -13,6 +13,7 @@ from demo_live.docker_ctrl import DEMO_DIR, DockerFirewallController
 
 CALIB_FILE = DEMO_DIR / "calibration.json"
 PROFILE_MU = 3250.0   # mu của fw_cnf_quarter (pps)
+RHO_SLA = 0.845       # rho_SLA của profile: tải tối đa đạt SLA / mu
 
 # Giá trị mặc định an toàn nếu chưa chạy calibrate (có thể chạy `python -m demo_live calibrate` để đo chính xác)
 DEFAULT_CALIB = {
@@ -49,76 +50,67 @@ def run_calibration(
     sla_ms: float = 6.0,
     verbose: bool = True,
 ) -> dict:
-    """Quét tải tăng dần vào đúng 1 container Firewall 0.25 vCPU để tìm điểm bão hòa mu_real."""
+    """Tìm tải lớn nhất 1 container chịu được mà còn đạt SLA, rồi đổi ra mu_real.
+
+    Simulator định nghĩa tải đạt SLA tối đa = rho_SLA x mu, nên mu_real = tải_SLA / rho_SLA. Nhờ vậy khi policy bật
+    thiếu container so với `c_need` thì cụm thật cũng vượt SLA, giống trong simulator.
+    """
     ctrl.ensure_infra()
     ctrl.set_mode(mode)
     ctrl.cleanup_firewalls()
     ctrl.scale_to(1, wait_ready=True)
-    time.sleep(0.5)
-
-    # Thang quét tải phù hợp từng mode
-    rates = [150, 300, 500, 750, 1000, 1400, 1800, 2400, 3200] if mode == "l4" \
-        else [60, 120, 200, 300, 450, 650, 900, 1200]
     unit = "pps" if mode == "l4" else "rps"
+    max_drop = 0.001
+    rows: list[dict] = []
 
     if verbose:
         print(f"\n=== Hiệu chuẩn 1 container Firewall 0.25 vCPU (mode={mode.upper()}, SLA p95 <= {sla_ms} ms) ===")
         print(f"{'Tải (' + unit + ')':>12} | {'CPU quota %':>11} | {'p50 (ms)':>9} | {'p95 (ms)':>9} | {'Drop %':>7} | Trạng thái")
         print("-" * 74)
 
-    rows = []
-    mu_real = None
-    last_good = rates[0]
+    def passes(rate: float) -> bool:
+        # Đo lại 1 lần nếu trượt: một nhịp khựng của máy có thể làm hỏng 1 lượt đo, hai lượt liền thì không.
+        for _ in range(2):
+            res = ctrl.run_traffic_step([rate] * 5, slice_s=0.6, sla_ms=sla_ms, max_drop=max_drop)
+            p95, drop, cpu = float(res["p95_ms"]), float(res["drop_rate"]), float(res["cpu_util"])
+            ok = p95 <= sla_ms and drop <= max_drop
+            rows.append({
+                "rate": round(rate), "cpu_util": round(cpu, 3), "p50_ms": float(res["p50_ms"]),
+                "p95_ms": p95, "drop_rate": round(drop, 4), "overloaded": not ok,
+            })
+            if verbose:
+                print(f"{rate:12.0f} | {cpu * 100:10.1f}% | {res['p50_ms']:9.2f} | {p95:9.2f} | {drop * 100:6.2f}% | "
+                      f"{'Đạt SLA' if ok else 'VƯỢT SLA'}")
+            if ok:
+                return True
+        return False
 
-    for r in rates:
-        res = ctrl.run_traffic_step([r, r], slice_s=1.0, sla_ms=sla_ms, max_drop=0.005, timeout_ms=250)
-        cpu = float(res["cpu_util"])
-        p50 = float(res["p50_ms"])
-        p95 = float(res["p95_ms"])
-        drop = float(res["drop_rate"])
-        overloaded = (p95 > sla_ms) or (drop > 0.005) or (cpu >= 0.90)
-
-        row = {
-            "rate": r,
-            "cpu_util": round(cpu, 3),
-            "p50_ms": p50,
-            "p95_ms": p95,
-            "drop_rate": round(drop, 4),
-            "overloaded": overloaded,
-        }
-        rows.append(row)
-        if verbose:
-            tag = "QUÁ TẢI" if overloaded else "OK"
-            print(f"{r:12.0f} | {cpu * 100:10.1f}% | {p50:9.2f} | {p95:9.2f} | {drop * 100:6.2f}% | {tag}")
-
-        if not overloaded:
-            last_good = r
+    ctrl.run_traffic_step([100.0] * 3, slice_s=0.4, sla_ms=sla_ms)      # làm nóng container, không ghi nhận
+    good, bad = None, None
+    rate = 100.0
+    while bad is None and rate <= 20000:
+        if passes(rate):
+            good, rate = rate, rate * 1.5
         else:
-            # Điểm ngưỡng SLA tương ứng ~rho_SLA (0.84) của năng lực tối đa mu_real
-            if mu_real is None:
-                # Nội suy điểm đạt ~84% năng lực
-                if cpu > 0.25:
-                    est_from_cpu = r / min(cpu, 1.05)
-                    mu_real = 0.5 * (last_good / 0.84) + 0.5 * est_from_cpu
-                else:
-                    mu_real = (0.5 * (last_good + r)) / 0.84
-            # Chạy thêm tối đa 1 mức quá tải để thấy rõ đường cong rồi dừng
-            if p95 > sla_ms * 2.5 or drop > 0.05:
-                break
+            bad = rate
+    if good is None:
+        raise RuntimeError(f"1 container không đạt SLA ngay ở {rate:.0f} {unit}; máy đang quá bận, hãy hiệu chuẩn lại")
+    if bad is not None:
+        for _ in range(4):
+            mid = (good * bad) ** 0.5
+            if passes(mid):
+                good = mid
+            else:
+                bad = mid
 
-    if mu_real is None:
-        # Máy quá khỏe, chưa bão hòa hết thang -> ước lượng từ điểm cuối theo CPU
-        last = rows[-1]
-        mu_real = (last["rate"] / max(0.35, last["cpu_util"])) if last["cpu_util"] > 0.2 else rates[-1] * 1.15
-
-    mu_real = round(float(mu_real), 1)
-    scale_k = round(mu_real / PROFILE_MU, 5)
+    mu_real = round(good / RHO_SLA, 1)
     entry = {
         "mode": mode,
         "unit": unit,
         "mu_real": mu_real,
+        "sla_rate": round(good, 1),
         "profile_mu": PROFILE_MU,
-        "scale_k": scale_k,
+        "scale_k": round(mu_real / PROFILE_MU, 5),
         "sla_ms": sla_ms,
         "fw_rules": ctrl.fw_rules,
         "calibrated": True,
@@ -129,7 +121,7 @@ def run_calibration(
 
     if verbose:
         print("-" * 74)
-        print(f"=> Kết quả: mu_real = {mu_real} {unit}/container (0.25 vCPU) | hệ số quy đổi K = {scale_k}")
+        print(f"=> Tải tối đa đạt SLA: {good:.0f} {unit}/container, mu_real = {mu_real} {unit} | hệ số quy đổi K = {entry['scale_k']}")
         print(f"=> Đã lưu vào {CALIB_FILE}\n")
 
     return entry

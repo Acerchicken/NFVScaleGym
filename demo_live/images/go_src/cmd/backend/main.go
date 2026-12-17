@@ -44,6 +44,8 @@ func main() {
 	}
 }
 
+const udpReaders = 4
+
 func runUDP(addr string) {
 	pc, err := net.ListenPacket("udp", addr)
 	if err != nil {
@@ -54,6 +56,14 @@ func runUDP(addr string) {
 		_ = uc.SetReadBuffer(4 * 1024 * 1024)
 		_ = uc.SetWriteBuffer(4 * 1024 * 1024)
 	}
+	// Both lanes share this backend, so one reader would become the bottleneck before the firewalls do.
+	for i := 1; i < udpReaders; i++ {
+		go echoUDP(pc)
+	}
+	echoUDP(pc)
+}
+
+func echoUDP(pc net.PacketConn) {
 	buf := make([]byte, 2048)
 	for {
 		n, raddr, err := pc.ReadFrom(buf)

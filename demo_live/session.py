@@ -1,16 +1,18 @@
 """Phiên demo chạy thật: nối tập dữ liệu CESNET + LiveForecaster (TFT) + Policy của NFVScaleGym
-với cụm container Firewall thật trên Docker.
+với 1 hoặc 2 cụm container Firewall chạy SONG SONG thật trên Docker, đo chi tiết 10 lát (= 10 phút) mỗi bước.
 """
 from __future__ import annotations
 
+import concurrent.futures
 import re
+import time
 from dataclasses import replace
 
 import numpy as np
 import pandas as pd
 
 from demo_live.calibrate import load_calibration, run_calibration
-from demo_live.docker_ctrl import DockerFirewallController
+from demo_live.docker_ctrl import MAX_LIVE_LANES, DockerFirewallController
 from demo_live.live_run import LiveEpisodeRun
 from nfvscale.demo.live import LiveForecaster
 from nfvscale.demo.session import DEFAULT_MODEL, METHODS, MULT_RANGE, size_group
@@ -26,20 +28,19 @@ from nfvscale.scenario import Scenario, load_scenario
 
 
 class LiveDemoSession:
-    """Quản lý 1 cụm Docker Firewall chạy thật và lưu lịch sử nhiều lượt chạy (vd HPA vs TFT/PPO) để so sánh."""
+    """Quản lý 1–2 cụm Docker Firewall chạy song song thật và lưu lịch sử lượt trước để so sánh thêm."""
 
     def __init__(
         self,
         scenario_name: str = "A_fw_cesnet",
-        series_id: str = "inst_0068",
+        series_id: str = "inst_0048",
         day: str = "2024-07-05",
-        policy: str = "hpa",
+        policies: tuple[str, ...] | None = None,
         mode: str = "l4",
         start_hour: int = 6,
-        step_real_s: float = 5.0,
-        init_delay_s: float = 2.0,
-        fw_rules: int = 1200,
-        max_containers: int = 10,
+        step_real_s: float = 6.0,
+        fw_rules: int | None = None,
+        max_containers: int = 16,
     ):
         self.full_scn: Scenario = load_scenario(scenario_name)
         self.day_name = ""
@@ -47,17 +48,28 @@ class LiveDemoSession:
         self.start_step = int(self.start_hour * 3600 // self.full_scn.step_s)
         self.step_real_s = max(2.0, float(step_real_s))
         self.intra = self.full_scn.make_intrastep()
+        # Năng lực đo được phụ thuộc số luật, nên mặc định dùng đúng số luật của lần hiệu chuẩn.
+        calibrated_rules = load_calibration("l4").get("fw_rules")
+        if fw_rules is None:
+            fw_rules = calibrated_rules or 1200
+        elif calibrated_rules not in (None, fw_rules):
+            raise ValueError(f"Lần hiệu chuẩn gần nhất dùng {calibrated_rules} luật, không phải {fw_rules}. "
+                             f"Hãy chạy: python -m demo_live calibrate --fw-rules {fw_rules}")
         self.ctrl = DockerFirewallController(
             mode=mode,
-            init_delay_s=init_delay_s,
             fw_rules=fw_rules,
             max_containers=max_containers,
         )
 
         self._nets: dict[str, tuple] = {}
-        self._pols: dict[str, Policy] = {}
+        self._pols: dict[tuple[int, str], Policy] = {}
         self.methods = {k: v for k, v in METHODS.items() if self._trained(k)}
-        self.methods.setdefault(policy, policy)
+
+        if policies is None:
+            second = "ppo_lag:fcast:tft_q@margin" if "ppo_lag:fcast:tft_q@margin" in self.methods else "fcast:tft_q+o1"
+            policies = ("hpa", second)
+        for spec in policies:
+            self.methods.setdefault(spec, spec)
 
         unseen = set(self.full_scn.unseen_series)
         all_data = ScenarioData(self.full_scn, "all")
@@ -71,13 +83,20 @@ class LiveDemoSession:
         self.institutions.sort(key=lambda x: (-x["peak"], x["id"]))
 
         self.live: LiveForecaster | None = None
-        # Lưu các lượt đã chạy (key: series|day|mode|policy) để vẽ chồng so sánh trực tiếp
         self.saved_runs: dict[str, dict] = {}
         self.last_attack: dict | None = None
 
         self.ctrl.ensure_infra()
         self.calib = load_calibration(mode)
-        self.configure(series_id=series_id, policy=policy, mode=mode, day=day, start_hour=start_hour, step_real_s=step_real_s)
+        self.configure(
+            series_id=series_id,
+            policies=tuple(policies),
+            mode=mode,
+            day=day,
+            start_hour=start_hour,
+            step_real_s=step_real_s,
+            save_current=False,
+        )
 
     def _trained(self, spec: str) -> bool:
         base = spec.partition("+")[0]
@@ -92,25 +111,28 @@ class LiveDemoSession:
     def configure(
         self,
         series_id: str | None = None,
-        policy: str | None = None,
+        policies: tuple[str, ...] | list[str] | None = None,
         mode: str | None = None,
         day: str | None = None,
         start_hour: int | None = None,
         step_real_s: float | None = None,
         save_current: bool = True,
     ) -> None:
-        # Lưu lượt cũ nếu đã chạy được ít nhất 2 bước thật
         if save_current and hasattr(self, "history") and len(self.history) >= 2:
-            self._save_current_run()
+            self._save_current_runs()
 
         sid = series_id or self.series_id
-        pol_spec = policy or self.policy_spec
+        pols = tuple(policies) if policies is not None else self.policies
         new_mode = mode or self.ctrl.mode
         new_day = str(pd.Timestamp(day).date()) if day else self.day_name
+
         if sid not in self.full_scn.all_series:
             raise ValueError(f"Không có institution {sid}")
-        if pol_spec not in self.methods:
-            raise ValueError(f"Không có policy '{pol_spec}'. Có: {', '.join(self.methods)}")
+        if not 1 <= len(pols) <= MAX_LIVE_LANES or any(p not in self.methods for p in pols):
+            raise ValueError(f"Cần 1 đến {MAX_LIVE_LANES} phương pháp trong danh sách: {', '.join(self.methods)}")
+        models = {self._forecast_model(p) for p in pols} - {None}
+        if len(models) > 1:
+            raise ValueError("Demo chỉ nhận một model dự báo cho mỗi phiên")
         if new_mode not in ("l4", "l7"):
             raise ValueError("mode phải là 'l4' hoặc 'l7'")
 
@@ -120,7 +142,7 @@ class LiveDemoSession:
         if step_real_s is not None:
             self.step_real_s = max(2.0, min(15.0, float(step_real_s)))
 
-        model = self._forecast_model(pol_spec) or DEFAULT_MODEL
+        model = models.pop() if models else DEFAULT_MODEL
         same_live = self.live is not None and (self.live.sid, self.live.name) == (sid, model)
         if not (same_live and new_day == self.day_name):
             scn = replace(self.full_scn, train_series=[sid], unseen_series=[])
@@ -136,68 +158,77 @@ class LiveDemoSession:
             self.day_name = new_day
 
         self.series_id = sid
-        self.policy_spec = pol_spec
+        self.policies = pols
         self.ctrl.set_mode(new_mode)
         self.calib = load_calibration(new_mode)
         self.reset()
 
     @staticmethod
     def _enough_data(d: DayData, horizon: int) -> bool:
-        """Bước cuối ngày vẫn phải có đủ horizon bước phía sau, vì TFT cần lịch của các bước đó."""
         return d.start >= LOOKBACK and d.start + d.steps + horizon <= len(d.series.load)
 
-    def _save_current_run(self) -> None:
-        key = f"{self.series_id}|{self.day_name}|{self.ctrl.mode}|{self.policy_spec}"
+    def _save_current_runs(self) -> None:
         last = self.history[-1]
-        self.saved_runs[key] = {
-            "key": key,
-            "series": self.series_id,
-            "day": self.day_name,
-            "mode": self.ctrl.mode,
-            "policy": self.policy_spec,
-            "label": self.methods.get(self.policy_spec, self.policy_spec),
-            "total": last["total"],
-            "points": [
-                {
-                    "t": h["t"],
-                    "time": h["time"],
-                    "target": h["target"],
-                    "ready": h["ready"],
-                    "p95_ms": h["p95_ms"],
-                    "drop": h["drop"],
-                    "cpu_util": h["cpu_util"],
-                    "viol": h["viol_frac"] > 0,
-                }
-                for h in self.history
-            ],
-        }
+        for i, pol_spec in enumerate(self.policies):
+            key = f"{self.series_id}|{self.day_name}|{self.ctrl.mode}|{pol_spec}"
+            self.saved_runs[key] = {
+                "key": key,
+                "series": self.series_id,
+                "day": self.day_name,
+                "mode": self.ctrl.mode,
+                "policy": pol_spec,
+                "label": self.methods.get(pol_spec, pol_spec),
+                "total": last["lanes"][i]["total"],
+                "points": [
+                    {
+                        "t": h["t"],
+                        "time": h["time"],
+                        "target": h["lanes"][i]["target"],
+                        "ready": h["lanes"][i]["ready"],
+                        "p95_ms": h["lanes"][i]["p95_ms"],
+                        "drop": h["lanes"][i]["drop"],
+                        "cpu_util": h["lanes"][i]["cpu_util"],
+                        "viol": h["lanes"][i]["viol_frac"] > 0,
+                    }
+                    for h in self.history
+                ],
+            }
 
     def reset(self) -> None:
-        """Dọn cụm firewall cũ, tua lịch sử đến start_hour và bật số container khởi đầu thật."""
+        """Dọn toàn bộ container cũ, tua lịch sử đến start_hour và bật song song container khởi đầu cho các làn."""
         s = self._real_day.series
         self.day = replace(self._real_day, series=replace(s, load=s.load.copy()))
         self.multipliers: dict[int, float] = {}
+        self.runs: list[LiveEpisodeRun] = []
+        self.pols: list[Policy] = []
 
-        pol = self._pols.setdefault(self.policy_spec, make_policy(self.policy_spec))
-        self._use_live_forecast(pol)
-        self.pol = pol
-        self.run = LiveEpisodeRun(self.scn, self.day, self.intra, seed=0)
-        self.pol.reset(self.run)
+        for i, spec in enumerate(self.policies):
+            pol = self._pols.setdefault((i, spec), make_policy(spec))
+            self._use_live_forecast(pol)
+            run = LiveEpisodeRun(self.scn, self.day, self.intra, seed=0)
+            pol.reset(run)
+            run.fast_forward_history(self.start_step)
+            self.runs.append(run)
+            self.pols.append(pol)
+
         self.live.reset(self.multipliers)
 
-        # Tua nhanh lịch sử 00:00 -> start_hour (không chạy Docker cho giai đoạn trước giờ bắt đầu)
-        self.run.fast_forward_history(self.start_step)
-        c_init = max(1, min(self.run.c_initial, self.ctrl.max_containers))
-
-        # Khởi tạo cụm container firewall thật với đúng c_init instance ở trạng thái READY
+        # Dọn mọi làn rồi bật SONG SONG container khởi đầu cho từng làn đang dùng
         self.ctrl.cleanup_firewalls()
-        self.ctrl.scale_to(c_init, wait_ready=True)
+        c_init = max(1, min(self.runs[0].c_initial, self.ctrl.max_containers))
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(self.runs)) as ex:
+            futs = [ex.submit(self.ctrl.scale_to, c_init, True, i) for i in range(len(self.runs))]
+            for f in futs:
+                f.result()
         self.ctrl.reset_lb_stats()
-        self.run.sim.sync(self.ctrl.ready_count, self.ctrl.pending_remaining_s())
+
+        for i, run in enumerate(self.runs):
+            run.sim.sync(self.ctrl.ready_count(i), self.ctrl.pending_remaining_s(i))
 
         self.history: list[dict] = []
         self.last_attack = None
-        self.containers_snapshot = self.ctrl.poll_metrics()
+        snap = self.ctrl.poll_metrics_all()
+        self.containers_by_lane: list[list[dict]] = [snap.get(i, []) for i in range(len(self.runs))]
 
     def _use_live_forecast(self, pol) -> None:
         inner = getattr(pol, "inner", pol)
@@ -210,136 +241,170 @@ class LiveDemoSession:
 
     @property
     def t(self) -> int:
-        return self.run.t
+        return self.runs[0].t
 
     @property
     def done(self) -> bool:
-        return self.run.done
+        return self.runs[0].done
 
-    # ------------------------------------------------------------------ chạy 1 bước THẬT
+    # ------------------------------------------------------------------ chạy 1 bước THẬT (10 lát = 10 phút)
     def step(self, multiplier: float = 1.0) -> dict:
-        """Chạy 1 bước thực tế: dự báo TFT -> policy quyết định -> scale Docker thật -> bơm tải thật -> đo thật."""
+        """Chạy 1 bước thực tế song song cho tất cả các làn (1–2 cụm Docker thật) với 10 lát đo thật."""
         if self.done:
             raise RuntimeError("Đã chạy hết ngày trong dữ liệu.")
 
+        t_start = time.perf_counter()
         m = float(np.clip(multiplier, *MULT_RANGE))
         t, s = self.t, self.day.series
+        n_lanes = len(self.runs)
 
-        # 1. Dự báo TFT trực tiếp (trước khi nhìn thấy tải bước t)
-        forecast = self.live.quantiles(self.run)
+        # 1. Dự báo TFT dùng chung (trước khi nhìn tải bước t)
+        forecast = self.live.quantiles(self.runs[0])
 
-        # 2. Policy quyết định số container firewall mục tiêu (có giới hạn an toàn cho máy)
-        self.run.sim.sync(self.ctrl.ready_count, self.ctrl.pending_remaining_s())
-        prev_target = self.history[-1]["target"] if self.history else self.run.sim.c_total
-        raw_target = int(self.pol.act(self.run))
-        target = int(np.clip(raw_target, s.c_min, min(s.c_max, self.ctrl.max_containers)))
-        reason = self._reason(self.pol, self.run)
+        # 2. Mỗi làn tự quyết định số container mục tiêu
+        targets, raw_targets, reasons, prev_targets = [], [], [], []
+        c_ready0_list, c_start0_list = [], []
+        for i, (pol, run) in enumerate(zip(self.pols, self.runs)):
+            run.sim.sync(self.ctrl.ready_count(i), self.ctrl.pending_remaining_s(i))
+            prev_targets.append(self.history[-1]["lanes"][i]["target"] if self.history else run.sim.c_total)
+            rt = int(pol.act(run))
+            tg = int(np.clip(rt, s.c_min, min(s.c_max, self.ctrl.max_containers)))
+            raw_targets.append(rt)
+            targets.append(tg)
+            reasons.append(self._reason(pol, run))
+            c_ready0_list.append(self.ctrl.ready_count(i))
+            c_start0_list.append(self.ctrl.starting_count(i))
 
-        c_ready0 = self.ctrl.ready_count
-        c_start0 = self.ctrl.starting_count
+        # 3. Scale cụm container Docker THẬT song song cho các làn. Docker chạy xong trước khi bơm tải;
+        #    container mới chỉ nhận tải sau startup time (đúng tỉ lệ với bước 10 phút) trong lúc bơm.
+        with concurrent.futures.ThreadPoolExecutor(max_workers=n_lanes) as ex:
+            scaled = list(ex.map(lambda i: self.ctrl.scale_to(targets[i], wait_ready=False, lane=i), range(n_lanes)))
+        added_list = [a for a, _ in scaled]
+        removed_list = [r for _, r in scaled]
 
-        # 3. Scale cụm container firewall THẬT trên Docker (bất đồng bộ -> thể hiện đúng startup delay thật!)
-        added, removed = self.ctrl.scale_to(target, wait_ready=False)
-
-        # 4. Cập nhật tải thực tế bước t = tải CESNET x hệ số bơm tải
+        # 4. Cập nhật tải CESNET bước t và chia đúng k = 10 lát con (1 lát = 1 phút dữ liệu!)
         lam_cesnet = float(self._real_day.series.load[self.day.start + t] * m)
         s.load[self.day.start + t] = lam_cesnet
         self.multipliers[t] = m
 
-        # Chuyển tải CESNET (pps) + dao động từng phút (AGG23) sang tốc độ bơm tải thật theo hệ số K đã hiệu chuẩn
         scale_k = float(self.calib["scale_k"])
-        n_slices = max(2, int(round(self.step_real_s)))
-        g_row = self.run.G[t]
-        g_idx = np.linspace(0, len(g_row) - 1, n_slices).astype(int)
-        g_sub = g_row[g_idx]
-        rates_real = [max(5.0, float(lam_cesnet * g * scale_k)) for g in g_sub]
+        g_row = self.runs[0].G[t]             # k = 10 hệ số dao động từng phút từ AGG23
+        n_slices = len(g_row)                 # 10 lát thật -> đồng hồ chạy từng phút 00..09!
+        rates_real = [max(5.0, float(lam_cesnet * g * scale_k)) for g in g_row]
 
-        # 5. Bơm lưu lượng thật xuyên qua Load Balancer -> N x Firewall (0.25 vCPU) -> Backend!
+        # 5. Bơm lưu lượng thật SONG SONG vào các làn (Lane 0 & Lane 1 chạy cùng lúc!)
         p = self.scn.profile
-        meas = self.ctrl.run_traffic_step(
+        meas_by_lane = self.ctrl.run_parallel_traffic_step(
+            active_lanes=list(range(n_lanes)),
             rates=rates_real,
             slice_s=self.step_real_s / n_slices,
             sla_ms=p.sla_p95_ms,
             max_drop=p.max_drop,
             timeout_ms=250,
+            startup_s=p.startup.median_s / self.scn.step_s * self.step_real_s,
         )
 
-        # 6. Tính utilization thật cho vòng phản hồi của HPA / RL
-        cpu_util = float(meas["cpu_util"])
-        c_eff = float(max(0.5, meas["c_eff"]))
-        load_util = float(meas["actual_rate"]) / max(1.0, c_eff * float(self.calib["mu_real"]))
-        rho_eff = max(cpu_util, load_util) if (meas["drop_rate"] > 0.01 or meas["p95_ms"] > p.sla_p95_ms * 1.5) \
-            else (0.7 * cpu_util + 0.3 * load_util if cpu_util > 0.02 else load_util)
+        # 6. Ghi nhận số liệu đo thật cho từng làn
+        lane_records = []
+        self.containers_by_lane = []
+        for i, run in enumerate(self.runs):
+            meas = meas_by_lane[i]
+            cpu_util = float(meas["cpu_util"])
+            c_eff = float(max(0.5, meas["c_eff"]))
+            load_util = float(meas["actual_rate"]) / max(1.0, c_eff * float(self.calib["mu_real"]))
+            # Policy dùng rho = tải đo được / năng lực đã hiệu chuẩn, cùng định nghĩa với simulator.
+            # CPU của container không tỉ lệ thuận với tải (gần 100 % từ khi tải còn dưới ngưỡng SLA) nên chỉ để hiển thị.
+            rho_eff = load_util
 
-        ready_end = self.ctrl.ready_count
-        pending_end = self.ctrl.pending_remaining_s()
+            ready_end = self.ctrl.ready_count(i)
+            pending_end = self.ctrl.pending_remaining_s(i)
+            run.record_real_step(
+                lam=lam_cesnet,
+                target=targets[i],
+                added=added_list[i],
+                removed=removed_list[i],
+                c_ready0=c_ready0_list[i],
+                c_start0=c_start0_list[i],
+                c_eff=c_eff,
+                rho_measured=rho_eff,
+                p95_ms=float(meas["p95_ms"]),
+                drop=float(meas["drop_rate"]),
+                viol_frac=float(meas["viol_frac"]),
+                sent=int(meas["sent"]),
+                dropped_pkts=int(meas["dropped"]),
+                ready_end=ready_end,
+                pending_end=pending_end,
+            )
 
-        # 7. Ghi nhận vào LiveEpisodeRun để bước sau HPA/RL nhìn đúng kết quả thật vừa đo
-        self.run.record_real_step(
-            lam=lam_cesnet,
-            target=target,
-            added=added,
-            removed=removed,
-            c_ready0=c_ready0,
-            c_start0=c_start0,
-            c_eff=c_eff,
-            rho_measured=rho_eff,
-            p95_ms=float(meas["p95_ms"]),
-            drop=float(meas["drop_rate"]),
-            viol_frac=float(meas["viol_frac"]),
-            sent=int(meas["sent"]),
-            dropped_pkts=int(meas["dropped"]),
-            ready_end=ready_end,
-            pending_end=pending_end,
-        )
+            live_res = run.results[self.start_step:]
+            total_sent = sum(x.arrived for x in live_res)
+            total_dropped = sum(x.dropped for x in live_res)
+            total = {
+                "sla_ok": 1.0 - float(np.mean([x.V for x in live_res])),
+                "inst_hours": float(sum(x.inst_hours for x in live_res)),
+                "loss": float(total_dropped / total_sent) if total_sent > 0 else 0.0,
+                "scales": int(sum(x.added > 0 or x.removed > 0 for x in live_res)),
+                "steps_live": len(live_res),
+            }
 
-        self.containers_snapshot = meas["containers"]
-        live_res = self.run.results[self.start_step:]
-        total_sent = sum(x.arrived for x in live_res)
-        total_dropped = sum(x.dropped for x in live_res)
-        total = {
-            "sla_ok": 1.0 - float(np.mean([x.V for x in live_res])),
-            "inst_hours": float(sum(x.inst_hours for x in live_res)),
-            "loss": float(total_dropped / total_sent) if total_sent > 0 else 0.0,
-            "scales": int(sum(x.added > 0 or x.removed > 0 for x in live_res)),
-            "steps_live": len(live_res),
-        }
+            secs = meas["seconds"]
+            # Xây dựng mảng 10 phút con đo thật (khớp cấu trúc minutes của bản mô phỏng!)
+            mu_real = float(self.calib["mu_real"])
+            minutes_data = {
+                "p95_ms": [float(x["p95_ms"]) for x in secs],
+                "drop": [float(x["drop_rate"]) for x in secs],
+                "viol": [bool(x["viol"]) for x in secs],
+                "rate": [float(x["target_rate"]) for x in secs],
+                "rho": [
+                    round(min(9.99, float(x["target_rate"]) / max(1.0, c_eff * mu_real)), 3)
+                    for x in secs
+                ],
+            }
+
+            containers = meas["containers"]
+            self.containers_by_lane.append(containers)
+            lane_records.append({
+                "lane": i,
+                "policy": self.policies[i],
+                "target": targets[i],
+                "raw_target": raw_targets[i],
+                "change": targets[i] - prev_targets[i],
+                "added": added_list[i],
+                "removed": removed_list[i],
+                "ready": ready_end,
+                "starting": len(pending_end),
+                "c_eff": c_eff,
+                "cpu_util": round(cpu_util, 4),
+                "rho": round(rho_eff, 4),
+                "real_rate": float(meas["actual_rate"]),
+                "p50_ms": float(meas["p50_ms"]),
+                "p95_ms": float(meas["p95_ms"]),
+                "p99_ms": float(meas["p99_ms"]),
+                "drop": float(meas["drop_rate"]),
+                "sent": int(meas["sent"]),
+                "dropped": int(meas["dropped"]),
+                "viol_frac": float(meas["viol_frac"]),
+                "minutes": minutes_data,
+                "containers": containers,
+                "reason": reasons[i],
+                "total": total,
+            })
 
         record = {
             "t": t,
             "time": f"{self.day.day + pd.Timedelta(seconds=t * self.scn.step_s):%H:%M}",
             "mult": m,
             "lam": lam_cesnet,
-            "real_rate": float(meas["actual_rate"]),
             "target_real_rate": round(float(np.mean(rates_real)), 1),
-            "need": int(min(self.run.c_star()[t], self.ctrl.max_containers)),
+            "need": int(min(self.runs[0].c_star()[t], self.ctrl.max_containers)),
             "forecast": {
                 "p10": forecast[:, 0].tolist(),
                 "p50": forecast[:, 1].tolist(),
                 "p90": forecast[:, 2].tolist(),
             },
-            "target": target,
-            "change": target - prev_target,
-            "raw_target": raw_target,
-            "added": added,
-            "removed": removed,
-            "ready": ready_end,
-            "starting": len(pending_end),
-            "c_eff": c_eff,
-            "cpu_util": round(cpu_util, 4),
-            "rho": round(rho_eff, 4),
-            "p50_ms": float(meas["p50_ms"]),
-            "p95_ms": float(meas["p95_ms"]),
-            "p99_ms": float(meas["p99_ms"]),
-            "drop": float(meas["drop_rate"]),
-            "sent": int(meas["sent"]),
-            "dropped": int(meas["dropped"]),
-            "viol_frac": float(meas["viol_frac"]),
-            "seconds": meas["seconds"],
-            "containers": self.containers_snapshot,
-            "reason": reason,
-            "total": total,
+            "lanes": lane_records,
             "done": self.done,
+            "wall_s": round(time.perf_counter() - t_start, 2),
         }
         self.history.append(record)
         return record
@@ -366,9 +431,33 @@ class LiveDemoSession:
         self.reset()
         return self.calib
 
-    def attack_probe(self, count: int = 20) -> dict:
-        self.last_attack = self.ctrl.run_attack_probe(count=count)
-        self.containers_snapshot = self.last_attack.get("containers", self.containers_snapshot)
+    def attack_probe(self, count: int = 20, lane: int | None = None) -> dict:
+        target_lanes = [lane] if lane is not None else list(range(len(self.runs)))
+        per_lane = {}
+        total_sent = total_blocked = total_clean = total_clean_ok = 0
+        samples = []
+        for ln in target_lanes:
+            res = self.ctrl.run_attack_probe(count=count, lane=ln)
+            per_lane[str(ln)] = res
+            total_sent += int(res.get("attack_sent", 0))
+            total_blocked += int(res.get("blocked", 0))
+            total_clean += int(res.get("clean_sent", 0))
+            total_clean_ok += int(res.get("clean_passed", 0))
+            if not samples:
+                samples = res.get("samples", [])
+        snap = self.ctrl.poll_metrics_all()
+        self.containers_by_lane = [snap.get(i, []) for i in range(len(self.runs))]
+        self.last_attack = {
+            "mode": self.ctrl.mode,
+            "lanes_tested": target_lanes,
+            "attack_sent": total_sent,
+            "blocked": total_blocked,
+            "clean_sent": total_clean,
+            "clean_passed": total_clean_ok,
+            "samples": samples,
+            "per_lane": per_lane,
+            "containers_by_lane": self.containers_by_lane,
+        }
         return self.last_attack
 
     def delete_saved_run(self, key: str) -> None:
@@ -399,12 +488,13 @@ class LiveDemoSession:
             "day": str(self.day.day.date()),
             "days": days,
             "mode": self.ctrl.mode,
-            "policy": self.policy_spec,
-            "policy_label": self.methods.get(self.policy_spec, self.policy_spec),
+            "policies": list(self.policies),
+            "max_lanes": MAX_LIVE_LANES,
             "methods": self.methods,
             "start_hour": self.start_hour,
             "start_step": self.start_step,
             "step_real_s": self.step_real_s,
+            "minutes": self.runs[0].sim.k,
             "mu": p.capacity,
             "sla_ms": p.sla_p95_ms,
             "max_drop": p.max_drop,
@@ -415,7 +505,7 @@ class LiveDemoSession:
             "model": self.live.name,
             "mult_range": MULT_RANGE,
             "calib": self.calib,
-            "containers": self.containers_snapshot,
+            "containers_by_lane": self.containers_by_lane,
             "pre_load": pre_load,
             "history": self.history,
             "saved_runs": comparable,

@@ -13,14 +13,13 @@
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--page);display:flex;flex-direction:column;gap:10px;padding:0 16px 14px}
 
-/* đồng hồ, điều khiển và 3 đồ thị đứng yên khi lướt xuống xem container & bảng so sánh */
 #top{position:sticky;top:0;z-index:3;background:var(--page);padding:10px 0 8px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 0 var(--line)}
 header,.bar-row{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 h1{font-size:19px;font-weight:600;margin:0;display:flex;align-items:center;gap:8px}
 .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;letter-spacing:.3px}
 .badge.live{background:#dcfce7;color:var(--good)}
 .badge.mode{background:#dbeafe;color:var(--hpa)}
-#clock{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;min-width:70px}
+#clock{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;min-width:72px}
 #where{color:var(--muted);font-size:13.5px}
 #review{font-weight:600;color:var(--hpa);font-size:13.5px}
 #status{color:var(--muted);font-size:13px}
@@ -38,7 +37,7 @@ label{display:flex;align-items:center;gap:6px;font-size:14px}
 input[type=range]{width:118px;accent-color:var(--ink)}
 #multv{font-variant-numeric:tabular-nums;min-width:36px;font-weight:600}
 
-.charts{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:10px;height:clamp(185px,29vh,285px)}
+.charts{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:10px;height:clamp(180px,28vh,280px)}
 .panel{background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
 .head{display:flex;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;align-items:baseline}
 h2{font-size:14.5px;font-weight:600;margin:0}
@@ -50,42 +49,49 @@ h2{font-size:14.5px;font-weight:600;margin:0}
 #cload,#cinst,#clat{cursor:pointer}
 canvas{display:block;width:100%;flex:1;min-height:0}
 
-/* Làn chạy thật: bố cục giống .lane của bản mô phỏng nhưng bên phải là cụm container Docker thật */
-.lane{display:grid;grid-template-columns:285px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:12px 14px;min-height:220px}
+#lanes{display:flex;flex-direction:column;gap:10px}
+.lane{display:grid;grid-template-columns:285px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:11px 14px;min-height:185px}
 .lane>div{min-height:0;min-width:0;display:flex;flex-direction:column}
 .name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
 .name i{width:12px;height:12px;border-radius:3px;flex:none}
 .name select{font-size:15px;font-weight:600;padding:4px 6px;flex:1;min-width:0}
-.count{display:flex;gap:16px;white-space:nowrap;font-size:30px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:4px}
+.name button{padding:3px 9px;line-height:1.3;color:var(--muted)}
+.count{display:flex;gap:16px;white-space:nowrap;font-size:29px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;margin-top:4px}
 .count small{font-size:13.5px;font-weight:400;color:var(--muted)}
 .state{font-weight:600;margin-top:2px}.state.ok{color:var(--good)}.state.bad{color:var(--bad)}
 .tot{margin:auto 0 0;padding-top:8px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px}
 .tot dt{color:var(--muted)}.tot dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 
-/* Các bước quyết định dạng pill số thứ tự (đồng bộ bản mô phỏng) */
-.why{list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 0 8px;padding:0;font-size:13px}
+.why{list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 0 6px;padding:0;font-size:13px}
 .why li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;color:var(--muted)}
 .why li b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .why li:last-child{border-color:var(--ink);color:var(--ink)}
 
-.fw-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:6px}
-.fw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:8px}
-.fw-box{border:1px solid var(--line);border-radius:7px;padding:8px 10px;background:#fff}
+/* Thanh 10 phút con đo thật trong bước 10 phút */
+.minbar{display:flex;align-items:center;gap:4px;margin:0 0 7px;font-size:11.5px;color:var(--muted)}
+.minbar .mcell{flex:1;height:16px;border-radius:4px;background:var(--grid);display:flex;align-items:center;justify-content:center;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--muted);cursor:pointer;border:1.5px solid transparent}
+.minbar .mcell.ok{background:#dcfce7;color:var(--good)}
+.minbar .mcell.bad{background:#fee2e2;color:var(--bad);font-weight:600}
+.minbar .mcell.now{border-color:var(--ink);font-weight:700}
+
+.fw-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.fw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(166px,1fr));gap:8px}
+.fw-box{border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:#fff}
 .fw-box.ready{border-left:4px solid var(--good)}
 .fw-box.starting{border:1.5px dashed var(--amber);background:#fffbeb}
 .fw-box.hot{border-left:4px solid var(--bad);background:#fff5f5}
-.fw-top{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px}
-.pill{font-size:10px;padding:1px 6px;border-radius:99px;font-weight:700}
+.fw-top{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:12.5px}
+.pill{font-size:9.5px;padding:1px 6px;border-radius:99px;font-weight:700}
 .pill.ready{background:#dcfce7;color:var(--good)}
 .pill.starting{background:#fef3c7;color:var(--amber)}
-.fw-meta{font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
-.bar{height:6px;background:var(--grid);border-radius:99px;overflow:hidden;margin:6px 0 3px}
+.fw-meta{font-size:11px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
+.bar{height:5px;background:var(--grid);border-radius:99px;overflow:hidden;margin:5px 0 2px}
 .bar span{display:block;height:100%;background:var(--hpa);transition:width .25s}
 .bar.hot span{background:var(--bad)}
 
-#attackBox{display:none;margin-bottom:8px;padding:7px 10px;border-radius:6px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:12.5px}
+#add{align-self:flex-start;font-weight:600;border-style:dashed;padding:7px 16px}
+#attackBox{display:none;padding:8px 12px;border-radius:8px;background:#f0fdf4;border:1px solid #bbf7d0;font-size:13px}
 
-/* Bảng so sánh nhiều policy đã chạy thật */
 .cmp-panel{background:var(--surface);border-radius:8px;padding:10px 14px}
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
 th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;font-variant-numeric:tabular-nums}
@@ -126,7 +132,7 @@ select:disabled{cursor:progress}
           <option value="l7">L7 WAF (NGINX)</option>
         </select>
       </label>
-      <button id="attack" title="Bắn 20 gói tin / request độc hại để kiểm chứng Firewall chặn thật">Thử tấn công</button>
+      <button id="attack" title="Bắn 20 gói tin / request độc hại vào các cụm Firewall đang chạy">Thử tấn công</button>
       <button id="calib" title="Đo năng lực thật của 1 container 0.25 vCPU trên máy này">Hiệu chuẩn (1 FW)</button>
     </div>
   </header>
@@ -134,7 +140,16 @@ select:disabled{cursor:progress}
   <div class="bar-row">
     <label>Tải gửi vào <input id="mult" type="range" min="0.5" max="3" step="0.1" value="1"><span id="multv">x1,0</span></label>
     <button id="burst" title="Nhân đôi tải trong 3 bước (30 phút trong dữ liệu)">Bơm đột biến x2</button>
-    <button id="back" title="Xem lại bước trước (phím mũi tên trái)" disabled>‹ Lùi</button>
+    <label title="Tốc độ phát 10 phút đo thật trong mỗi bước">Tốc độ
+      <select id="speed">
+        <option value="0.25">0,25x</option>
+        <option value="0.5">0,5x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.25">1,25x</option>
+        <option value="1.5">1,5x</option>
+      </select>
+    </label>
+    <button id="back" title="Về bước trước (phím mũi tên trái)" disabled>‹ Lùi</button>
     <button id="play" title="Phím cách" disabled>Chạy</button>
     <button id="fwd" title="Tới bước kế tiếp (phím mũi tên phải)" disabled>Tiến ›</button>
     <button id="reset" disabled>Chạy lại</button>
@@ -179,41 +194,16 @@ select:disabled{cursor:progress}
   </section>
 </div>
 
-<section class="lane" id="activeLane">
-  <div>
-    <div class="name">
-      <i id="curSwatch"></i>
-      <select id="policy" aria-label="Phương pháp đang chạy" title="Đổi phương pháp sẽ lưu lượt hiện tại để vẽ chồng so sánh"></select>
-    </div>
-    <div class="count">
-      <span><span id="kN">-</span> <small>container</small></span>
-      <span title="Mức sử dụng CPU đo thật trên hạn mức 0.25 vCPU"><span id="kBusy">-</span> <small>bận</small></span>
-    </div>
-    <div class="state" id="kState">Sẵn sàng</div>
-    <dl class="tot">
-      <dt title="SARate: phần trăm số giây đạt SLA (p95 ≤ 6 ms và mất gói ≤ 0,1%). Mục tiêu từ 98% trở lên.">SARate (mục tiêu 98 %)</dt><dd id="tSla">—</dd>
-      <dt>Chi phí (instance-giờ)</dt><dd id="tIh">—</dd>
-      <dt>Gói bị mất (đo thật)</dt><dd id="tLoss">—</dd>
-      <dt>Số lần scale</dt><dd id="tSc">—</dd>
-    </dl>
-  </div>
-
-  <div>
-    <ol class="why" id="whyList" aria-label="Các bước quyết định">
-      <li>Bấm <b>Chạy</b> hoặc <b>Tiến ›</b> để bơm tải thật từ tập test CESNET qua cụm container Firewall</li>
-    </ol>
-    <div class="fw-head">
-      <span id="fwSub"></span>
-      <span id="calibInfo" style="margin-left:auto"></span>
-    </div>
-    <div id="attackBox"></div>
-    <div class="fw-grid" id="fwGrid"></div>
-  </div>
-</section>
+<div id="attackBox"></div>
+<div id="lanes"></div>
+<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+  <button id="add" disabled>+ Thêm phương pháp</button>
+  <span id="calibInfo" style="font-size:13px;color:var(--muted)"></span>
+</div>
 
 <section class="cmp-panel">
   <div class="head">
-    <h2>So sánh các phương pháp đã chạy thật (trên cùng institution & chế độ)</h2>
+    <h2>Bảng so sánh các phương pháp (đang chạy song song & đã lưu)</h2>
     <button id="clearSaved" style="font-size:12.5px;padding:3px 9px">Xóa các lượt đã lưu</button>
   </div>
   <table>
@@ -243,8 +233,12 @@ const C={ink:css("--ink"),muted:css("--muted"),grid:css("--grid"),line:css("--li
 const COLORS=[C.hpa,C.fc,"#00b894","#f2a600","#ee7fac","#008a17"];
 const vn=(x,d=0)=>Number(x).toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
 
-let info=null, hist=[], cur=-1, playing=false, busy=false, burst=0, gen=0, pollTimer=null;
+let info=null, hist=[], cur=-1, minute=0, stepStart=0, playing=false, busy=false, burst=0, gen=0, pollTimer=null;
+let slot=[];
 const hover={};
+const lanes=()=>info?info.policies.map((_,i)=>i):[];
+const color=i=>COLORS[(slot[i]??i)%COLORS.length];
+const label=i=>info.methods[info.policies[i]]||info.policies[i];
 
 async function api(path,body){
   const r=await fetch(path,body!==undefined?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
@@ -257,16 +251,9 @@ function fail(e){
   draw();
 }
 
-function colorForPolicy(pol, savedIndex=0){
-  if(pol==="hpa") return COLORS[0];
-  if(pol.startsWith("ppo_lag")) return COLORS[1];
-  if(pol.startsWith("fcast")) return COLORS[2];
-  if(pol.startsWith("ppo")) return COLORS[3];
-  return COLORS[(savedIndex+4)%COLORS.length];
-}
-
 function setup(j){
-  info=j; hist=j.history||[]; cur=hist.length-1; burst=0;
+  info=j; if(slot.length!==j.policies.length) slot=lanes();
+  hist=j.history||[]; cur=hist.length-1; minute=Math.max(0,(j.minutes||10)-1); burst=0;
   const sizes={large:"Lớn",medium:"Vừa",small:"Nhỏ"}, me=(j.institutions||[]).find(x=>x.id===j.series);
   $("series").innerHTML=Object.entries(sizes).map(([k,name])=>{
     const a=(j.institutions||[]).filter(x=>x.size===k);
@@ -279,67 +266,148 @@ function setup(j){
   $("modeBadge").textContent=j.mode==="l4"?"L4 NFTABLES":"L7 NGINX WAF";
   $("where").textContent=`${me&&me.unseen?"Unseen: không có khi train":"Institution có trong tập train"}, giờ UTC`;
 
-  $("policy").innerHTML=Object.entries(j.methods).map(([k,v])=>`<option value="${k}"${k===j.policy?" selected":""}>${v}</option>`).join("");
-  $("curSwatch").style.background=colorForPolicy(j.policy);
-
   const unit=j.mode==="l4"?"pps":"rps";
   const calTag=j.calib.calibrated?"đã hiệu chuẩn":"mặc định";
-  $("calibInfo").textContent=`1 FW (0.25 vCPU) ≈ ${vn(j.calib.mu_real)} ${unit} • K = ${j.calib.scale_k} (${calTag})`;
-  $("foot").textContent=`Chạy thật trên Docker: tải từ CESNET (${j.step_real_s}s thật = 10 phút dữ liệu), mỗi container Firewall giới hạn cứng 0.25 vCPU (profile fw_cnf_quarter), SLA: p95 ≤ ${vn(j.sla_ms)} ms và mất gói ≤ ${vn(j.max_drop*100,1)}%. Kiểm chứng: docker ps --filter label=nfvscale.live=true`;
+  $("calibInfo").textContent=`1 FW (0.25 vCPU) ≈ ${vn(j.calib.mu_real)} ${unit} • K = ${j.calib.scale_k} (${calTag}) • tối đa ${j.max_containers} container/làn`;
+  $("foot").textContent=`Chạy thật song song trên Docker: mỗi bước 10 phút dữ liệu được bơm qua 10 lát đo thật (${j.step_real_s}s thực tế), mỗi container Firewall giới hạn cứng 0.25 vCPU (fw_cnf_quarter), SLA: p95 ≤ ${vn(j.sla_ms)} ms và mất gói ≤ ${vn(j.max_drop*100,1)}%. Kiểm chứng: docker ps --filter label=nfvscale.live=true`;
+
+  // Dựng các làn chạy thật (1 hoặc 2 làn song song)
+  $("lanes").innerHTML=lanes().map(i=>`<section class="lane" id="lane${i}"></section>`).join("");
+  lanes().forEach(i=>{
+    const nm=label(i);
+    const opts=Object.entries(j.methods).map(([k,v])=>`<option value="${k}"${k===j.policies[i]?" selected":""}>${v}</option>`).join("");
+    $("lane"+i).innerHTML=`
+      <div>
+        <div class="name">
+          <i style="background:${color(i)}"></i>
+          <select data-k="method" aria-label="Phương pháp làn ${i+1}">${opts}</select>
+          <button data-k="del" title="Bỏ làn này (dọn container Docker của làn)" aria-label="Bỏ ${nm}">×</button>
+        </div>
+        <div class="count">
+          <span><span data-k="n">-</span> <small>container</small></span>
+          <span title="Mức bận CPU đo thật trên hạn mức 0.25 vCPU"><span data-k="busy">-</span> <small>bận</small></span>
+        </div>
+        <div class="state" data-k="state">✓ Cụm Firewall sẵn sàng</div>
+        <dl class="tot">
+          <dt title="SARate: phần trăm số phút đo thật đạt SLA (p95 ≤ 6 ms và mất gói ≤ 0,1%). Mục tiêu ≥ 98%.">SARate (mục tiêu 98 %)</dt><dd data-k="sla">—</dd>
+          <dt>Chi phí (instance-giờ)</dt><dd data-k="ih">—</dd>
+          <dt>Gói bị mất (đo thật)</dt><dd data-k="loss">—</dd>
+          <dt>Số lần scale</dt><dd data-k="sc">—</dd>
+        </dl>
+      </div>
+      <div>
+        <ol class="why" data-k="why" aria-label="Các bước quyết định"><li>Bấm <b>Chạy</b> hoặc <b>Tiến ›</b> để bơm tải thật qua cụm container Firewall làn ${i+1}</li></ol>
+        <div class="minbar" data-k="minbar"></div>
+        <div class="fw-head"><span data-k="fwsub"></span><span style="margin-left:auto">Cụm Docker làn ${i+1} (<code>nfv-fw-l${i}-*</code>)</span></div>
+        <div class="fw-grid" data-k="grid"></div>
+      </div>`;
+    $("lane"+i).querySelector("select").onchange=e=>setLanes(j.policies.with(i,e.target.value));
+    $("lane"+i).querySelector("[data-k=del]").onclick=()=>setLanes(j.policies.toSpliced(i,1),slot.toSpliced(i,1));
+  });
 
   $("play").disabled=$("reset").disabled=false; $("err").textContent="";
   draw();
 }
 
-/* ---------- nhịp chạy & xem lại ---------- */
+/* ---------- nhịp chạy mượt từng phút con (0..9) có prefetch gối đầu chống khựng ---------- */
 function currentMult(){return +$("mult").value*(burst>0?2:1)}
-const atEnd=()=>hist.length>0&&cur===hist.length-1&&hist[cur].done;
-function show(i){cur=Math.max(-1,Math.min(hist.length-1,i));draw()}
+/* Thời gian phát 1 bước = thời gian chạy thật của các bước gần nhất, để bước sau kịp xong trước khi phát hết bước này.
+   Chỉ cập nhật khi sang bước mới (show) để đồng hồ không nhảy giữa chừng. */
+let baseMs=7000;
+const stepMs=()=>Math.round(baseMs/+$("speed").value);
+function updatePace(){
+  const w=hist.slice(-3).map(h=>h.wall_s||0);
+  baseMs=1000*Math.max((info?.step_real_s||6)+0.8,...w.map(x=>x+0.3));
+}
+const atEnd=()=>hist.length>0&&cur===hist.length-1&&hist[cur].done&&minute>=info.minutes-1;
+let waitingEdge=false;
 
-async function next(){
+function show(i,m=0){
+  cur=Math.max(-1,Math.min(hist.length-1,i));
+  minute=Math.max(0,Math.min((info.minutes||10)-1,m));
+  updatePace();
+  stepStart=performance.now()-minute*stepMs()/(info.minutes||10);
+  waitingEdge=false;
+  draw();
+  maybePrefetch();
+}
+
+async function fetchStep(advanceNow){
   if(busy||!info) return;
-  if(cur<hist.length-1){show(cur+1);if(playing)setTimeout(next,600);return}
   if(hist.length&&hist[hist.length-1].done){playing=false;return draw()}
   busy=true; const g=gen, m=currentMult();
-  $("status").textContent=`Đang bơm tải thật (x${vn(m,1)}) trong ${info.step_real_s}s và đo p95/CPU...`;
-  draw();
+  $("status").textContent=`Đang bơm tải thật (x${vn(m,1)}) song song vào ${info.policies.length} cụm Firewall...`;
+  if(advanceNow) draw();
+  let s;
   try{
-    const s=await api("/api/step",{mult:m});
-    if(g!==gen) return;
-    hist.push(s); info.containers=s.containers||info.containers;
-    if(burst>0) burst--;
-    cur=hist.length-1;
-    const unit=info.mode==="l4"?"pps":"rps";
-    $("status").textContent=`Bước ${s.time}: bơm ${vn(s.real_rate)} ${unit} • p95 = ${vn(s.p95_ms,1)} ms • CPU = ${vn(s.cpu_util*100)}%`;
-    draw();
-  }catch(e){fail(e)}
-  finally{
-    busy=false;
-    draw();
-    if(playing&&!atEnd()) setTimeout(next,200);
+    s=await api("/api/step",{mult:m});
+  }catch(e){busy=false;return fail(e)}
+  busy=false;   /* phải nhả cờ trước show(), nếu không maybePrefetch() bị bỏ qua */
+  if(g!==gen) return draw();
+  hist.push(s);
+  info.containers_by_lane=s.lanes.map(l=>l.containers);
+  if(burst>0) burst--;
+  const unit=info.mode==="l4"?"pps":"rps";
+  const summary=s.lanes.map((l,i)=>`${label(i)}: p95 ${vn(l.p95_ms,1)}ms`).join(" • ");
+  $("status").textContent=`Bước ${s.time}: ${vn(s.target_real_rate)} ${unit} • ${summary}`;
+  if(advanceNow||waitingEdge) show(hist.length-1,0);
+  else draw();
+}
+
+function maybePrefetch(){
+  /* Gối đầu: trong lúc đang phát mượt phút 0..9 của bước hiện tại, chạy sẵn bước kế tiếp trên Docker */
+  if(!playing||busy||!info||!hist.length) return;
+  if(cur===hist.length-1&&!hist[cur].done){
+    fetchStep(false);
   }
 }
-function back(){if(cur>0){playing=false;show(cur-1)}}
+
+async function next(){
+  if(!info) return;
+  if(cur<hist.length-1) return show(cur+1,0);
+  if(hist.length&&hist[hist.length-1].done){playing=false;minute=info.minutes-1;return draw()}
+  if(busy){waitingEdge=true;return}
+  await fetchStep(true);
+}
+function back(){if(cur>0){playing=false;waitingEdge=false;show(cur-1,0)}}
 function forward(){playing=false;next()}
 function toggle(){
   if(!playing&&atEnd()) return;
   playing=!playing;
+  waitingEdge=false;
+  stepStart=performance.now()-minute*stepMs()/(info.minutes||10);
   draw();
-  if(playing&&!busy) next();
+  if(playing){
+    if(!hist.length&&!busy) fetchStep(true);
+    else maybePrefetch();
+  }
+}
+function tick(now){
+  requestAnimationFrame(tick);
+  if(!playing||!info||!hist.length) return;
+  const nMin=info.minutes||10, m=Math.floor((now-stepStart)/stepMs()*nMin);
+  if(m>=nMin){
+    if(cur<hist.length-1){show(cur+1,0);return}
+    if(hist[cur].done){playing=false;minute=nMin-1;draw();return}
+    if(busy){waitingEdge=true;return}
+    fetchStep(true);
+    return;
+  }
+  if(m!==minute){minute=m;draw()}
 }
 
-/* ---------- các bước quyết định (đồng bộ bản mô phỏng) ---------- */
-function reasons(s){
-  const r=s.reason||{}, k=x=>`<b>${vn(x/1000,1)}</b> nghìn gói/giây`, out=[];
+/* ---------- các bước quyết định ---------- */
+function reasons(l){
+  const r=l.reason||{}, k=x=>`<b>${vn(x/1000,1)}</b> nghìn gói/giây`, out=[];
   if(r.kind==="rho") out.push(r.rho===null?"1. Chưa có số đo bước trước":`1. Đo bước trước: bận <b>${vn(100*r.rho)}%</b>`);
   else if(r.kind==="forecast") out.push(`1. TFT dự báo ${r.quantile.toUpperCase()}: ${k(r.load)}`);
   else if(r.kind==="margin") out.push(`1. TFT dự báo P90: ${k(r.load)}`,`2. PPO chọn hệ số an toàn <b>${vn(r.margin,2)}</b>`);
   else if(r.kind==="delta") out.push(`1. PPO chọn <b>${r.delta>0?"+":""}${r.delta}</b> container`);
   else if(r.kind==="static") out.push("1. Số container cố định");
-  const c=s.change||0;
-  out.push(`${r.kind==="margin"?3:2}. Scale Docker: <b>${c>0?`thêm ${c}`:c<0?`bớt ${-c}`:"giữ nguyên"}</b>, thành <b>${s.target}</b> container`);
+  const c=l.change||0;
+  out.push(`${r.kind==="margin"?3:2}. Scale Docker: <b>${c>0?`thêm ${c}`:c<0?`bớt ${-c}`:"giữ nguyên"}</b>, thành <b>${l.target}</b> container`);
   const unit=info.mode==="l4"?"pps":"rps";
-  out.push(`Bơm thật: <b>${vn(s.real_rate)}</b> ${unit}`);
+  out.push(`Bơm thật: <b>${vn(l.real_rate)}</b> ${unit}`);
   return out;
 }
 
@@ -377,15 +445,15 @@ function axes(g,w,h,t0,t1,ymax,fmt){
   return{X,Y,L,R,T,B,t0,t1};
 }
 
-function stepPts(g,pts,X,Y,color,width=2,dash=[]){
+function stepPts(g,pts,X,Y,col,width=2,dash=[]){
   if(!pts.length) return;
-  g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
+  g.strokeStyle=col;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
   pts.forEach((p,i)=>{const x=X(p.t),y=Y(p.v);i?g.lineTo(x,y):g.moveTo(x,y);g.lineTo(X(p.t+1),y)});
   g.stroke();g.setLineDash([]);
 }
-function smoothPts(g,pts,X,Y,color,width=2,dash=[]){
+function smoothPts(g,pts,X,Y,col,width=2,dash=[]){
   if(!pts.length) return;
-  g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
+  g.strokeStyle=col;g.lineWidth=width;g.setLineDash(dash);g.beginPath();
   pts.forEach((p,i)=>{const x=X(p.t+.5),y=Y(p.v);i?g.lineTo(x,y):g.moveTo(x,y)});
   g.stroke();g.setLineDash([]);
 }
@@ -404,54 +472,55 @@ function cross(g,id,ax,h){
   g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(ax.X(t+.5),ax.T);g.lineTo(ax.X(t+.5),h-ax.B);g.stroke();
 }
 
-function getAllRuns(){
-  const overlays=(info.saved_runs||[]).filter(r=>r.policy!==info.policy).map((r,idx)=>({
-    policy:r.policy, label:r.label, color:colorForPolicy(r.policy,idx),
+function getAllSeries(){
+  const visibleHist=(playing&&hist.length-1-cur===1)?hist.slice(0,cur+1):hist;
+  const activePolicies=new Set(info.policies);
+  const overlays=(info.saved_runs||[]).filter(r=>!activePolicies.has(r.policy)).map((r,idx)=>({
+    policy:r.policy, label:r.label+" (lưu)", color:COLORS[(idx+2)%COLORS.length],
     points:r.points, saved:true, key:r.key, total:r.total
   }));
-  const curRun={
-    policy:info.policy, label:info.policy_label, color:colorForPolicy(info.policy),
-    points:hist, saved:false
-  };
-  return[...overlays, curRun];
+  const liveRuns=lanes().map(i=>({
+    lane:i, policy:info.policies[i], label:label(i), color:color(i), saved:false,
+    points:visibleHist.map(h=>({t:h.t,time:h.time,...h.lanes[i]}))
+  }));
+  return[...overlays,...liveRuns];
 }
 
 function drawCharts(){
   const [t0,t1]=windowBounds();
   const s=cur>=0?hist[cur]:null;
   const uptoT=s?s.t:(info.start_step-1);
-  const runs=getAllRuns();
+  const series=getAllSeries();
 
-  // Legends cho đồ thị 2 & 3
-  const lgHtml=runs.map(r=>`<span><i style="color:${r.color}"></i>${r.label}</span>`).join("");
+  const lgHtml=series.map(r=>`<span><i style="color:${r.color}"${r.saved?' class="dash"':""}></i>${r.label}</span>`).join("");
   $("lgInst").innerHTML=lgHtml;
   $("lgLat").innerHTML=lgHtml;
 
-  // 1. Tải & Dự báo TFT (P10 - P50 - P90 + dự báo đã qua màu tím)
+  // 1. Tải & Dự báo TFT
   {
     const [g,w,h]=fit($("cload"));
+    const visibleHist=(playing&&hist.length-1-cur===1)?hist.slice(0,cur+1):hist;
     const pre=(info.pre_load||[]).filter(p=>p.t>=t0).map(p=>({t:p.t,v:p.lam/1000}));
-    const live=hist.map(p=>({t:p.t,v:p.lam/1000}));
-    const hv=hist.find(x=>x.t===hover.cload);
+    const live=visibleHist.map(p=>({t:p.t,v:p.lam/1000}));
+    const hv=visibleHist.find(x=>x.t===hover.cload);
     const old=hv&&s&&hv.t<s.t?hv:null;
-    const fVals=hist.flatMap(x=>[x.lam,x.forecast.p90[0]]).concat(s?s.forecast.p90:[],old?old.forecast.p90:[]);
+    const fVals=visibleHist.flatMap(x=>[x.lam,x.forecast.p90[0]]).concat(s?s.forecast.p90:[],old?old.forecast.p90:[]);
     const ymax=Math.max(2,...pre.map(p=>p.v),...fVals.map(v=>v/1000))*1.12;
     const ax=axes(g,w,h,t0,t1,ymax);
 
-    // Vùng nền nhẹ đánh dấu phần chạy thật
     g.fillStyle="rgba(37,125,224,.04)";
     g.fillRect(ax.X(info.start_step),ax.T,ax.X(t1)-ax.X(info.start_step),h-ax.B-ax.T);
 
-    const cell=(t,q,k,color,alpha)=>{
+    const cell=(t,q,k,col,alpha)=>{
       const x=ax.X(t), wd=ax.X(t+1)-x;
       const y90=ax.Y(q.p90[k]/1000), y10=ax.Y((q.p10?q.p10[k]:q.p50[k])/1000), y50=ax.Y(q.p50[k]/1000);
-      g.fillStyle=color; g.globalAlpha=alpha; g.fillRect(x,y90,Math.max(1,wd),Math.max(1,y10-y90));
+      g.fillStyle=col; g.globalAlpha=alpha; g.fillRect(x,y90,Math.max(1,wd),Math.max(1,y10-y90));
       g.globalAlpha=Math.min(1,alpha*2); g.fillRect(x,y50-.75,Math.max(1,wd),1.5);
       g.globalAlpha=1; g.fillRect(x,y90-1,Math.max(1,wd),2);
     };
-    const fan=(x,color,alpha)=>{
+    const fan=(x,col,alpha)=>{
       const n=Math.min(x.forecast.p90.length,t1-x.t);
-      for(let k=0;k<n;k++) cell(x.t+k,x.forecast,k,color,alpha);
+      for(let k=0;k<n;k++) cell(x.t+k,x.forecast,k,col,alpha);
       return n;
     };
 
@@ -470,22 +539,21 @@ function drawCharts(){
     cross(g,"cload",ax,h);
   }
 
-  // 2. Số Container Firewall thật + sọc nhiều màu khi trùng
+  // 2. Số Container thật + sọc xen kẽ khi nhiều phương pháp trùng nhau
   {
     const [g,w,h]=fit($("cinst"));
-    const allV=hist.map(p=>p.need).concat(...runs.map(r=>r.points.map(p=>p.target)));
+    const allV=hist.map(p=>p.need).concat(...series.map(r=>r.points.map(p=>p.target)));
     const ymax=Math.max(4,...allV)*1.12;
     const ax=axes(g,w,h,t0,t1,ymax,"int");
     fadedStep(g,hist.map(p=>({t:p.t,v:p.need})),uptoT,ax,C.ink,1.2,[4,3]);
-    runs.forEach(r=>{
+    series.forEach(r=>{
       const pts=r.points.map(p=>({t:p.t,v:p.target}));
-      fadedStep(g,pts,r.saved?9999:uptoT,ax,r.color,r.saved?2.0:2.5);
+      fadedStep(g,pts,r.saved?9999:uptoT,ax,r.color,r.saved?1.8:2.5,r.saved?[5,3]:[]);
     });
-    // Sọc xen kẽ khi nhiều phương pháp trùng nhau ở cùng mốc t
     let anySame=false;
-    if(runs.length>=2){
+    if(series.length>=2){
       const byT=new Map();
-      runs.forEach((r,ri)=>r.points.forEach(p=>{
+      series.forEach((r,ri)=>r.points.forEach(p=>{
         if(!r.saved&&p.t>uptoT) return;
         if(!byT.has(p.t)) byT.set(p.t,[]);
         byT.get(p.t).push({ri,v:p.target});
@@ -497,7 +565,7 @@ function drawCharts(){
           if(ris.length<2) continue;
           anySame=true;
           const pick=ris[Math.floor(t/2)%ris.length];
-          g.strokeStyle=runs[pick].color; g.lineWidth=2.6; g.beginPath();
+          g.strokeStyle=series[pick].color; g.lineWidth=2.6; g.beginPath();
           g.moveTo(ax.X(t),ax.Y(val)); g.lineTo(ax.X(t+1),ax.Y(val)); g.stroke();
         }
       }
@@ -506,32 +574,31 @@ function drawCharts(){
     cross(g,"cinst",ax,h);
   }
 
-  // 3. Độ trễ p95 ĐO THẬT vs đường SLA 6 ms
+  // 3. Độ trễ p95 đo thật vs SLA
   {
     const [g,w,h]=fit($("clat"));
-    const allP=runs.flatMap(r=>r.points.map(p=>p.p95_ms));
+    const allP=series.flatMap(r=>r.points.map(p=>p.p95_ms));
     const ymax=Math.min(250,Math.max(info.sla_ms*2.5,...allP)*1.15);
     const ax=axes(g,w,h,t0,t1,ymax);
     g.strokeStyle=C.bad; g.lineWidth=1.5; g.setLineDash([5,4]);
     g.beginPath(); g.moveTo(ax.L,ax.Y(info.sla_ms)); g.lineTo(w-ax.R,ax.Y(info.sla_ms)); g.stroke();
     g.setLineDash([]);
-    runs.forEach(r=>{
+    series.forEach(r=>{
       const pts=r.points.map(p=>({t:p.t,v:p.p95_ms}));
-      fadedSmooth(g,pts,r.saved?9999:uptoT,ax,r.color,r.saved?1.9:2.5);
-    });
-    hist.slice(0,cur+1).forEach(p=>{
-      if(p.viol_frac>0){
-        g.fillStyle=C.bad; g.beginPath(); g.arc(ax.X(p.t+.5),ax.Y(p.p95_ms),3.5,0,7); g.fill();
+      fadedSmooth(g,pts,r.saved?9999:uptoT,ax,r.color,r.saved?1.8:2.5,r.saved?[5,3]:[]);
+      if(!r.saved){
+        r.points.filter(p=>p.t<=uptoT&&p.viol_frac>0).forEach(p=>{
+          g.fillStyle=C.bad; g.beginPath(); g.arc(ax.X(p.t+.5),ax.Y(p.p95_ms),3.3,0,7); g.fill();
+        });
       }
     });
     cross(g,"clat",ax,h);
   }
 }
 
-function renderContainers(list){
-  const grid=$("fwGrid");
-  if(!list||!list.length){grid.innerHTML=`<div style="color:var(--muted);font-size:13px">Chưa có container firewall nào đang chạy.</div>`;return}
-  grid.innerHTML=list.map(c=>{
+function renderContainerGrid(gridEl, list){
+  if(!list||!list.length){gridEl.innerHTML=`<div style="color:var(--muted);font-size:12.5px">Chưa có container firewall nào đang chạy.</div>`;return}
+  gridEl.innerHTML=list.map(c=>{
     const pct=Math.min(100,Math.round(c.cpu_util*100));
     const hot=c.state==="ready"&&c.cpu_util>=0.85;
     const cls=c.state==="starting"?"starting":(hot?"hot":"ready");
@@ -542,16 +609,72 @@ function renderContainers(list){
       <div class="fw-meta">${c.ip||"đang cấp IP"} • ${engineLabel}</div>
       <div class="bar ${hot?"hot":""}"><span style="width:${pct}%"></span></div>
       <div class="fw-meta" style="display:flex;justify-content:space-between"><span>CPU: <b>${pct}%</b> (${vn(c.cpu_pct_raw,1)}% host)</span><span>${c.startup_s?`boot ${c.startup_s}s`:`${c.age_s}s`}</span></div>
-      <div class="fw-meta">LB gửi: <b>${vn(c.lb_forwarded)}</b> • Kernel: <b>${vn(c.kernel_packets)}</b> • Chặn: <b style="color:var(--bad)">${vn(c.blocked)}</b></div>
+      <div class="fw-meta">LB: <b>${vn(c.lb_forwarded)}</b> • Kernel: <b>${vn(c.kernel_packets)}</b> • Chặn: <b style="color:var(--bad)">${vn(c.blocked)}</b></div>
     </div>`;
   }).join("");
 }
 
+function drawLane(i, s, behind){
+  const el=$("lane"+i); if(!el) return;
+  const q=k=>el.querySelector(`[data-k=${k}]`);
+  const liveContainers=(info.containers_by_lane||[])[i]||[];
+
+  if(!s){
+    const ready=liveContainers.filter(c=>c.state==="ready").length;
+    q("n").textContent=ready; q("busy").textContent="—";
+    q("state").className="state ok"; q("state").textContent="✓ Cụm Firewall sẵn sàng";
+    q("sla").textContent=q("ih").textContent=q("loss").textContent=q("sc").textContent="—";
+    q("why").innerHTML=`<li>Bấm <b>Chạy</b> hoặc <b>Tiến ›</b> để bơm tải thật qua cụm container Firewall làn ${i+1}</li>`;
+    q("minbar").innerHTML="";
+    q("fwsub").style.color=""; q("fwsub").textContent="";
+    renderContainerGrid(q("grid"), liveContainers);
+    return;
+  }
+
+  const l=s.lanes[i];
+  const mIdx=Math.min(minute, (l.minutes?.p95_ms?.length||1)-1);
+  const p95=l.minutes?.p95_ms?.[mIdx] ?? l.p95_ms;
+  const drop=l.minutes?.drop?.[mIdx] ?? l.drop;
+  const viol=l.minutes?.viol?.[mIdx] ?? (l.viol_frac>0);
+  const rho=l.minutes?.rho?.[mIdx] ?? l.cpu_util;
+
+  q("n").textContent=`${l.ready}/${l.target}`;
+  q("busy").textContent=`${vn(100*Math.min(Math.max(l.cpu_util, rho*0.5), 9.99))}%`;
+  q("state").className="state "+(viol?"bad":"ok");
+  q("state").textContent=(viol?"✕ Vi phạm SLA":"✓ Đạt SLA")+`, p95 ${vn(p95,1)} ms`+(drop>0?`, mất ${vn(drop*100,2)}%`:"");
+  q("sla").textContent=vn(100*l.total.sla_ok,1)+" %";
+  q("ih").textContent=vn(l.total.inst_hours,2);
+  q("loss").textContent=vn(100*l.total.loss,2)+" %";
+  q("sc").textContent=l.total.scales;
+  q("why").innerHTML=reasons(l).map(x=>`<li>${x}</li>`).join("");
+
+  // 10 ô phút con đo thật (bấm được vào từng phút!)
+  const p95Arr=l.minutes?.p95_ms||[];
+  const violArr=l.minutes?.viol||[];
+  const baseMin=+s.time.slice(3);
+  q("minbar").innerHTML=`<span>10 phút đo thật:</span>`+p95Arr.map((v,k)=>{
+    const mm=String((baseMin+k)%60).padStart(2,"0");
+    return `<span class="mcell ${violArr[k]?"bad":"ok"}${k===mIdx?" now":""}" data-min="${k}" title="Phút ${s.time.slice(0,3)}${mm}: p95 = ${vn(v,1)} ms, mất ${vn((l.minutes.drop[k]||0)*100,2)}%">:${mm}</span>`;
+  }).join("");
+  q("minbar").querySelectorAll("[data-min]").forEach(c=>c.onclick=()=>{playing=false;show(cur,+c.dataset.min)});
+
+  const over=drop>info.max_drop||l.cpu_util>=0.95;
+  if(over){
+    q("fwsub").style.color=C.bad; q("fwsub").style.fontWeight="600";
+    q("fwsub").textContent=`Quá tải: p95 ${vn(p95,1)} ms, mất ${vn(100*drop,1)} % số gói`;
+  }else if(behind>0){
+    q("fwsub").style.color=C.muted; q("fwsub").style.fontWeight="";
+    q("fwsub").textContent=`Ảnh chụp cụm container lúc ${s.time} (đang xem lại)`;
+  }else{
+    q("fwsub").textContent="";
+  }
+  renderContainerGrid(q("grid"), (playing||behind>0)?l.containers:liveContainers);
+}
+
 function renderCompare(){
-  const runs=getAllRuns();
+  const series=getAllSeries();
   const rows=[];
-  runs.forEach(r=>{
-    if(!r.points.length) return;
+  series.forEach(r=>{
     const pts=r.saved?r.points:r.points.slice(0,cur+1);
     if(!pts.length) return;
     const last=pts[pts.length-1];
@@ -559,7 +682,7 @@ function renderCompare(){
     const avgP95=p95s.reduce((a,b)=>a+b,0)/p95s.length;
     const maxP95=Math.max(...p95s);
     const tot=r.saved?r.total:last.total;
-    rows.push({cur:!r.saved, key:r.key||"", color:r.color, label:r.label+(r.saved?"":" (hiện tại)"),
+    rows.push({cur:!r.saved, key:r.key||"", color:r.color, label:r.label+(r.saved?"":" (song song)"),
       steps:pts.length, sla:tot.sla_ok, ih:tot.inst_hours, avgP95, maxP95, loss:tot.loss, scales:tot.scales});
   });
   rows.sort((a,b)=>(b.cur?1:0)-(a.cur?1:0));
@@ -573,7 +696,7 @@ function renderCompare(){
       <td>${vn(r.loss*100,2)} %</td>
       <td>${r.scales}</td>
       <td>${r.cur?"":`<button class="del-btn" data-del="${r.key}" title="Xóa lượt lưu này">×</button>`}</td>
-    </tr>`).join(""):`<tr><td colspan="8" style="text-align:center;color:var(--muted)">Chưa có bước chạy nào. Chạy 1 lượt HPA rồi đổi phương pháp để vẽ chồng so sánh trực tiếp!</td></tr>`;
+    </tr>`).join(""):`<tr><td colspan="8" style="text-align:center;color:var(--muted)">Chưa có bước chạy nào. Bấm Chạy để xem 2 cụm Firewall thật co giãn song song!</td></tr>`;
   document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{
     try{setup(await api("/api/delete_saved",{key:b.dataset.del}))}catch(e){fail(e)}
   });
@@ -582,47 +705,28 @@ function renderCompare(){
 function draw(){
   if(!info) return;
   const s=cur>=0?hist[cur]:null;
-  const behind=hist.length-1-cur;
+  const rawBehind=hist.length-1-cur;
+  const behind=(playing&&rawBehind===1)?0:rawBehind;   /* ẩn bước gối đầu đang đệm sẵn khi đang phát mượt */
   $("play").textContent=playing?"Dừng":atEnd()?"Hết ngày":"Chạy";
   $("play").disabled=atEnd();
   $("back").disabled=cur<=0;
-  $("fwd").disabled=busy||(s&&cur===hist.length-1&&s.done);
+  $("fwd").disabled=(busy&&cur>=hist.length-1)||(s&&cur===hist.length-1&&s.done);
   $("review").textContent=behind>0?`Đang xem lại, cách bước mới nhất ${behind} bước`:"";
   $("burst").textContent=burst>0?`Đang bơm, còn ${burst}`:"Bơm đột biến x2";
 
   if(!s){
-    const ready=(info.containers||[]).filter(c=>c.state==="ready").length;
     $("clock").textContent=String(info.start_hour).padStart(2,"0")+":00";
-    $("kN").textContent=ready; $("kBusy").textContent="—";
-    $("kState").className="state ok"; $("kState").textContent="✓ Cụm Firewall sẵn sàng";
-    $("tSla").textContent=$("tIh").textContent=$("tLoss").textContent=$("tSc").textContent="—";
-    $("whyList").innerHTML=`<li>Bấm <b>Chạy</b> hoặc <b>Tiến ›</b> để bơm tải thật từ tập test CESNET qua cụm container Firewall</li>`;
-    $("fwSub").style.color=""; $("fwSub").textContent="";
-    renderContainers(info.containers);
   }else{
-    $("clock").textContent=s.time;
-    $("kN").textContent=`${s.ready}/${s.target}`;
-    $("kBusy").textContent=`${vn(100*Math.min(s.cpu_util,9.99))}%`;
-    const viol=s.viol_frac>0;
-    $("kState").className="state "+(viol?"bad":"ok");
-    $("kState").textContent=(viol?"✕ Vi phạm SLA":"✓ Đạt SLA")+`, p95 ${vn(s.p95_ms,1)} ms`+(s.drop>0?`, mất ${vn(s.drop*100,2)}%`:"");
-    $("tSla").textContent=vn(100*s.total.sla_ok,1)+" %";
-    $("tIh").textContent=vn(s.total.inst_hours,2);
-    $("tLoss").textContent=vn(100*s.total.loss,2)+" %";
-    $("tSc").textContent=s.total.scales;
-    $("whyList").innerHTML=reasons(s).map(x=>`<li>${x}</li>`).join("");
-    const over=s.drop>info.max_drop||s.cpu_util>=0.95;
-    if(over){
-      $("fwSub").style.color=C.bad; $("fwSub").style.fontWeight="600";
-      $("fwSub").textContent=`Quá tải: p95 ${vn(s.p95_ms,1)} ms, mất ${vn(100*s.drop,1)} % số gói${behind>0?` (bước ${s.time})`:""}`;
-    }else if(behind>0){
-      $("fwSub").style.color=C.muted; $("fwSub").style.fontWeight="";
-      $("fwSub").textContent=`Ảnh chụp cụm container lúc ${s.time} (đang xem lại)`;
-    }else{
-      $("fwSub").textContent="";
-    }
-    renderContainers(behind>0?s.containers:info.containers);
+    const mm=String((+s.time.slice(3)+minute)%60).padStart(2,"0");
+    $("clock").textContent=s.time.slice(0,3)+mm;
   }
+
+  lanes().forEach(i=>drawLane(i,s,behind));
+  document.querySelectorAll("[data-k=del]").forEach(b=>b.disabled=info.policies.length<2);
+  const full=info.policies.length>=info.max_lanes;
+  $("add").disabled=full;
+  $("add").textContent=full?`Đã đủ ${info.max_lanes} cụm Firewall thật song song`:"+ Thêm phương pháp";
+
   drawCharts();
   renderCompare();
 }
@@ -635,23 +739,21 @@ for(const id of ["cload","cinst","clat"]){
     const [t0,t1]=windowBounds(), r=cv.getBoundingClientRect();
     const t=Math.floor(t0+(e.clientX-r.left-34)/(r.width-42)*(t1-t0));
     const x=hist.find(h=>h.t===t);
-    const runs=getAllRuns();
-    const anySaved=runs.some(rn=>rn.points.some(p=>p.t===t));
-    hover[id]=(x||anySaved)?t:null;
+    const series=getAllSeries();
+    const anyPt=series.some(rn=>rn.points.some(p=>p.t===t));
+    hover[id]=(x||anyPt)?t:null;
     const tip=$("tip");
     if(hover[id]==null){tip.style.display="none";drawCharts();return}
     if(id==="cload"&&x){
-      tip.textContent=`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}  → bơm thật ${vn(x.real_rate)} ${info.mode==="l4"?"pps":"rps"}\nDự báo trước đó: P10 ${vn((x.forecast.p10?x.forecast.p10[0]:x.forecast.p50[0])/1000,1)}, P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`;
+      tip.textContent=`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}  → bơm thật ${vn(x.target_real_rate)} ${info.mode==="l4"?"pps":"rps"}\nDự báo trước đó: P10 ${vn((x.forecast.p10?x.forecast.p10[0]:x.forecast.p50[0])/1000,1)}, P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`;
     }else if(id==="cinst"){
-      const lines=runs.map(rn=>{const pt=rn.points.find(p=>p.t===t);return pt?`${rn.label}: ${pt.target} (sẵn sàng ${pt.ready})`:null}).filter(Boolean);
+      const lines=series.map(rn=>{const pt=rn.points.find(p=>p.t===t);return pt?`${rn.label}: ${pt.target} (sẵn sàng ${pt.ready})`:null}).filter(Boolean);
       if(x) lines.push(`Cần thật: ${x.need}`);
       tip.textContent=`${x?x.time:String(Math.floor(t/6)).padStart(2,"0")+":"+String((t%6)*10).padStart(2,"0")}\n${lines.join("\n")}`;
     }else if(id==="clat"){
-      const lines=runs.map(rn=>{const pt=rn.points.find(p=>p.t===t);return pt?`${rn.label}: p95 ${vn(pt.p95_ms,1)} ms, mất ${vn(pt.drop*100,2)}%, CPU ${vn(pt.cpu_util*100)}%`:null}).filter(Boolean);
+      const lines=series.map(rn=>{const pt=rn.points.find(p=>p.t===t);return pt?`${rn.label}: p95 ${vn(pt.p95_ms,1)} ms, mất ${vn(pt.drop*100,2)}%, CPU ${vn(pt.cpu_util*100)}%`:null}).filter(Boolean);
       tip.textContent=`${x?x.time:String(Math.floor(t/6)).padStart(2,"0")+":"+String((t%6)*10).padStart(2,"0")} (SLA ≤ ${vn(info.sla_ms)} ms)\n${lines.join("\n")}`;
-    }else{
-      tip.style.display="none"; return;
-    }
+    }else{tip.style.display="none";return}
     tip.style.display="block";
     tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";
     tip.style.top=r.bottom+4+"px";
@@ -660,48 +762,66 @@ for(const id of ["cload","cinst","clat"]){
   cv.addEventListener("click",()=>{
     const t=hover[id]; if(t==null) return;
     const idx=hist.findIndex(h=>h.t===t);
-    if(idx>=0){playing=false;show(idx)}
+    if(idx>=0){playing=false;show(idx,0)}
   });
   cv.addEventListener("mouseleave",()=>{hover[id]=null;$("tip").style.display="none";drawCharts()});
 }
 
-/* ---------- nạp lại / sự kiện nút ---------- */
+/* ---------- điều khiển cấu hình ---------- */
 async function reload(path,body,msg){
   playing=false; gen++; $("err").textContent="";
   document.querySelectorAll("button,select").forEach(x=>x.disabled=true);
   document.body.classList.add("busy");
   $("status").textContent=msg||"Đang cấu hình cụm Docker...";
+  let ok=false;
   try{
     const res=await api(path,body);
     const j=res.info||res;
-    setup(j);
-    $("status").textContent=res.calib?`Hiệu chuẩn xong: 1 FW ≈ ${vn(res.calib.mu_real)} ${res.calib.unit} (K = ${res.calib.scale_k})`:"Cụm Firewall thật đã sẵn sàng.";
+    setup(j); ok=true;
+    $("status").textContent=res.calib?`Hiệu chuẩn xong: 1 FW ≈ ${vn(res.calib.mu_real)} ${res.calib.unit} (K = ${res.calib.scale_k})`:`Đã sẵn sàng (${j.policies.length} cụm Firewall thật song song).`;
   }catch(e){fail(e)}
   finally{
     document.querySelectorAll("button,select").forEach(x=>x.disabled=false);
     document.body.classList.remove("busy");
     draw();
   }
+  return ok;
 }
 
+async function setLanes(policies, newSlots=slot){
+  const old=slot; slot=newSlots;
+  if(!await reload("/api/config",{series:info.series,day:info.day,mode:info.mode,policies,save_current:true},"Đang lưu lượt cũ & khởi tạo cụm Docker song song...")){
+    slot=old; setup(info);
+  }
+}
+
+$("add").onclick=async()=>{
+  const prefer=["ppo_lag:fcast:tft_q@margin","fcast:tft_q+o1","fcast:tft_q","ppo:fcast:tft_q@margin_mem_o1","hpa",...Object.keys(info.methods)];
+  const pick=prefer.find(k=>info.methods[k]&&!info.policies.includes(k))??info.policies[0];
+  await setLanes([...info.policies,pick],[...slot,COLORS.findIndex((_,k)=>!slot.includes(k))]);
+  $("add").scrollIntoView({block:"end",behavior:"smooth"});
+};
 $("mult").oninput=()=>$("multv").textContent="x"+vn(+$("mult").value,1);
 $("burst").onclick=()=>{burst=3;draw()};
+$("speed").onchange=()=>{stepStart=performance.now()-minute*stepMs()/(info.minutes||10)};
 $("play").onclick=toggle; $("back").onclick=back; $("fwd").onclick=forward;
-$("reset").onclick=()=>{$("mult").value=1;$("mult").oninput();$("attackBox").style.display="none";reload("/api/reset",{},"Đang khởi tạo lại cụm container Firewall...")};
-$("series").onchange=$("day").onchange=()=>{$("attackBox").style.display="none";reload("/api/config",{series:$("series").value,day:$("day").value,policy:$("policy").value,mode:$("mode").value,save_current:true},"Đang nạp dữ liệu & khởi động lại cụm container...")};
-$("policy").onchange=()=>reload("/api/config",{series:$("series").value,day:$("day").value,policy:$("policy").value,mode:$("mode").value,save_current:true},"Đang lưu lượt cũ & chuyển sang phương pháp mới...");
-$("mode").onchange=()=>{$("attackBox").style.display="none";reload("/api/config",{series:$("series").value,day:$("day").value,policy:$("policy").value,mode:$("mode").value,save_current:true},"Đang chuyển chế độ Firewall (L4 ↔ L7)...")};
+$("reset").onclick=()=>{$("mult").value=1;$("mult").oninput();$("attackBox").style.display="none";reload("/api/reset",{},"Đang khởi tạo lại các cụm container Firewall...")};
+$("series").onchange=$("day").onchange=()=>{$("attackBox").style.display="none";reload("/api/config",{series:$("series").value,day:$("day").value,mode:$("mode").value,policies:info.policies,save_current:true},"Đang nạp dữ liệu & khởi động lại các cụm container...")};
+$("mode").onchange=()=>{$("attackBox").style.display="none";reload("/api/config",{series:$("series").value,day:$("day").value,mode:$("mode").value,policies:info.policies,save_current:true},"Đang chuyển chế độ Firewall (L4 ↔ L7)...")};
 $("calib").onclick=()=>reload("/api/calibrate",{},"Đang hiệu chuẩn 1 container Firewall 0.25 vCPU (~15–20 giây)...");
 $("clearSaved").onclick=()=>reload("/api/clear_saved",{},"Đang xóa các lượt so sánh...");
 
 $("attack").onclick=async()=>{
-  $("status").textContent="Đang gửi 20 gói tin / request tấn công vào cụm Firewall...";
+  $("status").textContent=`Đang gửi 20 gói tin / request tấn công vào ${info.policies.length} cụm Firewall...`;
   try{
     const a=await api("/api/attack",{count:20});
-    if(a.containers){info.containers=a.containers;if(cur===hist.length-1)renderContainers(info.containers)}
+    if(a.containers_by_lane){
+      info.containers_by_lane=a.containers_by_lane;
+      if(cur===hist.length-1) lanes().forEach(i=>drawLane(i,cur>=0?hist[cur]:null,0));
+    }
     const box=$("attackBox"); box.style.display="block";
     const sampleTxt=(a.samples||[]).map(s=>`${s.kind}${s.status?" → HTTP "+s.status:" → "+s.action}`).join(" | ");
-    box.innerHTML=`<b>✓ Kiểm chứng Firewall thật (${a.mode.toUpperCase()}):</b> Chặn <b>${a.blocked}/${a.attack_sent}</b> gói tấn công • Cho qua <b>${a.clean_passed}/${a.clean_sent}</b> gói hợp lệ.<br><span style="color:var(--muted)">${sampleTxt}</span>`;
+    box.innerHTML=`<b>✓ Kiểm chứng Firewall thật (${a.mode.toUpperCase()}, ${a.lanes_tested.length} cụm):</b> Chặn <b>${a.blocked}/${a.attack_sent}</b> gói tấn công • Cho qua <b>${a.clean_passed}/${a.clean_sent}</b> gói hợp lệ.<br><span style="color:var(--muted)">${sampleTxt}</span>`;
     $("status").textContent=`Firewall đã chặn ${a.blocked}/${a.attack_sent} gói tấn công!`;
   }catch(e){fail(e)}
 };
@@ -718,19 +838,19 @@ addEventListener("keydown",e=>{
 function startPolling(){
   if(pollTimer) clearInterval(pollTimer);
   pollTimer=setInterval(async()=>{
-    if(!info||document.body.classList.contains("busy")) return;
+    if(!info||playing||busy||document.body.classList.contains("busy")) return;
     try{
       const r=await api("/api/containers");
-      if(r.containers){
-        info.containers=r.containers;
-        if(cur===hist.length-1) renderContainers(info.containers);
+      if(r.containers_by_lane){
+        info.containers_by_lane=r.containers_by_lane;
+        if(cur===hist.length-1) lanes().forEach(i=>drawLane(i,cur>=0?hist[cur]:null,0));
       }
     }catch(_){}
   },1800);
 }
 
 addEventListener("resize",()=>info&&drawCharts());
-api("/api/info").then(j=>{setup(j);startPolling();$("status").textContent="Cụm Firewall thật đã sẵn sàng."}).catch(fail);
+api("/api/info").then(j=>{setup(j);startPolling();requestAnimationFrame(tick);$("status").textContent=`Đã sẵn sàng (${j.policies.length} cụm Firewall thật song song).`}).catch(fail);
 </script>
 </body>
 </html>

@@ -1,14 +1,15 @@
 """Web server cho demo chạy thật (127.0.0.1:8055), chỉ dùng thư viện chuẩn của Python.
 
-  GET  /                  trang dashboard trực quan
-  GET  /api/info          trạng thái phiên, lịch sử bước thật, cấu hình, lượt so sánh
-  GET  /api/containers    đọc lại docker stats & kernel counters trực tiếp
-  POST /api/step          {"mult": 1.5}: chạy 1 bước bơm tải thật & scale container thật
+  GET  /                  trang dashboard trực quan (tối đa 2 cụm Docker Firewall chạy song song)
+  GET  /api/info          trạng thái phiên, lịch sử bước thật (kèm 10 phút con đo thật), cấu hình, lượt so sánh
+  GET  /api/containers    đọc lại bộ đếm nftables và LB cho tất cả các làn
+  POST /api/step          {"mult": 1.5}: chạy 1 bước bơm tải thật & scale container thật song song
   POST /api/reset         dọn container và chạy lại từ giờ bắt đầu
-  POST /api/config        đổi mode (l4/l7), institution, policy, start_hour, step_real_s
+  POST /api/config        đổi mode (l4/l7), institution, day, policies (1..2 làn)
   POST /api/calibrate     hiệu chuẩn 1 container 0.25 vCPU
   POST /api/attack        bắn gói tin / request tấn công để kiểm chứng firewall chặn thật
-  POST /api/clear_saved   xóa danh sách lượt lưu so sánh
+  POST /api/delete_saved  xóa 1 lượt lưu so sánh
+  POST /api/clear_saved   xóa toàn bộ lượt lưu so sánh
 """
 from __future__ import annotations
 
@@ -45,9 +46,13 @@ def make_server(session: LiveDemoSession, port: int = 8055) -> ThreadingHTTPServ
                 with lock:
                     self._json(session.info())
             elif self.path == "/api/containers":
-                # Không cần khóa bước đang chạy để UI vẫn thấy container đang starting giữa bước!
                 try:
-                    self._json({"containers": session.ctrl.poll_metrics(), "mode": session.ctrl.mode})
+                    snap = session.ctrl.poll_metrics_all()
+                    n = len(session.policies)
+                    self._json({
+                        "containers_by_lane": [snap.get(i, []) for i in range(n)],
+                        "mode": session.ctrl.mode,
+                    })
                 except Exception as e:
                     self._json({"error": str(e)}, 500)
             else:
@@ -71,9 +76,12 @@ def make_server(session: LiveDemoSession, port: int = 8055) -> ThreadingHTTPServ
                         session.reset()
                         self._json(session.info())
                     elif self.path == "/api/config":
+                        policies = data.get("policies")
+                        if policies is None and data.get("policy"):
+                            policies = [data["policy"]]
                         session.configure(
                             series_id=data.get("series"),
-                            policy=data.get("policy"),
+                            policies=policies,
                             mode=data.get("mode"),
                             day=data.get("day"),
                             start_hour=data.get("start_hour"),
@@ -86,7 +94,8 @@ def make_server(session: LiveDemoSession, port: int = 8055) -> ThreadingHTTPServ
                         self._json({"calib": cal, "info": session.info()})
                     elif self.path == "/api/attack":
                         cnt = int(data.get("count", 20))
-                        self._json(session.attack_probe(cnt))
+                        lane = data.get("lane")
+                        self._json(session.attack_probe(cnt, lane=int(lane) if lane is not None else None))
                     elif self.path == "/api/delete_saved":
                         session.delete_saved_run(str(data.get("key", "")))
                         self._json(session.info())
