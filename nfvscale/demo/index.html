@@ -11,9 +11,10 @@
   --hpa:#257de0; --fc:#f47230; --load:#3c4043; --past:#7b4fd0; --bad:#dc3c3d; --good:#0b7a1b;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
-body{font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--page);
-  display:grid;grid-template-rows:auto minmax(190px,1fr) minmax(170px,1fr) minmax(170px,1fr) auto;gap:10px;padding:12px 16px;min-height:640px}
+body{margin:0}
+body{font:15px/1.4 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--page);display:flex;flex-direction:column;gap:10px;padding:0 16px 12px}
+/* đồng hồ, nút điều khiển và hai đồ thị đứng yên khi lướt xuống xem các phương pháp */
+#top{position:sticky;top:0;z-index:3;background:var(--page);padding:12px 0 8px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 0 var(--line)}
 header{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
 h1{font-size:20px;font-weight:600;margin:0}
 #clock{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;min-width:74px}
@@ -28,19 +29,20 @@ button:disabled{opacity:.45;cursor:default}
 label{display:flex;align-items:center;gap:8px}
 input[type=range]{width:130px;accent-color:var(--ink)}
 #multv{font-variant-numeric:tabular-nums;min-width:38px;font-weight:600}
-.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:clamp(180px,30vh,300px)}
 .panel{background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0;min-width:0;display:flex;flex-direction:column;position:relative}
 .head{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
 h2{font-size:15px;font-weight:600;margin:0}
 .legend{display:flex;gap:4px 14px;color:var(--muted);font-size:13px;flex-wrap:wrap}
-.legend b{font-weight:400}
+#lg{display:contents}
 .legend i{display:inline-block;width:16px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
 .legend i.band{height:10px;border:0;background:var(--fc);opacity:.3}
 .legend i.band.past{background:var(--past)}
 .legend i.dash{border-top-style:dashed;border-top-width:2px}
 #cload,#cinst{cursor:pointer}
 canvas{display:block;width:100%;flex:1;min-height:0}
-.lane{display:grid;grid-template-columns:250px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0}
+.lane{display:grid;grid-template-columns:250px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;height:clamp(172px,calc(35vh - 70px),260px)}
+#lanes{display:flex;flex-direction:column;gap:10px}
 .lane>div{min-height:0;min-width:0;display:flex;flex-direction:column}
 .name{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px}
 .name i{width:12px;height:12px;border-radius:3px}
@@ -51,7 +53,9 @@ canvas{display:block;width:100%;flex:1;min-height:0}
 .why li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;color:var(--muted)}
 .why li b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .why li:last-child{border-color:var(--ink);color:var(--ink)}
-.name select{font-weight:600;padding:4px 8px;max-width:215px}
+.name select{font-weight:600;padding:4px 8px;flex:1;min-width:0}
+.name button{padding:3px 9px;line-height:1.3;color:var(--muted)}
+#add{align-self:flex-start;font-weight:600;border-style:dashed;padding:8px 18px}
 .tot{margin:auto 0 0;display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:13px}
 .tot dt{color:var(--muted)}.tot dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 footer{color:var(--muted);font-size:13px}
@@ -60,11 +64,12 @@ footer{color:var(--muted);font-size:13px}
 select:disabled{cursor:progress}
 #review{font-weight:600}
 #err{color:var(--bad);font-weight:600}
-@media(max-width:900px){body{display:block;min-height:0}body>*{margin-bottom:10px}.charts,.lane{grid-template-columns:1fr}.panel,.lane>div:last-child{height:230px}.controls{margin-left:0}}
-@media(max-height:760px) and (min-width:901px){.count{font-size:26px}.tot{font-size:12px;line-height:1.3}body{gap:8px;padding:8px 14px}}
+@media(max-width:900px){#top{position:static}.charts,.lane{grid-template-columns:1fr;height:auto}.panel,.lane>div:last-child{height:230px}.controls{margin-left:0}}
+@media(max-height:760px) and (min-width:901px){.count{font-size:26px}.tot{font-size:12px;line-height:1.3}body{gap:8px}#top{padding-top:8px;gap:8px}}
 </style>
 </head>
 <body>
+<div id="top">
 <header>
   <h1>Co giãn VNF theo tải</h1>
   <span id="clock">--:--</span><label>Institution <select id="series" title="Đổi institution sẽ chạy lại từ đầu"></select></label><span id="where"></span><span id="review"></span><span id="err" role="alert"></span>
@@ -80,11 +85,12 @@ select:disabled{cursor:progress}
   <div class="panel"><div class="head"><h2>Tải vào và dự báo (nghìn gói/giây)</h2>
     <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band past"></i>dự báo đã qua</span><span><i class="band"></i>dự báo 1 giờ tới (P10 đến P90)</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
   <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
-    <div class="legend"><span><i style="color:var(--hpa)"></i><b id="lg0"></b></span><span><i style="color:var(--fc)"></i><b id="lg1"></b></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
+    <div class="legend"><span id="lg"></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
 </section>
+</div>
 
-<section class="lane" id="lane0"></section>
-<section class="lane" id="lane1"></section>
+<div id="lanes"></div>
+<button id="add" disabled>+ Thêm phương pháp</button>
 <footer id="foot"></footer>
 <div id="tip"></div>
 
@@ -92,10 +98,14 @@ select:disabled{cursor:progress}
 "use strict";
 const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const C={ink:css("--ink"),muted:css("--muted"),grid:css("--grid"),line:css("--line"),hpa:css("--hpa"),fc:css("--fc"),load:css("--load"),past:css("--past"),bad:css("--bad")};
-const COLORS=[C.hpa,C.fc];
+/* màu của từng làn, theo thứ tự cố định. Bỏ một làn thì các làn còn lại giữ nguyên màu (slot) */
+const COLORS=[C.hpa,C.fc,"#00b894","#f2a600","#ee7fac","#008a17"];
+let slot=[];
+const color=i=>COLORS[slot[i]], lanes=()=>info.policies.map((_,i)=>i), label=i=>info.methods[info.policies[i]];
+const legend=i=>`<span><i style="color:${color(i)}"></i>${label(i)}</span>`;
 const vn=(x,d=0)=>x.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
 /* hist: mọi bước đã chạy; cur: bước đang xem, lùi lại được mà không mất các bước sau */
-let info=null, hist=[], cur=-1, playing=false, busy=false, burst=0, stepStart=0, minute=0, queues=[[],[]], gen=0;
+let info=null, hist=[], cur=-1, playing=false, busy=false, burst=0, stepStart=0, minute=0, queues=[], gen=0;
 
 async function api(path,body){
   const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
@@ -104,22 +114,24 @@ async function api(path,body){
 function fail(e){playing=false;$("play").textContent="Chạy";$("err").textContent=e instanceof TypeError?"Mất kết nối với chương trình demo. Kiểm tra cửa sổ lệnh rồi tải lại trang.":`Lỗi: ${e.message}`;console.error(e)}
 
 function setup(j){
-  info=j; hist=j.history; cur=hist.length-1; minute=info.minutes-1; burst=0;
+  info=j; if(slot.length!==j.policies.length) slot=lanes(); hist=j.history; cur=hist.length-1; minute=info.minutes-1; burst=0;
   const d=j.day.split("-");
   const sizes={large:"Lớn",medium:"Vừa",small:"Nhỏ"}, me=j.institutions.find(x=>x.id===j.series);
   $("series").innerHTML=Object.entries(sizes).map(([k,name])=>{const a=j.institutions.filter(x=>x.size===k);
     return a.length?`<optgroup label="${name}: cao điểm cần ${a.at(-1).peak===a[0].peak?"":a.at(-1).peak+" đến "}${a[0].peak} instance">${a.map(x=>
       `<option value="${x.id}"${x===me?" selected":""}>${x.id} (${name.toLowerCase()}, ${x.peak} instance${x.unseen?", unseen":""})</option>`).join("")}</optgroup>`:""}).join("");
   $("where").textContent=`${me.unseen?"Unseen: không có khi train":"Có trong tập train"}, ngày ${d[2]}/${d[1]}/${d[0]} (tập test), giờ UTC`;
-  $("lg0").textContent=j.methods[j.policies[0]];$("lg1").textContent=j.methods[j.policies[1]];
+  $("lg").innerHTML=lanes().map(legend).join("");
   $("foot").textContent=`Mô phỏng: tải là số liệu thật của mạng CESNET, mỗi instance là một hàng đợi M/M/1 với năng lực ${vn(j.mu)} gói/giây (thông số firewall 1/4 vCPU). SLA: p95 độ trễ không quá ${vn(j.sla_ms)} ms. Số chấm trong hàng đợi được bốc theo phân phối M/M/1.`;
-  [0,1].forEach(i=>{
+  $("lanes").innerHTML=lanes().map(i=>`<section class="lane" id="lane${i}"></section>`).join("");
+  lanes().forEach(i=>{
     const nm=j.methods[j.policies[i]], opts=Object.entries(j.methods).map(([k,v])=>`<option value="${k}"${k===j.policies[i]?" selected":""}>${v}</option>`).join("");
-    $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${COLORS[i]}"></i><select data-k="method" aria-label="Phương pháp ${i+1}" title="Đổi phương pháp sẽ chạy lại từ đầu">${opts}</select></div>
+    $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${color(i)}"></i><select data-k="method" aria-label="Phương pháp ${i+1}" title="Đổi phương pháp vẫn giữ thời điểm và tải đã bơm">${opts}</select><button data-k="del" title="Bỏ phương pháp này" aria-label="Bỏ ${nm}">×</button></div>
       <div class="count"><span><span data-k="n"></span> <small>instance</small></span><span title="Trung bình của mọi instance trong phút này. Tải được chia đều nên các instance bận như nhau."><span data-k="busy"></span> <small>bận</small></span></div><div class="state" data-k="state"></div>
       <dl class="tot"><dt title="SARate: phần trăm số phút đạt SLA, tính từ 00:00. Mục tiêu của khóa luận là từ 98 % trở lên.">SARate (mục tiêu 98 %)</dt><dd data-k="sla"></dd><dt>Chi phí (instance-giờ)</dt><dd data-k="ih"></dd><dt>Gói bị mất</dt><dd data-k="loss"></dd><dt>Số lần scale</dt><dd data-k="sc"></dd></dl></div>
       <div><ol class="why" data-k="why" aria-label="Các bước quyết định"></ol><canvas role="img" aria-label="Hàng đợi của từng instance, ${nm}"></canvas></div>`;
-    $("lane"+i).querySelector("select").onchange=reconfigure;
+    $("lane"+i).querySelector("select").onchange=e=>setLanes(j.policies.with(i,e.target.value));
+    $("lane"+i).querySelector("[data-k=del]").onclick=()=>setLanes(j.policies.toSpliced(i,1),slot.toSpliced(i,1));
   });
   $("play").disabled=$("reset").disabled=false; $("err").textContent="";
   sample(); draw();
@@ -163,7 +175,7 @@ function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math
   const g=cv.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.font='12px "Segoe UI",system-ui,sans-serif';return[g,w,h]}
 
 /* số ô instance trên màn hình: nới ra khi cần, không vẽ hết c_max cho đỡ trống */
-const slots=()=>Math.min(info.c_max,Math.max(12,2+Math.max(...hist.map(x=>Math.max(x.lanes[0].target,x.lanes[1].target)))));
+const slots=()=>Math.min(info.c_max,Math.max(12,2+Math.max(...hist.flatMap(x=>x.lanes.map(l=>l.target)))));
 /* các bước dẫn tới số instance, theo đúng thứ tự policy tính */
 function reasons(l){
   const r=l.reason,k=x=>`<b>${vn(x/1000,1)}</b> nghìn gói/giây`,out=[];
@@ -193,7 +205,7 @@ function drawLane(i,s){
     const x=k*slot+(slot-bw)/2, cx=x+bw/2;
     if(k<ready){
       const over=rho>=1, total=queues[i][k], q=Math.min(total,cols*rows);
-      g.fillStyle=over?C.bad:COLORS[i];
+      g.fillStyle=over?C.bad:color(i);
       for(let a=0;a<q;a++){const c=a%cols,rr=Math.floor(a/cols);g.beginPath();g.arc(cx+(c-(cols-1)/2)*gap,base-4-r-rr*gap,r,0,7);g.fill()}
       g.globalAlpha=.16;g.fillRect(x,base,bw,boxH);g.globalAlpha=1;
       g.fillStyle=C.ink;g.fillText(over?(bw<26?"!":"đầy"):total,cx,base+17);   /* số gói thật, kể cả khi không đủ chỗ vẽ hết chấm */
@@ -242,9 +254,10 @@ function drawCharts(s){
    if(n>1){g.fillStyle=C.ink;g.textAlign=late?"right":"left";g.fillText("P90",ax.X(s.t+(late?0:n))+(late?-5:5),ax.Y(f.p90[n-1]/1000)+4)}
    line(g,x=>x.lam/1000,ax,C.load);
    cross(g,"cload",ax,h)}
-  {const [g,w,h]=fit($("cinst")), ymax=Math.max(4,...hist.map(x=>Math.max(x.need,x.lanes[0].target,x.lanes[1].target)))*1.1, ax=axes(g,w,h,ymax,"int");
+  {const [g,w,h]=fit($("cinst")), ymax=Math.max(4,...hist.flatMap(x=>[x.need,...x.lanes.map(l=>l.target)]))*1.1, ax=axes(g,w,h,ymax,"int");
    line(g,x=>x.need,ax,C.ink,1.2,[4,3]);
-   [0,1].forEach(i=>line(g,x=>x.lanes[i].target,ax,COLORS[i]));
+   /* làn đầu vẽ nét dày hơn một chút, để hai đường trùng nhau vẫn thấy được cả hai */
+   lanes().forEach(i=>line(g,x=>x.lanes[i].target,ax,color(i),2+(info.policies.length-1-i)*.6));
    cross(g,"cinst",ax,h)}
 }
 function draw(){const s=hist[cur];if(!s)return;
@@ -253,14 +266,16 @@ function draw(){const s=hist[cur];if(!s)return;
   $("review").textContent=n>0?`Đang xem lại, cách bước mới nhất ${n} bước`:"";
   const mm=String((+s.time.slice(3)+minute)%60).padStart(2,"0");$("clock").textContent=s.time.slice(0,3)+mm;
   $("burst").textContent=burst>0?`Đang bơm, còn ${burst}`:"Bơm đột biến x2";
-  drawCharts(s);drawLane(0,s);drawLane(1,s)}
+  drawCharts(s);lanes().forEach(i=>drawLane(i,s));
+  document.querySelectorAll("[data-k=del]").forEach(b=>b.disabled=info.policies.length<2);
+  const full=info.policies.length>=info.max_lanes;$("add").disabled=full;$("add").textContent=full?`Đã đủ ${info.max_lanes} phương pháp`:"+ Thêm phương pháp"}
 
 for(const id of ["cload","cinst"]){const cv=$(id);
   cv.addEventListener("mousemove",e=>{const r=cv.getBoundingClientRect(),t=Math.floor((e.clientX-r.left-34)/(r.width-42)*info.steps),x=hist[t];
     hover[id]=x?t:null;const tip=$("tip");
     if(!x){tip.style.display="none";draw();return}
     tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}\nDự báo trước đó: P10 ${vn(x.forecast.p10[0]/1000,1)}, P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`
-      :`${x.time}\n${info.methods[info.policies[0]]}: ${x.lanes[0].target}\n${info.methods[info.policies[1]]}: ${x.lanes[1].target}\nCần thật: ${x.need}`;
+      :`${x.time}\n${lanes().map(i=>`${label(i)}: ${x.lanes[i].target}`).join("\n")}\nCần thật: ${x.need}`;
     tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=r.bottom+4+"px"   /* dưới đồ thị, để không che dự báo */;draw()});
   cv.addEventListener("click",()=>{const t=hover[id];if(hist[t]){playing=false;show(t,0)}});   /* bấm vào một mốc để về bước đó */
   cv.addEventListener("mouseleave",()=>{hover[id]=null;$("tip").style.display="none";draw()})}
@@ -271,16 +286,29 @@ $("speed").onchange=()=>{stepStart=performance.now()-minute*stepMs()/info.minute
 addEventListener("keydown",e=>{if(!info||$("play").closest(".busy")||/^(SELECT|INPUT)$/.test(e.target.tagName)) return;
   if(e.key==="ArrowLeft") back(); else if(e.key==="ArrowRight") forward(); else if(e.key===" "&&e.target.tagName!=="BUTTON") toggle(); else return;
   e.preventDefault()});
-/* nạp lại phiên: "Chạy lại", đổi institution hoặc đổi phương pháp. Chạy từ 00:00 tới giờ bắt đầu nên mất vài giây */
-async function reload(path,body){
-  playing=false;gen++;$("err").textContent="";$("mult").value=1;$("mult").oninput();
-  const ctl=document.querySelectorAll("button,select");ctl.forEach(x=>x.disabled=true);document.body.classList.add("busy");$("where").textContent="Đang nạp...";
-  try{setup(await api(path,body))}catch(e){fail(e)}
+/* nạp lại phiên. keep: giữ bước đang xem, tải đang bơm và chạy tiếp nếu đang chạy (dùng khi thêm, bỏ, đổi phương pháp) */
+async function reload(path,body,keep=false){
+  const was={playing,cur,minute,burst};
+  playing=false;gen++;$("err").textContent="";if(!keep){$("mult").value=1;$("mult").oninput()}
+  document.querySelectorAll("button,select").forEach(x=>x.disabled=true);document.body.classList.add("busy");$("review").textContent="Đang nạp...";
+  let ok=false;
+  try{setup(await api(path,body));ok=true;if(keep){burst=was.burst;show(was.cur,was.minute)}}catch(e){fail(e)}
   finally{document.querySelectorAll("button,select").forEach(x=>x.disabled=false);document.body.classList.remove("busy");draw()}
+  if(ok&&keep&&was.playing) toggle();
+  return ok;
 }
-const reconfigure=()=>reload("/api/config",{series:$("series").value,policies:[0,1].map(i=>$("lane"+i).querySelector("select").value)});
+async function setLanes(policies,slots=slot){
+  const old=slot; slot=slots;
+  if(!await reload("/api/config",{series:info.series,policies},true)){slot=old;const t=$("err").textContent;setup(info);$("err").textContent=t}
+}
+$("add").onclick=async()=>{
+  const prefer=["fcast:tft_q","ppo:fcast:tft_q@margin","ppo:fcast:tft_q@margin_mem_o1",...Object.keys(info.methods)];
+  const pick=prefer.find(k=>info.methods[k]&&!info.policies.includes(k))??info.policies[0];
+  await setLanes([...info.policies,pick],[...slot,COLORS.findIndex((_,k)=>!slot.includes(k))]);
+  $("add").scrollIntoView({block:"end",behavior:"smooth"});
+};
 $("reset").onclick=()=>reload("/api/reset",{});
-$("series").onchange=reconfigure;
+$("series").onchange=()=>reload("/api/config",{series:$("series").value,policies:info.policies});
 addEventListener("resize",()=>info&&draw());
 api("/api/info").then(j=>{setup(j);requestAnimationFrame(tick)}).catch(fail);
 </script>

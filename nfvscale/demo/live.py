@@ -25,16 +25,18 @@ class LiveForecaster(Forecaster):
         self.scale = scales[series_id]["load"]
         self.reset({})
 
-    def reset(self, multipliers: dict[int, float]) -> None:
-        """multipliers: {bước trong ngày: hệ số tải đã áp dụng}. Phiên demo ghi thêm vào đây sau mỗi bước."""
+    def reset(self, multipliers: dict[int, float], keep_cache: bool = False) -> None:
+        """multipliers: {bước trong ngày: hệ số tải đã áp dụng}. Phiên demo ghi thêm vào đây sau
+        mỗi bước. keep_cache: giữ các dự báo đã tính, chỉ đúng khi sắp chạy lại với cùng tải."""
         self.multipliers = multipliers
-        self._last: tuple[int, np.ndarray] | None = None
+        if not keep_cache:
+            self._cache: dict[int, np.ndarray] = {}   # {bước: dự báo}
 
     def quantiles(self, run) -> np.ndarray:
         """Mảng (H, 3): P10, P50, P90 của các bước run.t, run.t + 1, ... theo đơn vị tải."""
-        if self._last is None or self._last[0] != run.t:
-            self._last = (run.t, self._infer(run))
-        return self._last[1]
+        if run.t not in self._cache:
+            self._cache[run.t] = self._infer(run)
+        return self._cache[run.t]
 
     def predict(self, run, H):
         p = self.quantiles(run)[:H]

@@ -30,8 +30,8 @@ def register(sub) -> None:
     d.add_argument("--scenario", default="A_fw_cesnet")
     d.add_argument("--series", default="inst_0048", help="institution ban đầu, đổi được trên màn hình")
     d.add_argument("--day", default="2024-06-12", help="ngày lấy tải, ví dụ 2024-06-12")
-    d.add_argument("--policies", nargs=2, default=["hpa", "ppo_lag:fcast:tft_q@margin"], metavar="POLICY",
-                   help="hai phương pháp ban đầu, đổi được trên màn hình")
+    d.add_argument("--policies", nargs="+", default=["hpa", "ppo_lag:fcast:tft_q@margin"], metavar="POLICY",
+                   help="các phương pháp ban đầu (1 đến 6), đổi được trên màn hình")
     d.add_argument("--start", type=int, default=6, choices=range(0, 24), metavar="GIỜ", help="giờ bắt đầu (UTC)")
     d.add_argument("--port", type=int, default=8050)
     d.add_argument("--no-browser", action="store_true", help="không tự mở trình duyệt")

@@ -87,7 +87,24 @@ def test_demo_change_series_and_methods(scn, fake_scn):
     dd = ScenarioData(scn, "all").day(sid, day)
     ref = run_episode(scn, dd, make_policy(lag), scn.make_intrastep(), 0)
     assert [r.target for r in s.runs[1].results] == [r.target for r in ref.results]
-    for bad in ((sid, ("hpa", "khong-co")), ("khong-co", ("hpa", "static")), (sid, ("hpa",))):
+    for bad in ((sid, ("hpa", "khong-co")), ("khong-co", ("hpa", "static")), (sid, ())):
         with pytest.raises(ValueError):
             s.configure(*bad)
     assert s.info()["series"] == sid   # chọn sai thì phiên đang chạy giữ nguyên
+
+
+def test_demo_add_method_keeps_time_and_load(scn):
+    """Thêm phương pháp giữa chừng: giữ bước và tải đã bơm, các phương pháp cũ ra kết quả y như trước."""
+    from nfvscale.demo.session import DemoSession
+
+    sid, day = scn.train_series[0], str(scn.split["val"][0].date())
+    s = DemoSession(scn, sid, day, ("hpa", "fcast:tft_q"), start_hour=1)
+    for m in (1.0, 2.5, 2.5, 1.0):
+        s.step(m)
+    old = s.history
+    s.configure(sid, ("hpa", "fcast:tft_q", "static"))
+    assert len(s.history) == len(old) == 10 and len(s.history[-1]["lanes"]) == 3
+    for a, b in zip(old, s.history):
+        assert a["lam"] == b["lam"] and a["forecast"] == b["forecast"] and a["lanes"] == b["lanes"][:2]
+    s.configure(sid, ("static",))
+    assert len(s.history) == 10 and len(s.history[-1]["lanes"]) == 1

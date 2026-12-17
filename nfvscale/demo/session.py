@@ -22,6 +22,7 @@ from nfvscale.rl.spec import RLSpec, is_rl
 from nfvscale.scenario import Scenario
 
 MULT_RANGE = (0.2, 4.0)   # hệ số tải người xem được phép bơm
+MAX_LANES = 6             # số phương pháp xem cùng lúc
 DEFAULT_MODEL = "tft_q"   # vẽ dự báo của model này khi cả hai policy không dùng dự báo
 
 METHODS = {   # phương pháp chọn được trên màn hình, tên như trong khóa luận
@@ -50,7 +51,7 @@ def size_group(peak: int) -> str:
 
 class DemoSession:
     def __init__(self, scn: Scenario, series_id: str, day: str,
-                 policies: tuple[str, str] = ("hpa", "ppo_lag:fcast:tft_q@margin"), start_hour: int = 6):
+                 policies: tuple[str, ...] = ("hpa", "ppo_lag:fcast:tft_q@margin"), start_hour: int = 6):
         self.full_scn, self.day_name = scn, day
         self.start_step = int(start_hour * 3600 // scn.step_s)
         self.intra = scn.make_intrastep()
@@ -63,6 +64,7 @@ class DemoSession:
         self.institutions.sort(key=lambda x: (-x["peak"], x["id"]))
         for spec in policies:
             self.methods.setdefault(spec, spec)
+        self.live: LiveForecaster | None = None
         self.configure(series_id, policies)
 
     def _trained(self, spec: str) -> bool:
@@ -70,17 +72,22 @@ class DemoSession:
         return not is_rl(base) or bool(RLSpec.parse(base).trained_seeds(self.full_scn.name))
 
     # ------------------------------------------------------------------ điều khiển
-    def configure(self, series_id: str, policies: tuple[str, str]) -> None:
-        """Chọn institution và hai phương pháp, rồi chạy lại từ đầu. Chọn sai thì phiên đang chạy không đổi."""
+    def configure(self, series_id: str, policies: tuple[str, ...]) -> None:
+        """Chọn institution và các phương pháp (1 đến MAX_LANES). Chỉ đổi phương pháp thì giữ nguyên thời điểm và tải
+        đã bơm: mọi phương pháp được chạy lại từ 00:00 tới bước hiện tại trên cùng tải đó. Đổi institution thì về giờ
+        bắt đầu. Chọn sai thì phiên đang chạy không đổi."""
         policies = tuple(policies)
         if series_id not in self.full_scn.all_series:
             raise ValueError(f"Không có institution {series_id}")
-        if len(policies) != 2 or any(p not in self.methods for p in policies):
-            raise ValueError(f"Cần hai phương pháp trong danh sách: {', '.join(self.methods)}")
+        if not 1 <= len(policies) <= MAX_LANES or any(p not in self.methods for p in policies):
+            raise ValueError(f"Cần 1 đến {MAX_LANES} phương pháp trong danh sách: {', '.join(self.methods)}")
         models = {self._forecast_model(p) for p in policies} - {None}
         if len(models) > 1:
             raise ValueError("Demo chỉ nhận một model dự báo cho mỗi phiên")
         model = models.pop() if models else DEFAULT_MODEL
+        if self.live is not None and (self.live.sid, self.live.name) == (series_id, model):
+            self.policies = policies
+            return self.reset(keep=True)
         scn = replace(self.full_scn, train_series=[series_id], unseen_series=[])
         d = ScenarioData(scn).day(series_id, self.day_name)
         if d.start < LOOKBACK or d.start + d.steps > len(d.series.load):
@@ -97,8 +104,9 @@ class DemoSession:
         m = re.search(r"fcast:([^:@+]+)", spec)
         return m.group(1) if m else None
 
-    def reset(self) -> None:
-        """Về đầu ngày rồi chạy nhanh tới giờ bắt đầu."""
+    def reset(self, keep: bool = False) -> None:
+        """Về đầu ngày rồi chạy nhanh tới giờ bắt đầu. keep: chạy lại tới bước hiện tại với đúng tải đã bơm."""
+        mults = [h["mult"] for h in self.history] if keep else [1.0] * self.start_step
         s = self._real_day.series
         self.day = replace(self._real_day, series=replace(s, load=s.load.copy()))   # bơm tải chỉ sửa bản chép
         self.multipliers: dict[int, float] = {}
@@ -110,10 +118,10 @@ class DemoSession:
             pol.reset(run)
             self.runs.append(run)
             self.pols.append(pol)
-        self.live.reset(self.multipliers)
+        self.live.reset(self.multipliers, keep_cache=keep)
         self.history: list[dict] = []   # mọi bước đã chạy, để tải lại trang giữa chừng vẫn đủ
-        for _ in range(self.start_step):
-            self.step()
+        for m in mults:
+            self.step(m)
 
     def _use_live_forecast(self, pol) -> None:
         """Thay forecaster đọc cache bằng TFT tính trực tiếp. Bộ lọc giảm dao động bọc policy gốc ở .inner."""
@@ -192,7 +200,7 @@ class DemoSession:
     def info(self) -> dict:
         p, s = self.scn.profile, self.day.series
         return {"scenario": self.scn.name, "series": s.series_id, "day": str(self.day.day.date()),
-                "policies": list(self.policies), "methods": self.methods,
+                "policies": list(self.policies), "methods": self.methods, "max_lanes": MAX_LANES,
                 "institutions": self.institutions,
                 "mu": p.capacity, "sla_ms": p.sla_p95_ms, "rho_sla": p.rho_sla,
                 "c_min": s.c_min, "c_max": s.c_max, "steps": self.day.steps, "minutes": self.runs[0].sim.k,

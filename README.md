@@ -105,15 +105,58 @@ python -m nfvscale report
 
 ### Màn hình demo
 
+Repo có hai chế độ demo: bản mô phỏng hàng đợi M/M/1 (nhẹ, không cần Docker) và bản chạy thật với container Firewall trên Docker.
+
+#### 1. Demo mô phỏng hàng đợi M/M/1
+
 ```powershell
 python -m nfvscale demo
 ```
 
 Lệnh này mở một trang web trên máy (http://localhost:8050) cho thấy tải đi vào, TFT dự báo trực tiếp, hàng đợi của từng
-instance và từng bước quyết định thêm bớt instance, so sánh hai phương pháp trên cùng một tải (mặc định HPA và
-PPO-Lag-Margin). Chọn được institution (gồm nhóm unseen) và phương pháp, và bơm thêm tải trong lúc chạy. Nút Lùi và Tiến (hoặc phím mũi tên) xem lại
+instance và từng bước quyết định thêm bớt instance, so sánh tối đa 6 phương pháp trên cùng một tải (mặc định
+HPA và PPO-Lag-Margin, nút + để thêm). Chọn được institution (gồm nhóm unseen) và phương pháp, và bơm thêm tải trong lúc chạy. Nút Lùi và Tiến (hoặc phím mũi tên) xem lại
 từng bước đã chạy. Đây là mô phỏng: tải là số liệu CESNET thật, còn instance là mô hình hàng đợi M/M/1. Cần có model
 `tft_q` và các policy PPO đã huấn luyện; phương pháp chưa huấn luyện không hiện trong danh sách.
+
+#### 2. Demo Firewall chạy thật trên Docker (`demo_live`)
+
+Chế độ này dựng cụm **container Firewall thật** trên Docker (mỗi container bị giới hạn cứng `0.25 vCPU` đúng theo
+profile `fw_cnf_quarter`), bơm gói tin thật theo lưu lượng CESNET (tập `test` / `unseen`) qua Load Balancer và đo trực
+tiếp độ trễ p95, tỷ lệ rớt gói và CPU container. Hỗ trợ cả hai chế độ để so sánh trực tiếp trên giao diện:
+- **L4 (`--mode l4`, mặc định):** Firewall L3/L4 dùng luật kernel `nftables`/`iptables` + bộ lọc gói L4 Stateful ACL, bơm gói UDP thật (`pps`).
+- **L7 (`--mode l7`):** Firewall WAF L7 dùng `NGINX` với bộ luật chặn SQLi/XSS/Path Traversal (`403 Forbidden`), bơm HTTP request thật (`rps`).
+
+Yêu cầu: mở **Docker Desktop** (chế độ Linux containers, `docker info` hoạt động) trước khi chạy.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+
+# 1. Build toàn bộ Docker image (lần đầu ~1-2 phút)
+python -m demo_live build
+
+# 2. Hiệu chuẩn 1 container 0.25 vCPU cho cả L4 và L7 (mất ~30 giây)
+python -m demo_live calibrate --mode both
+
+# 3. Chạy Demo Web Dashboard (mặc định L4 nftables/iptables, inst_0068 unseen, tập test)
+python -m demo_live run --mode l4 --series inst_0068 --policy hpa
+```
+
+Trang dashboard mở tại `http://127.0.0.1:8055` (có thể đổi chế độ `L4`/`L7`, institution, policy, bơm đột biến `x2`,
+hoặc bắn gói tấn công kiểm chứng firewall chặn thật). Trong lúc chạy, có thể mở thêm cửa sổ PowerShell để xem container
+firewall thật bật/tắt theo tải:
+
+```powershell
+while ($true) { cls; docker ps --filter label=nfvscale.live=true --format "table {{.Names}}\t{{.Status}}\t{{.RunningFor}}"; Start-Sleep 1 }
+```
+
+Dọn sạch toàn bộ container sau khi demo xong:
+
+```powershell
+python -m demo_live down
+```
+
+Chi tiết kiến trúc và kịch bản trình diễn xem thêm tại [demo_live/README.md](demo_live/README.md).
 
 Có thể dùng môi trường Gym trực tiếp trong code như sau:
 
@@ -147,6 +190,7 @@ NFVScaleGym/
 │  └─ exp/                chạy thí nghiệm (run-exp); reports/ có mỗi kiểu báo cáo một file (report)
 ├─ configs/scenarios/     các scenario: dùng chuỗi tải nào, VNF profile nào và chia ngày ra sao
 ├─ configs/experiments/   cấu hình thí nghiệm (TN1 là tn1_forecast, TN2 là tn7_stability)
+├─ demo_live/             demo firewall chạy thật trên Docker (L4 nftables/iptables & L7 NGINX WAF), chạy bằng python -m demo_live
 ├─ tests/                 unit test
 ├─ scripts/               script vẽ hình cho báo cáo
 ├─ docs/                  tài liệu tổng quan, kế hoạch, báo cáo và hướng dẫn chạy
