@@ -30,7 +30,7 @@ def test_demo_session_and_server(scn):
     from nfvscale.demo.session import DemoSession
 
     sid, day = scn.train_series[0], str(scn.split["val"][0].date())
-    s = DemoSession(scn, sid, day, start_hour=1)
+    s = DemoSession(scn, sid, day, ("hpa", "fcast:tft_q"), start_hour=1)
     assert s.t == 6 and len(s.history) == 6
     while not s.done:
         s.step()
@@ -66,7 +66,25 @@ def test_demo_session_and_server(scn):
         srv.server_close()
 
 
-def test_demo_needs_forecast_policy(scn):
+def test_demo_change_series_and_methods(scn, fake_scn):
+    """Đổi institution (cả unseen) và phương pháp; PPO-Lag-Margin dùng TFT tính trực tiếp, trùng evaluate."""
     from nfvscale.demo.session import DemoSession
-    with pytest.raises(ValueError, match="dự báo"):
-        DemoSession(scn, scn.train_series[0], str(scn.split["val"][0].date()), ("hpa", "static"))
+
+    lag, day = "ppo_lag:fcast:tft_q@margin", str(scn.split["val"][0].date())
+    assert lag not in DemoSession(scn, scn.train_series[0], day, ("hpa", "static"), 1).methods   # chưa train thì không có
+    main(["forecast-bench", "--scenario", fake_scn, "--models", "tft_q", "--split", "train"])   # train PPO cần cache này
+    main(["train", "--scenario", fake_scn, "--spec", lag, "--action", "margin", "--timesteps", "400", "--eval-every", "400", "--val-days", "1"])
+    s = DemoSession(scn, scn.train_series[0], day, ("hpa", "static"), start_hour=1)
+    sid = scn.unseen_series[0]
+    s.configure(sid, (lag + "+db", lag))
+    assert s.info()["series"] == sid and len(s.history) == 6
+    while not s.done:
+        st = s.step()
+    assert st["lanes"][1]["reason"]["kind"] == "margin" and st["lanes"][1]["reason"]["load"] > 0
+    dd = ScenarioData(scn, "all").day(sid, day)
+    ref = run_episode(scn, dd, make_policy(lag), scn.make_intrastep(), 0)
+    assert [r.target for r in s.runs[1].results] == [r.target for r in ref.results]
+    for bad in ((sid, ("hpa", "khong-co")), ("khong-co", ("hpa", "static")), (sid, ("hpa",))):
+        with pytest.raises(ValueError):
+            s.configure(*bad)
+    assert s.info()["series"] == sid   # chọn sai thì phiên đang chạy giữ nguyên

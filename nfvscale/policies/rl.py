@@ -22,13 +22,15 @@ class ModelPolicy(Policy):
     def __init__(self, model, obs_cfg: ObsConfig, forecaster=None, name: str = "rl"):
         self.model, self.cfg, self.f, self.name = model, obs_cfg, forecaster, name
         self.amap = ActionMap(obs_cfg, forecaster)
+        self.last_action: int | None = None   # action vừa chọn, để demo hiển thị
 
     def reset(self, run):
         self.amap.reset(run)
 
     def act(self, run):
         a, _ = self.model.predict(observe(run, self.cfg, self.f), deterministic=True)
-        return self.amap.target(run, int(a))
+        self.last_action = int(a)
+        return self.amap.target(run, self.last_action)
 
 
 class RLPolicy(Policy):
@@ -63,6 +65,16 @@ class RLPolicy(Policy):
 
     def act(self, run):
         return self._current.act(run)
+
+    @property
+    def current(self) -> ModelPolicy | None:
+        """Model của seed đang chạy."""
+        return self._current
+
+    def use_forecaster(self, forecaster) -> None:
+        """Thay forecaster mặc định (đọc cache), dùng cho demo. Gọi trước reset."""
+        self._forecaster = forecaster
+        self._loaded.clear()
 
     @property
     def forecaster(self):

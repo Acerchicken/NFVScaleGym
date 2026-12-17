@@ -15,9 +15,10 @@ from nfvscale.scenario import Scenario
 
 
 class LiveForecaster(Forecaster):
-    def __init__(self, scn: Scenario, model: str, series_id: str):
+    def __init__(self, scn: Scenario, model: str, series_id: str, loaded: tuple | None = None):
+        """loaded: kết quả load_model đã có, để đổi institution mà không phải nạp lại model."""
         self.name, self.sid = model, series_id
-        self.net, self.params, scales, info = load_model(scn, model)
+        self.net, self.params, scales, info = loaded or load_model(scn, model)
         self.forward = get_model(model).load().forward_quantiles
         self.H = int(info["H"])
         self.frame, scales = build_frame(scn, [series_id], scales)

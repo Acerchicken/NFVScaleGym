@@ -33,6 +33,7 @@ input[type=range]{width:130px;accent-color:var(--ink)}
 .head{display:flex;justify-content:space-between;gap:4px 16px;flex-wrap:wrap}
 h2{font-size:15px;font-weight:600;margin:0}
 .legend{display:flex;gap:4px 14px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+.legend b{font-weight:400}
 .legend i{display:inline-block;width:16px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
 .legend i.band{height:10px;border:0;background:var(--fc);opacity:.3}
 .legend i.dash{border-top-style:dashed;border-top-width:2px}
@@ -44,11 +45,17 @@ canvas{display:block;width:100%;flex:1;min-height:0}
 .count{font-size:34px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 .count small{font-size:14px;font-weight:400;color:var(--muted)}
 .state{font-weight:600}.state.ok{color:var(--good)}.state.bad{color:var(--bad)}
-.why{color:var(--muted);font-size:13px;margin-top:2px}
+.why{list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 0 8px;padding:0;font-size:13px}
+.why li{border:1px solid var(--line);border-radius:6px;padding:2px 9px;color:var(--muted)}
+.why li b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.why li:last-child{border-color:var(--ink);color:var(--ink)}
+.name select{font-weight:600;padding:4px 8px;max-width:215px}
 .tot{margin:auto 0 0;display:grid;grid-template-columns:1fr auto;gap:0 10px;font-size:13px}
 .tot dt{color:var(--muted)}.tot dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 footer{color:var(--muted);font-size:13px}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:13px;display:none;white-space:pre;z-index:5}
+.busy section{opacity:.45}
+select:disabled{cursor:progress}
 #err{color:var(--bad);font-weight:600}
 @media(max-width:900px){body{display:block;min-height:0}body>*{margin-bottom:10px}.charts,.lane{grid-template-columns:1fr}.panel,.lane>div:last-child{height:230px}.controls{margin-left:0}}
 @media(max-height:760px) and (min-width:901px){.count{font-size:26px}.tot{font-size:12px;line-height:1.3}body{gap:8px;padding:8px 14px}}
@@ -57,11 +64,11 @@ footer{color:var(--muted);font-size:13px}
 <body>
 <header>
   <h1>Co giãn VNF theo tải</h1>
-  <span id="clock">--:--</span><span id="where"></span><span id="err" role="alert"></span>
+  <span id="clock">--:--</span><label>Institution <select id="series" title="Đổi institution sẽ chạy lại từ đầu"></select></label><span id="where"></span><span id="err" role="alert"></span>
   <div class="controls">
     <label>Tải gửi vào <input id="mult" type="range" min="0.5" max="3" step="0.1" value="1"><span id="multv">x1,0</span></label>
     <button id="burst" title="Nhân đôi tải trong 3 bước (30 phút trong dữ liệu)">Bơm đột biến x2</button>
-    <label>Tốc độ <select id="speed"><option value="4000">Chậm</option><option value="2000" selected>Vừa</option><option value="800">Nhanh</option></select></label>
+    <label title="1x là 2 giây cho mỗi bước 10 phút">Tốc độ <select id="speed"><option value="0.25">0,25x</option><option value="0.5">0,5x</option><option value="1" selected>1x</option><option value="1.25">1,25x</option><option value="1.5">1,5x</option></select></label>
     <button id="play" disabled>Chạy</button><button id="reset" disabled>Chạy lại</button>
   </div>
 </header>
@@ -70,7 +77,7 @@ footer{color:var(--muted);font-size:13px}
   <div class="panel"><div class="head"><h2>Tải vào và dự báo 1 giờ tới (nghìn gói/giây)</h2>
     <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band"></i>dự báo P50 đến P90</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
   <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
-    <div class="legend"><span><i style="color:var(--hpa)"></i>HPA</span><span><i style="color:var(--fc)"></i>dự báo TFT</span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
+    <div class="legend"><span><i style="color:var(--hpa)"></i><b id="lg0"></b></span><span><i style="color:var(--fc)"></i><b id="lg1"></b></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
 </section>
 
 <section class="lane" id="lane0"></section>
@@ -90,25 +97,27 @@ async function api(path,body){
   const r=await fetch(path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{});
   const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
 }
-function fail(e){playing=false;$("play").textContent="Chạy";$("err").textContent="Mất kết nối với chương trình demo. Kiểm tra cửa sổ lệnh rồi tải lại trang.";console.error(e)}
+function fail(e){playing=false;$("play").textContent="Chạy";$("err").textContent=e instanceof TypeError?"Mất kết nối với chương trình demo. Kiểm tra cửa sổ lệnh rồi tải lại trang.":`Lỗi: ${e.message}`;console.error(e)}
 
 function setup(j){
   info=j; hist=j.history; minute=info.minutes-1; burst=0;
   const d=j.day.split("-");
-  $("where").textContent=`Tải của ${j.series}, ngày ${d[2]}/${d[1]}/${d[0]}, giờ UTC`;
+  const grp=(name,a)=>`<optgroup label="${name}">${a.map(x=>`<option${x===j.series?" selected":""}>${x}</option>`).join("")}</optgroup>`;
+  $("series").innerHTML=grp("Có trong tập train",j.seen)+(j.unseen.length?grp("Unseen: không có khi train",j.unseen):"");
+  $("where").textContent=`ngày ${d[2]}/${d[1]}/${d[0]} (tập test), giờ UTC`;
+  $("lg0").textContent=j.methods[j.policies[0]];$("lg1").textContent=j.methods[j.policies[1]];
   $("foot").textContent=`Mô phỏng: tải là số liệu thật của mạng CESNET, mỗi instance là một hàng đợi M/M/1 với năng lực ${vn(j.mu)} gói/giây (thông số firewall 1/4 vCPU). SLA: p95 độ trễ không quá ${vn(j.sla_ms)} ms. Số chấm trong hàng đợi được bốc theo phân phối M/M/1.`;
   [0,1].forEach(i=>{
-    const nm=i===0?"HPA (Kubernetes)":laneName();
-    $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${COLORS[i]}"></i><span>${nm}</span></div>
-      <div class="count"><span data-k="n"></span> <small data-k="sub"></small></div><div class="state" data-k="state"></div><div class="why" data-k="why"></div>
+    const nm=j.methods[j.policies[i]], opts=Object.entries(j.methods).map(([k,v])=>`<option value="${k}"${k===j.policies[i]?" selected":""}>${v}</option>`).join("");
+    $("lane"+i).innerHTML=`<div><div class="name"><i style="background:${COLORS[i]}"></i><select data-k="method" aria-label="Phương pháp ${i+1}" title="Đổi phương pháp sẽ chạy lại từ đầu">${opts}</select></div>
+      <div class="count"><span data-k="n"></span> <small data-k="sub"></small></div><div class="state" data-k="state"></div>
       <dl class="tot"><dt>Thời gian đạt SLA</dt><dd data-k="sla"></dd><dt>Chi phí (instance-giờ)</dt><dd data-k="ih"></dd><dt>Gói bị mất</dt><dd data-k="loss"></dd><dt>Số lần scale</dt><dd data-k="sc"></dd></dl></div>
-      <div><canvas role="img" aria-label="Hàng đợi của từng instance, ${nm}"></canvas></div>`;
+      <div><ol class="why" data-k="why" aria-label="Các bước quyết định"></ol><canvas role="img" aria-label="Hàng đợi của từng instance, ${nm}"></canvas></div>`;
+    $("lane"+i).querySelector("select").onchange=reconfigure;
   });
   $("play").disabled=$("reset").disabled=false; $("err").textContent="";
   sample(); draw();
 }
-
-const laneName=()=>{const p=info.policies[1],m=info.model.startsWith("tft")?"Dự báo TFT":`Dự báo ${info.model}`;return p===`fcast:${info.model}`?m:`${m}, ${p.replace(`fcast:${info.model}`,"").replace(/^:/,"")}`};
 
 /* ---------- nhịp chạy ---------- */
 function currentMult(){return +$("mult").value*(burst>0?2:1)}
@@ -123,7 +132,7 @@ async function next(){
 function tick(now){
   requestAnimationFrame(tick);
   if(!playing||busy||!hist.length) return;
-  const dur=+$("speed").value, m=Math.floor((now-stepStart)/dur*info.minutes);
+  const dur=2000/+$("speed").value, m=Math.floor((now-stepStart)/dur*info.minutes);
   if(m>=info.minutes){next();return}
   if(m!==minute){minute=m;sample();draw()}
 }
@@ -140,20 +149,29 @@ function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1,w=Math
 
 /* số ô instance trên màn hình: nới ra khi cần, không vẽ hết c_max cho đỡ trống */
 const slots=()=>Math.min(info.c_max,Math.max(12,2+Math.max(...hist.map(x=>Math.max(x.lanes[0].target,x.lanes[1].target)))));
+/* các bước dẫn tới số instance, theo đúng thứ tự policy tính */
+function reasons(l){
+  const r=l.reason,k=x=>`<b>${vn(x/1000,1)}</b> nghìn gói/giây`,out=[];
+  if(r.kind==="rho") out.push(r.rho===null?"Chưa có số đo":`1. Đo bước trước: bận <b>${vn(100*r.rho)}%</b>`);
+  if(r.kind==="forecast") out.push(`1. TFT dự báo ${r.quantile.toUpperCase()}: ${k(r.load)}`);
+  if(r.kind==="margin") out.push(`1. TFT dự báo P90: ${k(r.load)}`,`2. PPO chọn hệ số an toàn <b>${vn(r.margin,2)}</b>`);
+  if(r.kind==="delta") out.push(`1. PPO chọn <b>${r.delta>0?"+":""}${r.delta}</b> instance`);
+  if(r.kind==="static") out.push("1. Số instance cố định");
+  const c=l.change; out.push(`${r.kind==="margin"?3:2}. Scale: <b>${c>0?`thêm ${c}`:c<0?`bớt ${-c}`:"giữ nguyên"}</b>, thành <b>${l.target}</b> instance`);
+  return out;
+}
 function drawLane(i,s){
   const el=$("lane"+i), l=s.lanes[i], set=(k,v)=>el.querySelector(`[data-k=${k}]`).textContent=v;
   const sec=(minute+1)*60, up=l.startup_s.filter(x=>x<=sec).length, ready=l.ready+up, wait=l.startup_s.length-up;
   set("n",l.target);
-  set("sub",`instance${l.change?(l.change>0?`, vừa thêm ${l.change}`:`, vừa bớt ${-l.change}`):""}`);
+  set("sub",wait?`instance, ${wait} đang khởi động`:"instance");
   const viol=l.minutes.viol[minute], p95=l.minutes.p95_ms[minute], st=el.querySelector("[data-k=state]");
   st.className="state "+(viol?"bad":"ok");
   st.textContent=(viol?"✕ Vi phạm SLA":"✓ Đạt SLA")+(p95===null?", quá tải":`, p95 ${vn(Math.min(p95,9999),1)} ms`);
-  const prev=hist[hist.length-2];
-  if(i===0) set("why",prev?`Nhìn bước trước: bận ${vn(100*mean(prev.lanes[0].minutes.rho))} %, mục tiêu 60 %`:"");
-  else if(s.forecast) set("why",`Nhìn bước tới: P90 là ${vn(Math.max(s.forecast.p90[0],s.forecast.p90[1])/1000,1)} nghìn gói/giây`);
+  el.querySelector("[data-k=why]").innerHTML=reasons(l).map(x=>`<li>${x}</li>`).join("");
   set("sla",vn(100*l.total.sla_ok,1)+" %");set("ih",vn(l.total.inst_hours,1));set("loss",vn(100*l.total.loss,2)+" %");set("sc",l.total.scales);
 
-  const [g,w,h]=fit(el.querySelector("canvas")), n=slots(), slot=w/n, bw=Math.min(44,slot-6), boxH=26, top=16, base=h-boxH-18;
+  const [g,w,h]=fit(el.querySelector("canvas")), n=slots(), slot=w/Math.max(n,12), bw=Math.min(44,slot-6), boxH=26, top=16, base=h-boxH-18;
   const rho=l.minutes.rho[minute], r=Math.min(4,(bw-6)/6), gap=2*r+2, cols=Math.max(1,Math.floor((bw-2)/gap)), rows=Math.max(1,Math.floor((base-top-4)/gap));
   g.textAlign="center";
   for(let k=0;k<n;k++){
@@ -214,14 +232,22 @@ for(const id of ["cload","cinst"]){const cv=$(id);
     hover[id]=x?t:null;const tip=$("tip");
     if(!x){tip.style.display="none";draw();return}
     tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}${x.forecast?`\nP90 dự báo trước đó: ${vn(x.forecast.p90[0]/1000,1)}`:""}`
-      :`${x.time}\nHPA: ${x.lanes[0].target}\nDự báo TFT: ${x.lanes[1].target}\nCần thật: ${x.need}`;
+      :`${x.time}\n${info.methods[info.policies[0]]}: ${x.lanes[0].target}\n${info.methods[info.policies[1]]}: ${x.lanes[1].target}\nCần thật: ${x.need}`;
     tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=e.clientY+14+"px";draw()});
   cv.addEventListener("mouseleave",()=>{hover[id]=null;$("tip").style.display="none";draw()})}
 $("mult").oninput=()=>$("multv").textContent="x"+vn(+$("mult").value,1);
 $("burst").onclick=()=>{burst=3;draw()};
 $("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"Dừng":"Chạy";if(playing)next()};
-$("reset").onclick=async()=>{playing=false;gen++;$("play").textContent="Chạy";$("play").disabled=$("reset").disabled=true;$("mult").value=1;$("mult").oninput();
-  try{setup(await api("/api/reset",{}))}catch(e){fail(e);$("reset").disabled=false}};
+/* nạp lại phiên: "Chạy lại", đổi institution hoặc đổi phương pháp. Chạy từ 00:00 tới giờ bắt đầu nên mất vài giây */
+async function reload(path,body){
+  playing=false;gen++;$("play").textContent="Chạy";$("err").textContent="";$("mult").value=1;$("mult").oninput();
+  const ctl=document.querySelectorAll("button,select");ctl.forEach(x=>x.disabled=true);document.body.classList.add("busy");$("where").textContent="Đang nạp...";
+  try{setup(await api(path,body))}catch(e){fail(e)}
+  finally{document.querySelectorAll("button,select").forEach(x=>x.disabled=false);document.body.classList.remove("busy")}
+}
+const reconfigure=()=>reload("/api/config",{series:$("series").value,policies:[0,1].map(i=>$("lane"+i).querySelector("select").value)});
+$("reset").onclick=()=>reload("/api/reset",{});
+$("series").onchange=reconfigure;
 addEventListener("resize",()=>info&&draw());
 api("/api/info").then(j=>{setup(j);requestAnimationFrame(tick)}).catch(fail);
 </script>

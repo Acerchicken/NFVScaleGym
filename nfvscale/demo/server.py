@@ -4,6 +4,7 @@
   GET  /api/info    thông số phiên và các bước đã chạy
   POST /api/step    {"mult": 1.5}: chạy bước kế tiếp với tải x 1,5
   POST /api/reset   chạy lại từ đầu
+  POST /api/config  {"series": "inst_0080", "policies": ["hpa", "ppo:fcast:tft_q@margin"]}: đổi rồi chạy lại từ đầu
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ PAGE = Path(__file__).with_name("index.html")
 
 def make_server(session: DemoSession, port: int) -> ThreadingHTTPServer:
     lock = threading.Lock()   # phiên demo không chạy song song được
+    page = PAGE.read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, body: bytes, kind: str, status: int = 200) -> None:
@@ -34,7 +36,7 @@ def make_server(session: DemoSession, port: int) -> ThreadingHTTPServer:
 
         def do_GET(self):
             if self.path == "/":
-                self._send(PAGE.read_bytes(), "text/html")
+                self._send(page, "text/html")
             elif self.path == "/api/info":
                 with lock:
                     self._json(session.info())
@@ -54,6 +56,12 @@ def make_server(session: DemoSession, port: int) -> ThreadingHTTPServer:
                     self._json(session.step(mult))
                 elif self.path == "/api/reset":
                     session.reset()
+                    self._json(session.info())
+                elif self.path == "/api/config":
+                    try:
+                        session.configure(str(data.get("series")), tuple(data.get("policies") or ()))
+                    except (ValueError, KeyError, TypeError) as e:
+                        return self._json({"error": str(e)}, 400)
                     self._json(session.info())
                 else:
                     self._json({"error": "không có lệnh này"}, 404)
