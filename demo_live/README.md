@@ -63,6 +63,22 @@ python -m demo_live run
 4. **Thử bơm tải đột biến:** Kéo thanh tải hoặc bấm **Bơm đột biến x2** để xem cụm container thật tự bật thêm ngay lập tức.
 5. **So sánh L4 vs L7:** Đổi dropdown **Chế độ** sang **L7 WAF (NGINX)** (tự áp dụng).
 
+## Kịch bản đã đo thử
+
+```powershell
+python -m demo_live run --series inst_0068 --day 2024-05-20 --start 16
+```
+
+Từ 16:00 đến 18:40 UTC (160 phút dữ liệu), đo trên container thật, 20.000 luật ACL, máy 16 CPU:
+
+| | HPA | PPO-Lag-Margin |
+|---|---|---|
+| Số phút vi phạm SLA | 43 | 3 |
+| Số container | 3 đến 7 | 6 đến 8 |
+| Instance-giờ | 10,3 | 19,9 |
+
+Đoạn này được chọn vì thấy rõ khác biệt, không đại diện cho cả tập test. Để tốc độ 1x: nhanh hơn thì có thể phải chờ giữa các bước.
+
 ## Những điều cần nói rõ khi trình bày
 
 - **Dữ liệu chỉ cho tốc độ gói.** CESNET không có địa chỉ, cổng hay nội dung gói, nên phần đó do bộ bơm tải tạo ra. Vì vậy demo chính dùng L4, nơi năng lực firewall tính bằng gói/giây như trong khóa luận.

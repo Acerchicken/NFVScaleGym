@@ -22,3 +22,6 @@ dist/
 docs/khoa-luan/tmp/
 *.lnk
 ~$*
+
+# Năng lực firewall đo trên từng máy
+demo_live/calibration.json

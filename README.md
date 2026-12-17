@@ -135,16 +135,18 @@ Yêu cầu: mở **Docker Desktop** (chế độ Linux containers, `docker info`
 # 1. Build toàn bộ Docker image (lần đầu ~1-2 phút)
 python -m demo_live build
 
-# 2. Hiệu chuẩn 1 container 0.25 vCPU cho cả L4 và L7 (mất ~30 giây)
-python -m demo_live calibrate --mode both
+# 2. Hiệu chuẩn 1 container 0.25 vCPU (chạy lại khi đổi máy, mất ~1 phút)
+python -m demo_live calibrate --mode l4
 
-# 3. Chạy Demo Web Dashboard (mặc định L4 nftables/iptables, inst_0068 unseen, tập test)
-python -m demo_live run --mode l4 --series inst_0068 --policy hpa
+# 3. Chạy Demo Web Dashboard (mặc định giống bản hàng đợi: inst_0048, ngày 2024-07-05, 06:00 UTC, 2 cụm HPA vs PPO-Lag-Margin)
+python -m demo_live run
 ```
 
-Trang dashboard mở tại `http://127.0.0.1:8055` (có thể đổi chế độ `L4`/`L7`, institution, policy, bơm đột biến `x2`,
-hoặc bắn gói tấn công kiểm chứng firewall chặn thật). Trong lúc chạy, có thể mở thêm cửa sổ PowerShell để xem container
-firewall thật bật/tắt theo tải:
+Trang dashboard mở tại `http://127.0.0.1:8055` — chạy **song song tối đa 2 cụm Firewall Docker thật** (`nfv-fw-l0-*` và
+`nfv-fw-l1-*`, thêm/bớt làn bằng `+ Thêm phương pháp` / `×`), đo chi tiết 10 phút con trong mỗi bước (đồng hồ chạy mượt
+từng phút `06:00 → 06:01 → ...`), đổi được chế độ `L4`/`L7`, institution, ngày test, policy, bơm đột biến `x2`, hoặc bắn
+gói tấn công kiểm chứng firewall chặn thật. Trong lúc chạy, có thể mở thêm cửa sổ PowerShell để xem container firewall
+thật bật/tắt theo tải:
 
 ```powershell
 while ($true) { cls; docker ps --filter label=nfvscale.live=true --format "table {{.Names}}\t{{.Status}}\t{{.RunningFor}}"; Start-Sleep 1 }
