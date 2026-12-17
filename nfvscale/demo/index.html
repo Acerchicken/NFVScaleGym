@@ -8,7 +8,7 @@
 :root{
   color-scheme:light;
   --surface:#ffffff; --page:#f4f5f6; --ink:#191919; --muted:#5f6368; --grid:#e8eaec; --line:#d5d8dc;
-  --hpa:#257de0; --fc:#f47230; --load:#5f6368; --bad:#dc3c3d; --good:#0b7a1b;
+  --hpa:#257de0; --fc:#f47230; --load:#3c4043; --past:#7b4fd0; --bad:#dc3c3d; --good:#0b7a1b;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
@@ -36,6 +36,7 @@ h2{font-size:15px;font-weight:600;margin:0}
 .legend b{font-weight:400}
 .legend i{display:inline-block;width:16px;height:0;border-top:3px solid;margin-right:5px;vertical-align:middle}
 .legend i.band{height:10px;border:0;background:var(--fc);opacity:.3}
+.legend i.band.past{background:var(--past)}
 .legend i.dash{border-top-style:dashed;border-top-width:2px}
 canvas{display:block;width:100%;flex:1;min-height:0}
 .lane{display:grid;grid-template-columns:250px 1fr;gap:16px;background:var(--surface);border-radius:8px;padding:10px 14px;min-height:0}
@@ -74,8 +75,8 @@ select:disabled{cursor:progress}
 </header>
 
 <section class="charts">
-  <div class="panel"><div class="head"><h2>Tải vào và dự báo 1 giờ tới (nghìn gói/giây)</h2>
-    <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band"></i>dự báo P50 đến P90</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
+  <div class="panel"><div class="head"><h2>Tải vào và dự báo (nghìn gói/giây)</h2>
+    <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band past"></i>dự báo đã qua</span><span><i class="band"></i>dự báo 1 giờ tới (P50 đến P90)</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
   <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
     <div class="legend"><span><i style="color:var(--hpa)"></i><b id="lg0"></b></span><span><i style="color:var(--fc)"></i><b id="lg1"></b></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
 </section>
@@ -88,7 +89,7 @@ select:disabled{cursor:progress}
 <script>
 "use strict";
 const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C={ink:css("--ink"),muted:css("--muted"),grid:css("--grid"),line:css("--line"),hpa:css("--hpa"),fc:css("--fc"),load:css("--load"),bad:css("--bad")};
+const C={ink:css("--ink"),muted:css("--muted"),grid:css("--grid"),line:css("--line"),hpa:css("--hpa"),fc:css("--fc"),load:css("--load"),past:css("--past"),bad:css("--bad")};
 const COLORS=[C.hpa,C.fc];
 const vn=(x,d=0)=>x.toLocaleString("vi-VN",{minimumFractionDigits:d,maximumFractionDigits:d});
 let info=null, hist=[], playing=false, busy=false, burst=0, stepStart=0, minute=0, queues=[[],[]], gen=0;
@@ -210,12 +211,18 @@ function steps(g,a,X,Y,color,width=2,dash=[]){
 }
 function cross(g,id,ax,h){const t=hover[id];if(t==null||t>=hist.length)return;g.strokeStyle=C.muted;g.lineWidth=1;g.beginPath();g.moveTo(ax.X(t+.5),ax.T);g.lineTo(ax.X(t+.5),h-ax.B);g.stroke()}
 function drawCharts(s){
-  {const [g,w,h]=fit($("cload")), f=s.forecast, all=hist.map(x=>x.lam/1000).concat(f?f.p90.map(x=>x/1000):[]), ax=axes(g,w,h,Math.max(...all,1)*1.1);
+  {const [g,w,h]=fit($("cload")), f=s.forecast, hv=hist[hover.cload], old=hv&&hv.t<s.t?hv:null, p90=x=>x.forecast.p90;
+   const ax=axes(g,w,h,Math.max(1,...hist.flatMap(x=>[x.lam,p90(x)[0]]),...p90(s),...(old?p90(old):[]))/1000*1.1);
+   /* một ô dự báo của bước t: nền từ P50 tới P90, vạch đậm ở P90 */
+   const cell=(t,lo,hi,color,alpha)=>{const x=ax.X(t),wd=ax.X(t+1)-x,a=ax.Y(hi/1000),b=ax.Y(lo/1000);
+     g.fillStyle=color;g.globalAlpha=alpha;g.fillRect(x,a,wd,Math.max(1,b-a));g.globalAlpha=1;g.fillRect(x,a-1,wd,2)};
+   const fan=(x,color,alpha)=>{const n=Math.min(p90(x).length,info.steps-x.t);for(let k=0;k<n;k++)cell(x.t+k,x.forecast.p50[k],p90(x)[k],color,alpha);return n};
+   /* bước đã qua: giữ dự báo đưa ra ngay trước bước đó; rê chuột vào thì hiện đủ 1 giờ dự báo lúc ấy */
+   hist.slice(0,-1).forEach(x=>cell(x.t,x.forecast.p50[0],p90(x)[0],C.past,old?.1:.25));
+   if(old)fan(old,C.past,.35);
+   const n=fan(s,C.fc,.3), late=s.t>info.steps*.8;
+   if(n>1){g.fillStyle=C.ink;g.textAlign=late?"right":"left";g.fillText("P90",ax.X(s.t+(late?0:n))+(late?-5:5),ax.Y(f.p90[n-1]/1000)+4)}
    steps(g,hist.map(x=>x.lam/1000),ax.X,ax.Y,C.load);
-   if(f){const n=Math.min(f.p50.length,info.steps-s.t);
-     for(let k=0;k<n;k++){const x=ax.X(s.t+k),x2=ax.X(s.t+k+1),a=ax.Y(f.p90[k]/1000),b=ax.Y(f.p50[k]/1000);
-       g.fillStyle=C.fc;g.globalAlpha=.3;g.fillRect(x,a,x2-x,Math.max(1,b-a));g.globalAlpha=1;g.fillRect(x,a-1,x2-x,2)}
-     if(n>1){g.fillStyle=C.ink;g.textAlign=s.t>info.steps*.8?"right":"left";g.fillText("P90",ax.X(s.t+(s.t>info.steps*.8?0:n))+(s.t>info.steps*.8?-5:5),ax.Y(f.p90[n-1]/1000)+4)}}
    cross(g,"cload",ax,h)}
   {const [g,w,h]=fit($("cinst")), ymax=Math.max(4,...hist.map(x=>Math.max(x.need,x.lanes[0].target,x.lanes[1].target)))*1.1, ax=axes(g,w,h,ymax,"int");
    steps(g,hist.map(x=>x.need),ax.X,ax.Y,C.ink,1.2,[4,3]);
@@ -231,9 +238,9 @@ for(const id of ["cload","cinst"]){const cv=$(id);
   cv.addEventListener("mousemove",e=>{const r=cv.getBoundingClientRect(),t=Math.floor((e.clientX-r.left-34)/(r.width-42)*info.steps),x=hist[t];
     hover[id]=x?t:null;const tip=$("tip");
     if(!x){tip.style.display="none";draw();return}
-    tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}${x.forecast?`\nP90 dự báo trước đó: ${vn(x.forecast.p90[0]/1000,1)}`:""}`
+    tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}\nDự báo trước đó: P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`
       :`${x.time}\n${info.methods[info.policies[0]]}: ${x.lanes[0].target}\n${info.methods[info.policies[1]]}: ${x.lanes[1].target}\nCần thật: ${x.need}`;
-    tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=e.clientY+14+"px";draw()});
+    tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=r.bottom+4+"px"   /* dưới đồ thị, để không che dự báo */;draw()});
   cv.addEventListener("mouseleave",()=>{hover[id]=null;$("tip").style.display="none";draw()})}
 $("mult").oninput=()=>$("multv").textContent="x"+vn(+$("mult").value,1);
 $("burst").onclick=()=>{burst=3;draw()};
