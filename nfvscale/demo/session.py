@@ -152,7 +152,7 @@ class DemoSession:
         self.history.append({
             "t": t, "time": f"{self.day.day + pd.Timedelta(seconds=t * self.scn.step_s):%H:%M}", "mult": m,
             "lam": float(s.load[self.day.start + t]), "need": int(self.runs[0].c_star()[t]),
-            "forecast": {"p50": forecast[:, 1].tolist(), "p90": forecast[:, 2].tolist()},
+            "forecast": {"p10": forecast[:, 0].tolist(), "p50": forecast[:, 1].tolist(), "p90": forecast[:, 2].tolist()},
             "lanes": out, "done": self.done,
         })
         return self.history[-1]

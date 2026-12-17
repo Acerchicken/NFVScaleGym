@@ -78,7 +78,7 @@ select:disabled{cursor:progress}
 
 <section class="charts">
   <div class="panel"><div class="head"><h2>Tải vào và dự báo (nghìn gói/giây)</h2>
-    <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band past"></i>dự báo đã qua</span><span><i class="band"></i>dự báo 1 giờ tới (P50 đến P90)</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
+    <div class="legend"><span><i style="color:var(--load)"></i>tải gửi vào</span><span><i class="band past"></i>dự báo đã qua</span><span><i class="band"></i>dự báo 1 giờ tới (P10 đến P90)</span></div></div><canvas id="cload" role="img" aria-label="Đồ thị tải và dự báo"></canvas></div>
   <div class="panel"><div class="head"><h2>Số instance đã cấp</h2>
     <div class="legend"><span><i style="color:var(--hpa)"></i><b id="lg0"></b></span><span><i style="color:var(--fc)"></i><b id="lg1"></b></span><span><i class="dash" style="color:var(--ink)"></i>cần thật</span></div></div><canvas id="cinst" role="img" aria-label="Đồ thị số instance"></canvas></div>
 </section>
@@ -230,12 +230,13 @@ function cross(g,id,ax,h){const t=hover[id];if(t==null||t>=hist.length)return;g.
 function drawCharts(s){
   {const [g,w,h]=fit($("cload")), f=s.forecast, hv=hist[hover.cload], old=hv&&hv.t<s.t?hv:null, p90=x=>x.forecast.p90;
    const ax=axes(g,w,h,Math.max(1,...hist.flatMap(x=>[x.lam,p90(x)[0]]),...p90(s),...(old?p90(old):[]))/1000*1.1);
-   /* một ô dự báo của bước t: nền từ P50 tới P90, vạch đậm ở P90 */
-   const cell=(t,lo,hi,color,alpha)=>{const x=ax.X(t),wd=ax.X(t+1)-x,a=ax.Y(hi/1000),b=ax.Y(lo/1000);
-     g.fillStyle=color;g.globalAlpha=alpha;g.fillRect(x,a,wd,Math.max(1,b-a));g.globalAlpha=1;g.fillRect(x,a-1,wd,2)};
-   const fan=(x,color,alpha)=>{const n=Math.min(p90(x).length,info.steps-x.t);for(let k=0;k<n;k++)cell(x.t+k,x.forecast.p50[k],p90(x)[k],color,alpha);return n};
+   /* một ô dự báo của bước t (dự báo thứ k của q): nền từ P10 tới P90, vạch đậm ở P90, vạch mờ ở P50 */
+   const cell=(t,q,k,color,alpha)=>{const x=ax.X(t),wd=ax.X(t+1)-x,a=ax.Y(q.p90[k]/1000),b=ax.Y(q.p10[k]/1000);
+     g.fillStyle=color;g.globalAlpha=alpha;g.fillRect(x,a,wd,Math.max(1,b-a));
+     g.globalAlpha=Math.min(1,alpha*2);g.fillRect(x,ax.Y(q.p50[k]/1000)-.75,wd,1.5);g.globalAlpha=1;g.fillRect(x,a-1,wd,2)};
+   const fan=(x,color,alpha)=>{const n=Math.min(p90(x).length,info.steps-x.t);for(let k=0;k<n;k++)cell(x.t+k,x.forecast,k,color,alpha);return n};
    /* bước đã qua: giữ dự báo đưa ra ngay trước bước đó; rê chuột vào thì hiện đủ 1 giờ dự báo lúc ấy */
-   hist.slice(0,cur).forEach(x=>cell(x.t,x.forecast.p50[0],p90(x)[0],C.past,old?.1:.25));
+   hist.slice(0,cur).forEach(x=>cell(x.t,x.forecast,0,C.past,old?.1:.25));
    if(old)fan(old,C.past,.35);
    const n=fan(s,C.fc,.3), late=s.t>info.steps*.8;
    if(n>1){g.fillStyle=C.ink;g.textAlign=late?"right":"left";g.fillText("P90",ax.X(s.t+(late?0:n))+(late?-5:5),ax.Y(f.p90[n-1]/1000)+4)}
@@ -258,7 +259,7 @@ for(const id of ["cload","cinst"]){const cv=$(id);
   cv.addEventListener("mousemove",e=>{const r=cv.getBoundingClientRect(),t=Math.floor((e.clientX-r.left-34)/(r.width-42)*info.steps),x=hist[t];
     hover[id]=x?t:null;const tip=$("tip");
     if(!x){tip.style.display="none";draw();return}
-    tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}\nDự báo trước đó: P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`
+    tip.textContent=id==="cload"?`${x.time}  tải ${vn(x.lam/1000,1)} nghìn gói/giây${x.mult!==1?` (đã nhân ${vn(x.mult,1)})`:""}\nDự báo trước đó: P10 ${vn(x.forecast.p10[0]/1000,1)}, P50 ${vn(x.forecast.p50[0]/1000,1)}, P90 ${vn(x.forecast.p90[0]/1000,1)}`
       :`${x.time}\n${info.methods[info.policies[0]]}: ${x.lanes[0].target}\n${info.methods[info.policies[1]]}: ${x.lanes[1].target}\nCần thật: ${x.need}`;
     tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=r.bottom+4+"px"   /* dưới đồ thị, để không che dự báo */;draw()});
   cv.addEventListener("click",()=>{const t=hover[id];if(hist[t]){playing=false;show(t,0)}});   /* bấm vào một mốc để về bước đó */
